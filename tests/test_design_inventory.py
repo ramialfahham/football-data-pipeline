@@ -990,8 +990,33 @@ def test_no_pin_rises_above_mains():
     if "coverage" not in base:
         # Main's baseline predates the count over every page; this branch introduces it.
         return
-    up = [r for r in di.rises(current, base) if not _declared_width(r)]
+    up = _unapproved_rises(current, base)
     assert up == [], "a pin rose above main's; a new gap is fixed, not pinned:\n" + "\n".join(up)
+
+
+# A closed dropdown's long label ends in "…": the stylesheet takes two more declarations that cut
+# text off, the dropdown's ellipsis. The line carries both counts, so it admits no other rise.
+ELLIPSIS_RISE = "static · banned_properties · site_v2/src/styles/system.css · 6, main 4"
+
+
+def _unapproved_rises(current: dict, base: dict) -> list[str]:
+    return [r for r in di.rises(current, base) if not _declared_width(r) and r != ELLIPSIS_RISE]
+
+
+def test_the_ellipsis_allowance_admits_one_rise_and_no_other():
+    def pins(n, group="banned_properties", path="site_v2/src/styles/system.css"):
+        return {"static": {group: {path: n}}, "coverage": {}, "rendered": {"platform": "linux", "pages": {}}}
+
+    assert _unapproved_rises(pins(6), pins(4)) == []
+    assert _unapproved_rises(pins(7), pins(4))
+    assert _unapproved_rises(pins(6), pins(5))
+    other_file = {"path": "site_v2/src/styles/fonts.css"}
+    assert _unapproved_rises(pins(6, **other_file), pins(4, **other_file))
+    other_group = {"group": "css_outside_system_css"}
+    assert _unapproved_rises(pins(6, **other_group), pins(4, **other_group))
+    beside = pins(6)
+    beside["static"]["banned_properties"]["site_v2/src/x.astro"] = 1
+    assert _unapproved_rises(beside, pins(4)) == ["static · banned_properties · site_v2/src/x.astro · 1, main 0"]
 
 
 @pytest.mark.parametrize("name", ["baseline_quick.json", "baseline_quick_fi.json"])
