@@ -212,6 +212,7 @@ NOT_GATE_INPUTS = {
     "dbt_project/profiles.example.yml": "in a CI `changes:` list: a change adds the setup check",
     "scripts/bootstrap.py": "the setup script a CI job proves; a check runs it, never reads it",
     "scripts/list_mr_scratch.py": "named in a CI comment",
+    "dbt_project/dbt_project.yml": "in data:build:main's scope rule: a change takes the full build",
     "scripts/snapshot_tracker.py": "named in a refusal message",
     "scripts/build_match_preview_site.sh": "the frozen legacy site, in a CI `changes:` list",
     "scripts/build_match_preview_site.ps1": "the frozen legacy site, in a CI `changes:` list",

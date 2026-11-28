@@ -158,10 +158,8 @@ workflow:
 # `--target prod` explicitly and never write it; it exists only so the profile's default
 # `target:` always names a defined output — sqlfluff resolves the DEFAULT target, so a
 # dangling name would break `data:build:mr`'s lint.
-# ⛔ NOTHING HERE DELETES ANYTHING. These datasets accumulate and are never expired,
-# dropped or cleaned up. An automatic expiry would bound the storage and is deliberately
-# refused: a mis-scoped expiry reaches `prod` and deletes the warehouse. Measured cost of
-# letting them pile up: a full set is ~6 GB, about 12 cents a month.
+# data:drop-merged-mr-datasets deletes a merge request's sets once it is merged, and
+# matches nothing but ci_mr<IID> and ci_mr<IID>_*: the service account can delete prod too.
 .dbt_profile: &dbt_profile |
   mkdir -p ~/.dbt
   export DBT_CI_TARGET="ci_mr${CI_MERGE_REQUEST_IID:-shared}${MR_TARGET_SHORT_SHA:+_${MR_TARGET_SHORT_SHA}}"
@@ -321,7 +319,7 @@ workflow:
 #
 # RESIDUAL RISK, stated rather than left for someone to discover: a dbt version bump
 # in requirements.txt CAN change compiled SQL, and prod will not rebuild for it on its
-# own. It self-heals at the next model change or nightly run. Accepted knowingly under
+# own. It self-heals at the next nightly run. Accepted knowingly under
 # #33 item 2; if that ever bites, the fix is to put requirements.txt back here, not to
 # widen the whole list.
 .data_paths_prod: &data_paths_prod
@@ -789,6 +787,10 @@ build:site-v2:
 # The gate holds the MR build while a prod build runs: it sits in prod-warehouse-write, so GitLab
 # starts it only when data:build:main (or data:nightly) has released the group. A job waiting for
 # a resource group takes no runner slot. It checks out nothing and reads nothing.
+# It starts by hand, once, on the merge request's final commit: a billed build per push would
+# rebuild what the next push replaces. allow_failure: false blocks the pipeline until it has run,
+# so the merge request cannot merge before data:build:mr is green. docs/operations_guide.md says
+# how to start it.
 data:wait-prod-build:
   stage: data
   image: alpine:3.20
@@ -802,6 +804,8 @@ data:wait-prod-build:
     - *not_on_schedule
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes: *data_paths_mr
+      when: manual
+      allow_failure: false
 
 data:build:mr:
   <<: *data_build_base
@@ -878,26 +882,32 @@ data:build:mr:
       dbt build --select state:modified+ $CHANGED_SEEDS $STALE_PROD_MODELS --exclude tag:freshness_check
       --defer --favor-state --state /tmp/main-state --target "$DBT_CI_TARGET"
     # A merge request is tested by the tests inside this build, those on the nodes it changes and
-    # their descendants; the full test suite runs in data:build:main and the nightly.
+    # their descendants; the full test suite runs in the nightly and in a full data:build:main.
   rules:
     - *not_on_schedule
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes: *data_paths_mr
 
-# main-push / manual full builds keep the FULL build — prod must stay complete
-# and serve as the always-compilable baseline for MR state comparisons. Joins the
-# repo-wide prod-warehouse-write group it shares with the GitLab data:nightly job. The
+# A push to main builds what the merge changed: state:modified+ against the previous main commit,
+# plus the seeds it changed, with the tests inside that selection. Prod already holds every other
+# node, built by an earlier main build or by the nightly, so the build needs no --defer. The full
+# build runs on a manual run, after an ingest, when the previous commit is missing, and when
+# dbt_project.yml or packages.yml changed, because dbt's state comparison does not see a var change.
+# A main pipeline that was skipped or cancelled is not rebuilt by the next merge, whose state is
+# the commit before it; the nightly rebuilds every node.
+# Joins the repo-wide prod-warehouse-write group it shares with the GitLab data:nightly job. The
 # nightly that runs is the Cloud Run job fdp-nightly, outside that group, so before its
 # first prod write this job waits while one of its runs is in progress.
 data:build:main:
   <<: *data_build_base
   resource_group: prod-warehouse-write
+  variables:
+    GIT_DEPTH: 0
   script:
     - *dbt_profile
     - *gcp_auth
     - python scripts/wait_for_nightly.py
     - cd dbt_project && dbt deps
-    - dbt seed --target prod
     - cd "$CI_PROJECT_DIR" && export PYTHONPATH=.
     - NEW_CODES=$(python scripts/get_new_league_codes.py)
     - |
@@ -906,19 +916,33 @@ data:build:main:
         API_FOOTBALL_INCLUDE_IN_PROGRESS=1 \
         API_FOOTBALL_INGEST_FORCE_FULL=1 \
         python -m ingestion.api_football.main
+        INGESTED=true
       elif [ -n "$NEW_CODES" ]; then
         echo "Leagues needing bootstrap: $NEW_CODES"
         API_FOOTBALL_LEAGUE_CODES="$NEW_CODES" \
         API_FOOTBALL_INCLUDE_IN_PROGRESS=1 \
         python -m ingestion.api_football.main
+        INGESTED=true
       else
         echo "All leagues already have raw tables — skipping bootstrap ingest."
       fi
-    - cd dbt_project
-    # freshness_check exclusion lives in the `downstream` selector (selectors.yml):
+    - |
+      if [ "$CI_PIPELINE_SOURCE" != "push" ]; then BUILD_SCOPE="full: a $CI_PIPELINE_SOURCE run"
+      elif [ -n "$INGESTED" ]; then BUILD_SCOPE="full: this job ingested"
+      elif ! git cat-file -e "${CI_COMMIT_BEFORE_SHA}^{commit}"; then BUILD_SCOPE="full: no previous commit $CI_COMMIT_BEFORE_SHA"
+      elif ! git diff --quiet "$CI_COMMIT_BEFORE_SHA" HEAD -- dbt_project/dbt_project.yml dbt_project/packages.yml; then BUILD_SCOPE="full: dbt_project.yml or packages.yml changed"
+      else BUILD_SCOPE=changed
+      fi
+      echo "Build scope: $BUILD_SCOPE"
+    # The changed build: dbt parse of the previous commit gives the state manifest without a
+    # warehouse connection. dbt cannot tell whether a seed over 1 MB changed, so each changed seed
+    # is also selected by path. Its tests run inside the build, so a failing test stops the models
+    # below it from being written to prod.
+    #
+    # The full build: freshness_check exclusion lives in the `downstream` selector (selectors.yml):
     # dbt ignores a CLI --exclude when --selector is supplied.
     #
-    # ⚠ 25 OF THE 30 SINGULAR TESTS RUN TWICE HERE — once inside each dbt build, once
+    # ⚠ 25 OF THE 30 SINGULAR TESTS RUN TWICE IN THE FULL BUILD — once inside each dbt build, once
     # on the last line. THAT DUPLICATION IS DELIBERATE, and #33 item 3's proposal to
     # remove it was WITHDRAWN on 2026-08-08 after review. Do not "optimise" it away
     # without reading this:
@@ -936,9 +960,22 @@ data:build:main:
     # last line to the seed-only tests the selectors cannot reach) was considered and
     # also rejected: it needs a tag, and a new singular test whose author forgets the tag
     # would then never run here at all — trading a cheap duplicate for a silent hole.
-    - dbt build --selector staging --target prod
-    - dbt build --selector downstream --target prod
-    - dbt test --select test_type:singular --exclude tag:freshness_check --target prod
+    - |
+      if [ "$BUILD_SCOPE" = changed ]; then
+        git worktree prune
+        git worktree add --detach /tmp/prev-src "$CI_COMMIT_BEFORE_SHA"
+        (cd /tmp/prev-src/dbt_project && dbt deps && dbt parse --target prod --target-path /tmp/prev-state)
+        SEED_DIFF=$(git diff --name-only "${CI_COMMIT_BEFORE_SHA:?}" HEAD -- 'dbt_project/seeds/*.csv') || exit 1
+        CHANGED_SEEDS=$(for f in $SEED_DIFF; do printf 'path:%s+ ' "${f#dbt_project/}"; done)
+        cd dbt_project
+        dbt build --select state:modified+ $CHANGED_SEEDS --exclude tag:freshness_check --state /tmp/prev-state --target prod
+      else
+        cd dbt_project
+        dbt seed --target prod
+        dbt build --selector staging --target prod
+        dbt build --selector downstream --target prod
+        dbt test --select test_type:singular --exclude tag:freshness_check --target prod
+      fi
     # The READER half of the description programme. `persist_docs` (dbt_project.yml) puts each
     # description onto its BigQuery table and column; this publishes the browsable page. It also
     # writes target/catalog.json, which is the ONLY place a column that exists in BigQuery but is
@@ -996,6 +1033,22 @@ data:build:main:
     # it started without being asked.
     - if: $CI_PIPELINE_SOURCE == "web"
       when: manual
+
+# Deletes the ci_mr<IID> and ci_mr<IID>_* datasets of merge requests main's history shows merged.
+# It bills no BigQuery bytes: a dataset list and deletes. Every push to main runs it, so a merge
+# request's datasets go with its merge. The full history is what names every merged request.
+data:drop-merged-mr-datasets:
+  <<: [*python, *gcp_job]
+  stage: data
+  resource_group: ci-mr-dataset-cleanup
+  variables:
+    GIT_DEPTH: 0
+  script:
+    - *gcp_auth
+    - python scripts/drop_merged_mr_datasets.py
+  rules:
+    - *not_on_schedule
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
 
 # ---------------------------------------------------------------------------
 # nightly — was: dbt-scheduled.yml
