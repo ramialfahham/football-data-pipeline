@@ -1,14 +1,16 @@
-"""Delete the scratch datasets of merge requests that are merged.
+"""Delete the scratch datasets of merge requests that are merged, and those older than 14 days.
 
     python scripts/drop_merged_mr_datasets.py [--dry-run]
 
 `data:build:mr` writes `ci_mr<IID>_<SHA>` and its layer datasets. A dataset is deleted only when its
-name is `ci_mr<IID>` or `ci_mr<IID>_<suffix>` and merge request <IID> is merged: the last line of
-a first-parent commit of HEAD is GitLab's merge line `See merge request <project path>!<IID>`,
-which only a merge into main writes. Every other dataset is kept, those of open and closed merge requests
-included.
+name is `ci_mr<IID>` or `ci_mr<IID>_<suffix>`, and either merge request <IID> is merged or the
+dataset was created more than 14 days ago. A merge is read from git: the last line of a
+first-parent commit of HEAD is GitLab's merge line `See merge request <project path>!<IID>`, which
+only a merge into main writes. The age rule covers closed merge requests, which leave no trace in
+git. Every other dataset is kept.
 
-Reads the dataset list (metadata, no query) and the git history; run it on main.
+Reads the dataset list and each remaining scratch dataset's creation time (metadata, no query)
+and the git history; run it on main.
 """
 
 from __future__ import annotations
@@ -18,10 +20,13 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 
 PROJECT = "football-data-pipeline-gcp"
 PROJECT_PATH = os.environ.get("CI_PROJECT_PATH", "rami.al-fahham/football-data-pipeline")
+MAX_AGE = timedelta(days=14)
 
 SCRATCH_NAME = re.compile(r"ci_mr(?P<iid>[0-9]+)(?:_[A-Za-z0-9_]+)?")
 
@@ -43,9 +48,25 @@ def merged_iids(log: str, project_path: str) -> set[int]:
     return iids
 
 
-def to_drop(datasets: list[str], merged: set[int]) -> list[str]:
-    """Return the scratch datasets whose merge request is merged, sorted."""
-    return sorted(n for n in datasets if (iid := scratch_iid(n)) is not None and iid in merged)
+def to_drop(
+    datasets: list[str],
+    merged: set[int],
+    created: Callable[[str], datetime | None] = lambda name: None,
+    now: datetime | None = None,
+) -> list[str]:
+    """Return the scratch datasets whose merge request is merged or that are older than MAX_AGE, sorted.
+
+    `created` is asked only for a scratch dataset of a merge request that is not merged.
+    """
+    now = now or datetime.now(timezone.utc)
+    drop: list[str] = []
+    for name in datasets:
+        iid = scratch_iid(name)
+        if iid is None:
+            continue
+        if iid in merged or ((born := created(name)) is not None and now - born > MAX_AGE):
+            drop.append(name)
+    return sorted(drop)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -64,7 +85,7 @@ def main(argv: list[str] | None = None) -> int:
 
     client = bigquery.Client(project=PROJECT)
     datasets = [d.dataset_id for d in client.list_datasets(PROJECT)]
-    drop = to_drop(datasets, merged)
+    drop = to_drop(datasets, merged, lambda name: client.get_dataset(f"{PROJECT}.{name}").created)
 
     def delete(name: str) -> str:
         client.delete_dataset(f"{PROJECT}.{name}", delete_contents=True, not_found_ok=True)

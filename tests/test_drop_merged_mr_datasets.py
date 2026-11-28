@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import subprocess
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -50,6 +51,36 @@ def test_only_merged_merge_requests_lose_their_datasets():
     ]
 
 
+NOW = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
+
+
+def test_a_scratch_dataset_older_than_14_days_goes_without_a_merge():
+    born = {
+        "ci_mr20_aaaaaaaa": NOW - timedelta(days=14, seconds=1),
+        "ci_mr20_aaaaaaaa_marts": NOW - timedelta(days=30),
+        "ci_mr21_bbbbbbbb": NOW - timedelta(days=14),
+        "ci_mr22_cccccccc": NOW - timedelta(days=1),
+    }
+    assert drop_merged.to_drop(list(born), set(), born.get, NOW) == ["ci_mr20_aaaaaaaa", "ci_mr20_aaaaaaaa_marts"]
+
+
+def test_age_never_reaches_a_dataset_outside_the_pattern():
+    asked: list[str] = []
+
+    def created(name: str) -> datetime:
+        asked.append(name)
+        return NOW - timedelta(days=3650)
+
+    assert drop_merged.to_drop(list(NEVER_SCRATCH), set(), created, NOW) == []
+    assert asked == []
+
+
+def test_a_merged_dataset_needs_no_creation_time():
+    asked: list[str] = []
+    assert drop_merged.to_drop(["ci_mr10_aaaaaaaa"], {10}, lambda n: asked.append(n), NOW) == ["ci_mr10_aaaaaaaa"]
+    assert asked == []
+
+
 def _log(*messages: str) -> str:
     return "".join(f"\x00{m}\n" for m in messages)
 
@@ -80,7 +111,7 @@ def test_a_history_without_merges_deletes_nothing(monkeypatch):
         drop_merged.main([])
 
 
-def test_main_deletes_exactly_the_merged_scratch_datasets(monkeypatch):
+def test_main_deletes_exactly_the_merged_and_old_scratch_datasets(monkeypatch):
     from google.cloud import bigquery
 
     log = _log(f"Merge\n\nSee merge request {drop_merged.PROJECT_PATH}!10")
@@ -96,14 +127,22 @@ def test_main_deletes_exactly_the_merged_scratch_datasets(monkeypatch):
             pass
 
         def list_datasets(self, project: str):
-            return [Dataset(n) for n in ("marts", "dbt_analytics", "ci_mr10_aaaaaaaa", "ci_mr11_bbbbbbbb")]
+            names = ("marts", "dbt_analytics", "ci_mr10_aaaaaaaa", "ci_mr11_bbbbbbbb", "ci_mr12_cccccccc")
+            return [Dataset(n) for n in names]
+
+        def get_dataset(self, ref: str):
+            assert ref.split(".")[-1] in ("ci_mr11_bbbbbbbb", "ci_mr12_cccccccc"), ref
+            days = 20 if ref.endswith("ci_mr11_bbbbbbbb") else 2
+            return type("Meta", (), {"created": datetime.now(timezone.utc) - timedelta(days=days)})()
 
         def delete_dataset(self, ref: str, delete_contents: bool, not_found_ok: bool) -> None:
             deleted.append((ref, delete_contents))
 
     monkeypatch.setattr(bigquery, "Client", Client)
     assert drop_merged.main([]) == 0
-    assert deleted == [(f"{drop_merged.PROJECT}.ci_mr10_aaaaaaaa", True)]
+    assert sorted(deleted) == [
+        (f"{drop_merged.PROJECT}.ci_mr10_aaaaaaaa", True), (f"{drop_merged.PROJECT}.ci_mr11_bbbbbbbb", True),
+    ]
 
     deleted.clear()
     assert drop_merged.main(["--dry-run"]) == 0

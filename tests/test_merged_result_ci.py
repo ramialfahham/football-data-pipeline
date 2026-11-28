@@ -102,7 +102,7 @@ def test_two_merge_requests_build_at_once_and_one_merge_request_queues():
 
 def test_the_mr_data_build_starts_only_once_no_prod_build_holds_the_warehouse():
     gate = CI["data:wait-prod-build"]
-    assert gate["resource_group"] == CI["data:build:main"]["resource_group"] == "prod-warehouse-write"
+    assert gate["resource_group"] == CI["data:nightly"]["resource_group"] == "prod-warehouse-write"
     assert gate["variables"]["GIT_STRATEGY"] == "none"
     assert gate["needs"] == []
     assert CI["data:build:mr"]["needs"] == ["data:wait-prod-build"]

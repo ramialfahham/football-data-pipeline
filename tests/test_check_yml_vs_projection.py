@@ -80,6 +80,83 @@ def test_a_listed_column_missing_from_the_projection_is_red(tmp_path, capsys):
     assert "marts.yml" in out
 
 
+def _names(tmp_path, names: list[str], file: str):
+    path = tmp_path / file
+    path.write_text("".join(f"{n}\n" for n in names), encoding="utf-8")
+    return path
+
+
+def _mr_run(tmp_path, prod: dict, mr: dict, selected: list[str], behind: list[str] | None = None) -> int:
+    argv = ["--catalog", str(_catalog(tmp_path, prod, "prod.json")),
+            "--selected", str(_names(tmp_path, selected, "selected.txt")),
+            "--selected-catalog", str(_catalog(tmp_path, mr, "mr.json"))]
+    if behind is not None:
+        argv += ["--behind", str(_names(tmp_path, behind, "behind.txt"))]
+    return gate._cli(argv)
+
+
+def test_a_prod_model_older_than_mains_yml_is_not_judged_in_a_merge_request(tmp_path, capsys):
+    """Main added league_code to mart_thing; prod lacks it until the nightly; this run built nothing."""
+    _project(tmp_path, {"marts.yml": YML})
+    assert _mr_run(tmp_path, prod={"mart_thing": ["thing_sk"]}, mr={}, selected=[]) == 0
+    assert "0 models judged" in capsys.readouterr().out
+
+
+def test_a_table_an_earlier_push_left_behind_is_not_judged(tmp_path):
+    """The merge request's datasets still hold an old mart_thing this run did not build."""
+    _project(tmp_path, {"marts.yml": YML})
+    assert _mr_run(tmp_path, prod={"mart_thing": ["thing_sk", "league_code"]},
+                   mr={"mart_thing": ["thing_sk"]}, selected=[]) == 0
+
+
+def test_a_selected_model_is_judged_from_what_this_run_built(tmp_path, capsys):
+    _project(tmp_path, {"marts.yml": YML})
+    assert _mr_run(tmp_path, prod={"mart_thing": ["thing_sk", "league_code"]},
+                   mr={"mart_thing": ["thing_sk"]}, selected=["mart_thing"]) == 1
+    assert "mart_thing.league_code is listed but not in the model's projection" in capsys.readouterr().out
+    assert _mr_run(tmp_path, prod={"mart_thing": ["thing_sk"]},
+                   mr={"mart_thing": ["thing_sk", "league_code"]}, selected=["mart_thing"]) == 0
+
+
+def test_a_selected_model_this_run_did_not_catalogue_aborts(tmp_path, capsys):
+    _project(tmp_path, {"marts.yml": YML})
+    assert _mr_run(tmp_path, prod={"mart_thing": ["thing_sk", "league_code"]}, mr={},
+                   selected=["mart_thing"]) == 1
+    assert "not in" in capsys.readouterr().out
+
+
+def test_a_merge_request_run_still_refuses_a_model_no_catalogue_holds(tmp_path, capsys):
+    _project(tmp_path, {"marts.yml": YML}, {"mart_thing": "5_marts", "mart_unbuilt": "5_marts"})
+    prod = {"mart_thing": ["thing_sk", "league_code"]}
+    assert _mr_run(tmp_path, prod=prod, mr={}, selected=[]) == 1
+    assert "mart_unbuilt" in capsys.readouterr().out
+    assert _mr_run(tmp_path, prod=prod, mr={}, selected=[], behind=["mart_unbuilt"]) == 0
+
+
+def test_a_selected_name_with_no_model_file_aborts(tmp_path, capsys):
+    _project(tmp_path, {"marts.yml": YML})
+    assert _mr_run(tmp_path, prod={"mart_thing": ["thing_sk", "league_code"]},
+                   mr={"mart_gone": ["x"]}, selected=["mart_gone"]) == 1
+    assert "selected models with no model file on disk: mart_gone" in capsys.readouterr().out
+
+
+def test_a_model_the_merge_request_adds_counts_as_present_from_its_selection(tmp_path, capsys):
+    """Prod has never built mart_new; this run built it, so it is present without a behind list."""
+    _project(tmp_path, {"marts.yml": YML}, {"mart_thing": "5_marts", "mart_new": "5_marts"})
+    assert _mr_run(tmp_path, prod={"mart_thing": ["thing_sk", "league_code"]},
+                   mr={"mart_new": ["x"]}, selected=["mart_new"]) == 0
+    assert "1 models judged" in capsys.readouterr().out
+
+
+def test_the_merge_request_flags_go_together(tmp_path):
+    _project(tmp_path, {"marts.yml": YML})
+    prod = str(_catalog(tmp_path, {"mart_thing": ["thing_sk", "league_code"]}, "prod.json"))
+    with pytest.raises(SystemExit):
+        gate._cli(["--catalog", prod, "--selected", str(_names(tmp_path, [], "s.txt"))])
+    with pytest.raises(SystemExit):
+        gate._cli(["--catalog", prod, "--behind", str(_names(tmp_path, [], "b.txt"))])
+
+
 def test_every_listed_column_present_is_green(tmp_path, capsys):
     _project(tmp_path, {"marts.yml": YML})
     cat = _catalog(tmp_path, {"mart_thing": ["thing_sk", "league_code", "unlisted_extra"]})

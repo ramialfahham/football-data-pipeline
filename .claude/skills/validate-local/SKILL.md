@@ -228,8 +228,8 @@ was a live-looking claim about a pipeline that does not run.
 | `pytest tests/` | `test:python` |
 | gitleaks secret scan | `validate:secrets` |
 | `sqlfluff lint` (offline, jinja templater) | `data:build:mr` (CI lints with the dbt templater) |
-| `dbt build` + DQ tests | `data:build:mr` (MR) / `data:build:main` (main) |
-| `check_yml_vs_projection.py --catalog dbt_project/target/catalog.json` | `data:build:main` only, after `dbt docs generate` (post-merge; needs the whole prod catalogue, which no MR job has) |
+| `dbt build` + DQ tests | `data:build:mr` |
+| `check_yml_vs_projection.py` | `data:build:mr` (the models it built) and the nightly (every model), after `dbt docs generate` |
 
 If a CI workflow adds or changes a gate, update this list so local validation
 stays a faithful mirror.

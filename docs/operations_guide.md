@@ -238,18 +238,28 @@ profiles files.
 The warehouse is split by dbt **target** so non-prod builds cannot touch production
 (details in [`dbt_project/docs/layering.md`](../dbt_project/docs/layering.md#environment-isolation-prod--ci--dev)):
 
-- **`prod`** — `dbt-scheduled` (nightly), `ci-data-build` on main-push, and `pages-match-preview`
-  write the canonical **bare** datasets (`marts`, `core`, …) the site export reads. The only
-  target that does.
+- **`prod`** — the 04:00 nightly (`fdp-nightly`, `deploy/nightly/`) writes the canonical **bare**
+  datasets (`marts`, `core`, …) the site export reads. The only target that does; a merge to main
+  builds nothing into prod, so a merged dbt change reaches prod at the next nightly.
 - **`ci_mr<IID>_<SHA>`** — `data:build:mr` writes **one dataset set per merge request and target
   commit** (`ci_mr114_1a2b3c4d_marts`, … and bare `ci_mr114_1a2b3c4d`) and `--defer`s unchanged upstreams to
   prod, so a merge request validates its changes layered over prod without mutating it — and
-  without reading any other branch's tables. ⚠ **There is no shared `ci` target** (#92,
-  2026-08-27): there used to be one, and once the data-quality tests started reading it instead of
-  prod, a merge request that rebuilt nothing read tables another branch had built. Details and the
+  without reading any other branch's tables. It also builds what it reads that main changed since
+  prod's last build (`scripts/stale_prod_nodes.py commit` and `reads`). It fails closed when prod
+  cannot be placed: after a manual GitLab `data:nightly` run, or after a re-run of
+  `build:nightly-image` moved the commit tag off the digest fdp-nightly ran. Either way it passes
+  again after the next fdp-nightly night that builds; for the second, re-run
+  `deploy:nightly-image` first so the job runs the tagged digest. Until the first fdp-nightly
+  night that builds, prod's last write came from the removed main build. So the first merge
+  requests fail the same way until that night. When `dbt_project/dbt_project.yml` or
+  `dbt_project/packages.yml` changed on main since prod's build, it stops with "dbt settings
+  changed since prod's last build; re-run after the next building nightly". dbt's state
+  comparison does not see a vars or packages change.
+  ⚠ **There is no shared `ci` target**: with one, a merge request that rebuilt nothing would read
+  tables another branch had built. Details and the
   full table: [`dbt_project/docs/layering.md`](../dbt_project/docs/layering.md).
   `data:drop-merged-mr-datasets` deletes a merge request's sets on the first push to main after it
-  merged.
+  merged, and every such set created more than 14 days ago.
 - **`dev`** — local `dbt build` writes **`dev_*`** datasets.
 
 Because prod stays unprefixed, `scripts/export_*.py` (hardcoded `marts`/`core`) needs no change.

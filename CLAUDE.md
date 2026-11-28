@@ -109,13 +109,12 @@ Do not work around the CI check — fix the approach instead.
 |------|---------------|----------|
 | **No-new-model rule** | Adding a league requires **no new model, macro, SQL or Python file** — nothing per-competition is ever authored. It is not "zero file edits of any kind": three tracked files change, and two of them are written FOR you by `scripts/sync_dbt_vars.py` — `docs/competition_registry.yml` (by hand), then `dbt_project/dbt_project.yml` and `dbt_project/seeds/competition_registry.csv` (generated). | `check_layer_contract.py` — fails if any per-competition staging subdirectory exists; dbt compilation catches any `ref()` pointing to a non-existent per-competition staging model |
 | **Single-source rule** | The registry is the only place leagues are listed by hand. BOTH `dbt_project.yml` and `dbt_project/seeds/competition_registry.csv` are derived from it via `scripts/sync_dbt_vars.py` | `check_registry_var_sync.py` — fails if `active_competition_league_codes` doesn't match the registry, **or** if the seed's `league_code → (competition_type, parent_competition)` rows drift from it |
-| **CI ingest rule** | CI detects new leagues by querying `SELECT DISTINCT league_code FROM RAW_APIF_FIXTURES_NEXT` and ingests only those not yet present | `scripts/get_new_league_codes.py` + skip-if-exists logic in `ci-data-build.yml` |
 
 ### How to add a new league (the only correct procedure)
 
 1. Add entry to `docs/competition_registry.yml`
 2. Run `python scripts/sync_dbt_vars.py` (updates `dbt_project.yml` **and** `dbt_project/seeds/competition_registry.csv` — commit both; `check_registry_var_sync.py` fails CI if either drifts)
-3. Push — CI ingests only the new league into the unified raw tables; all downstream models pick it up via the `league_code` column
+3. Push — all downstream models pick it up via the `league_code` column
 
 **Do not create any new files in `dbt_project/models/` when adding a league.** If you find yourself doing that, stop — the approach is wrong. Generic staging models read `league_code` from the unified raw tables; no per-competition files are needed.
 
@@ -232,8 +231,7 @@ This project uses Claude Code and Cursor interchangeably. Both tools follow the 
 - **dbt descriptions have READERS — write them for a stranger.**
   `+persist_docs: {relation: true, columns: true}` is on for every model and seed, so each
   `description:` is attached to its BigQuery table and column and shows up in `bq show --schema`
-  and the console. `data:build:main` then runs `dbt docs generate --static` and publishes
-  `static_index.html`, `manifest.json` and `catalog.json` as job artifacts.
+  and the console.
   ⚠ **BigQuery hard-rejects a column description over 1,024 chars (relation: 16,384), and a
   rejection fails the model** — so an over-long description breaks the prod build.
   `scripts/check_description_hygiene.py` holds the line, measuring the RENDERED text; a

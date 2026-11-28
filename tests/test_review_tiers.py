@@ -70,7 +70,6 @@ TIER_MAP = {
     # risk: gate inputs found by test_every_file_a_gate_names_is_a_risk_path
     "scripts/sync_metric_docs_blocks.py": {PL, CTO},
     "scripts/sync_dbt_vars.py": {PL, CTO},
-    "scripts/get_new_league_codes.py": {PL, CTO},
     "scripts/wait_for_nightly.py": {PL, CTO},
     "scripts/stale_prod_nodes.py": {PL, CTO},
     ".ruff-ci.toml": {PL, CTO},
@@ -211,8 +210,9 @@ NOT_GATE_INPUTS = {
     ".env.example": "in a CI `changes:` list: a change adds the setup check",
     "dbt_project/profiles.example.yml": "in a CI `changes:` list: a change adds the setup check",
     "scripts/bootstrap.py": "the setup script a CI job proves; a check runs it, never reads it",
+    "dbt_project/dbt_project.yml": "the MR build stops when it changed since prod's build; its content is never read",
     "scripts/list_mr_scratch.py": "named in a CI comment",
-    "dbt_project/dbt_project.yml": "in data:build:main's scope rule: a change takes the full build",
+    "scripts/declare_missing_columns.py": "named in a CI comment as the reader of a published catalogue",
     "scripts/snapshot_tracker.py": "named in a refusal message",
     "scripts/build_match_preview_site.sh": "the frozen legacy site, in a CI `changes:` list",
     "scripts/build_match_preview_site.ps1": "the frozen legacy site, in a CI `changes:` list",

@@ -325,7 +325,7 @@ def test_an_mr_never_selects_a_main_only_manual_or_deploy_job(doc):
     for changed in (["dbt_project/models/a.sql"], ["site_v2/src/a.astro"], [".gitlab-ci.yml"]):
         run, skipped = changed_run(doc, changed)
         picked = set(run) | set(skipped)
-        for name in ("data:build:main", "data:nightly", "deploy:export", "deploy:site-v2",
+        for name in ("data:nightly", "deploy:export", "deploy:site-v2",
                      "build:nightly-image", "deploy:nightly-image"):
             assert name not in picked, name
 

@@ -29,6 +29,8 @@ STEPS = [
     ("dbt deps", r"^dbt deps"),
     ("dbt seed prod", r"^dbt seed --target prod"),
     ("dbt build prod", r"^dbt build --target prod"),
+    ("prod catalogue", r"^dbt docs generate --no-compile --target prod$"),
+    ("projection check", r"^python scripts/check_yml_vs_projection\.py --catalog dbt_project/target/catalog\.json$"),
 ]
 
 
@@ -98,6 +100,9 @@ def _run_entrypoint(tmp_path, new_data: str) -> list[str]:
     (bindir / "python").write_text(
         '#!/usr/bin/env bash\n'
         'echo "python $*" >> "$TRACE"\n'
+        'case "$1" in\n'
+        '  *.py) if [ -f "$1" ]; then echo "found $1"; else echo "missing $1"; fi >> "$SCRIPTS" ;;\n'
+        'esac\n'
         'case "$*" in\n'
         '  *ingestion.api_football.main*) echo "new_data=$FAKE_NEW_DATA" >> "$CI_STEP_OUTPUT" ;;\n'
         'esac\n'
@@ -115,6 +120,7 @@ def _run_entrypoint(tmp_path, new_data: str) -> list[str]:
         **os.environ,
         "PATH": f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}",
         "TRACE": str(trace),
+        "SCRIPTS": str(tmp_path / "scripts.log"),
         "CI_STEP_OUTPUT": str(step_output),
         "FAKE_NEW_DATA": new_data,
     }
@@ -143,6 +149,34 @@ def test_a_quiet_night_exits_before_dbt(tmp_path):
     assert not [line for line in invoked if "check_layer_contract" in line], (
         f"a quiet night ran the contract checks it claims to skip. Invoked: {invoked}"
     )
+    assert not [line for line in invoked if "check_yml_vs_projection" in line], (
+        f"a quiet night ran the projection check on a catalogue it never wrote. Invoked: {invoked}"
+    )
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash to execute the entrypoint")
+def test_a_projection_finding_fails_the_nightly(tmp_path):
+    """The check runs after the build, and a finding must fail the run like a failed test."""
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    (bindir / "python").write_text(
+        '#!/usr/bin/env bash\n'
+        'case "$*" in\n'
+        '  *ingestion.api_football.main*) echo "new_data=true" >> "$CI_STEP_OUTPUT" ;;\n'
+        '  *check_yml_vs_projection*) exit 1 ;;\n'
+        'esac\n'
+        'exit 0\n',
+        encoding="utf-8", newline="\n",
+    )
+    (bindir / "dbt").write_text('#!/usr/bin/env bash\nexit 0\n', encoding="utf-8", newline="\n")
+    for stub in ("python", "dbt"):
+        (bindir / stub).chmod(0o755)
+    env = {**os.environ, "PATH": f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}",
+           "CI_STEP_OUTPUT": str(tmp_path / "step-output")}
+    proc = subprocess.run([shutil.which("bash"), str(ENTRYPOINT)], cwd=REPO, env=env,
+                          capture_output=True, text=True, timeout=120)
+    assert proc.returncode != 0, "a projection finding left the nightly green"
+    assert "[nightly] done." not in proc.stdout
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash to execute the entrypoint")
@@ -158,11 +192,33 @@ def test_new_data_runs_the_full_prod_build(tmp_path):
         "dbt deps",
         "dbt seed --target prod",
         "dbt build --target prod",
+        "dbt docs generate --no-compile --target prod",
+        "python scripts/check_yml_vs_projection.py --catalog dbt_project/target/catalog.json",
     ):
         assert expected in joined, (
             f"new_data=true did not reach `{expected}`. The nightly would silently do less "
             f"than it claims. Invoked:\n{joined}"
         )
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash to execute the entrypoint")
+def test_every_script_the_nightly_runs_is_found_from_its_working_directory(tmp_path):
+    """The build runs inside dbt_project/, so the check after it must first return to the repo root."""
+    _run_entrypoint(tmp_path, "true")
+    seen = (tmp_path / "scripts.log").read_text(encoding="utf-8").splitlines()
+    assert "found scripts/check_yml_vs_projection.py" in seen, f"the projection check was not found: {seen}"
+    assert not [s for s in seen if s.startswith("missing ")], (
+        f"the nightly runs a script from a directory where it does not exist: {seen}"
+    )
+
+
+def test_data_nightly_returns_to_the_repo_root_before_the_check():
+    lines = _ci_nightly_script()
+    check = next(i for i, ln in enumerate(lines) if "check_yml_vs_projection.py" in ln)
+    last_cd = [ln for ln in lines[:check] if ln.startswith("cd ")][-1]
+    assert last_cd == 'cd "$CI_PROJECT_DIR"', (
+        f"data:nightly runs the projection check after `{last_cd}`; the script path is relative to the repo root"
+    )
 
 
 def test_the_entrypoint_never_targets_a_non_prod_dataset():
