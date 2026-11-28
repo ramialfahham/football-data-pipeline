@@ -46,7 +46,8 @@
             "crest": "/crests/teams/495-104.webp"
           },
           "is_next_round": true,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         }
       ]
     },
@@ -90,7 +91,8 @@
             "crest": "/crests/teams/192-104.webp"
           },
           "is_next_round": true,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1648358,
@@ -123,7 +125,8 @@
             "crest": "/crests/teams/183-104.webp"
           },
           "is_next_round": true,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1648352,
@@ -156,7 +159,8 @@
             "crest": "/crests/teams/159-104.webp"
           },
           "is_next_round": true,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1648353,
@@ -189,7 +193,87 @@
             "crest": "/crests/teams/181-104.webp"
           },
           "is_next_round": true,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
+        }
+      ]
+    },
+    {
+      "league_code": "LP",
+      "name": "Liga Portugal",
+      "slug": "liga-portugal",
+      "crest": "/crests/leagues/94-104.webp",
+      "entity_type": "club",
+      "confederation": "UEFA",
+      "region_rank": 1,
+      "fixtures": [
+        {
+          "fixture_id": 1575547,
+          "slug": "2026-11-30-sl-benfica-vs-fc-famalicao",
+          "kickoff": "2026-11-30 20:15:00+00:00",
+          "kickoff_local": "2026-11-30 20:15:00",
+          "kickoff_zone_label": "WET",
+          "round": "Regular Season - 12",
+          "round_label_i18n_key": "compFactMatchday",
+          "round_number": 12,
+          "round_letter": null,
+          "round_order": 12,
+          "round_sequence": 12,
+          "fixture_order": 107,
+          "status": "NS",
+          "unplayed_state": null,
+          "is_played": false,
+          "goals_home": null,
+          "goals_away": null,
+          "home": {
+            "team_id": 211,
+            "name": "SL Benfica",
+            "slug": "sl-benfica",
+            "crest": "/crests/teams/211-104.webp"
+          },
+          "away": {
+            "team_id": 242,
+            "name": "FC Famalicão",
+            "slug": "fc-famalicao",
+            "crest": "/crests/teams/242-104.webp"
+          },
+          "is_next_round": true,
+          "is_match_that_matters": false,
+          "is_utc_day": false
+        },
+        {
+          "fixture_id": 1575548,
+          "slug": "2026-11-30-casa-pia-ac-vs-sc-braga",
+          "kickoff": "2026-11-30 20:15:00+00:00",
+          "kickoff_local": "2026-11-30 20:15:00",
+          "kickoff_zone_label": "WET",
+          "round": "Regular Season - 12",
+          "round_label_i18n_key": "compFactMatchday",
+          "round_number": 12,
+          "round_letter": null,
+          "round_order": 12,
+          "round_sequence": 12,
+          "fixture_order": 108,
+          "status": "NS",
+          "unplayed_state": null,
+          "is_played": false,
+          "goals_home": null,
+          "goals_away": null,
+          "home": {
+            "team_id": 4716,
+            "name": "Casa Pia AC",
+            "slug": "casa-pia-ac",
+            "crest": "/crests/teams/4716-104.webp"
+          },
+          "away": {
+            "team_id": 217,
+            "name": "SC Braga",
+            "slug": "sc-braga",
+            "crest": "/crests/teams/217-104.webp"
+          },
+          "is_next_round": true,
+          "is_match_that_matters": false,
+          "is_utc_day": false
         }
       ]
     }

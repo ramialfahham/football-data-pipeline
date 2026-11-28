@@ -46,6 +46,8 @@ TAPS = """
   const out = [];
   const els = [...document.querySelectorAll('a[href], button, summary, select, label[for]')];
   for (const e of els) {
+    // A customizable select draws its label in a button inside it; the select is the tap area.
+    if (e.tagName === 'BUTTON' && e.parentElement && e.parentElement.tagName === 'SELECT') continue;
     const rects = [...e.getClientRects()];
     if (!rects.length || getComputedStyle(e).visibility === 'hidden') continue;
     let w = Math.max(...rects.map((r) => r.width)), h = Math.max(...rects.map((r) => r.height));

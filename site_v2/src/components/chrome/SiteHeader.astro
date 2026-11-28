@@ -1,14 +1,16 @@
 ---
-// Global site header (foundation shell, #825) — brand, main nav, search, theme
-// toggle, mobile hamburger + drawer. Markup transcribed from the approved
-// foundation mock (artifact 87d14109); classes are system.css's, defined there.
+// The site header on every page: the logo, the sections, the search field, the gear and, where the
+// row cannot hold the sections, the menu button and its drawer. Below w520 a search button stands
+// in for the field. Search is not built yet: the field and the button do nothing.
+// The gear opens a panel of the Filter bar's parts: Language, Theme and Time zone.
 //
 // The menu's items come from lib/menu.ts; the item for the page's section is marked
 // (aria-current, class `on`).
-// Search is visually present but inert (no input, no backend) — search style
-// is a reserved product call.
 import { t } from "../../i18n/strings";
-import { localeHref } from "../../lib/href";
+import Logo from "./Logo.astro";
+import FilterBar from "../ui/FilterBar.astro";
+import SectionHead from "../ui/SectionHead.astro";
+import { alternatePaths } from "../../lib/href";
 import { menuItems } from "../../lib/menu";
 import type { Section } from "../../lib/menu";
 import type { Lang } from "../../lib/format";
@@ -21,15 +23,14 @@ const { lang, section } = Astro.props;
 
 const navItems = menuItems(lang);
 const mark = (s: Section) => (s === section ? { class: "on", "aria-current": "true" } : {});
+const LANGUAGES: [Lang, string][] = [["en", "English"], ["de", "Deutsch"], ["fi", "Suomi"]];
+const alternates = alternatePaths(Astro.url.pathname);
+const THEMES = [["light", "themeLight"], ["dark", "themeDark"]] as const;
 ---
 
 <header class="site-header">
   <div class="header-in">
-    {/* Wordmark — must stay in lockstep with SiteFooter. The `.iq` class and its two-tone treatment
-        are kept deliberately: system.css is the locked design system, so a rename changes the WORD
-        and nothing visual. An Astro expression comment, not `<!-- -->`, which would be emitted into
-        every built page. */}
-    <a class="brand" href={localeHref(lang)}>Matchday<span class="iq">Pilot</span></a>
+    <Logo lang={lang} />
 
     <nav class="mainnav" aria-label={t(lang, "mainNavAria")}>
       {navItems.map((item) => item.href
@@ -43,20 +44,58 @@ const mark = (s: Section) => (s === section ? { class: "on", "aria-current": "tr
           <circle cx="11" cy="11" r="7"></circle>
           <path d="M21 21l-4.3-4.3"></path>
         </svg>
-        {t(lang, "searchPlaceholder")}
+        <span class="sph">{t(lang, "searchPlaceholder")}</span>
       </div>
-      <button class="iconbtn search-m" aria-label={t(lang, "searchAria")}>
+      <button type="button" class="iconbtn search-m" aria-label={t(lang, "searchAria")}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="11" cy="11" r="7"></circle>
           <path d="M21 21l-4.3-4.3"></path>
         </svg>
       </button>
-      <button class="iconbtn" id="themeBtn" aria-label={t(lang, "themeToggleAria")}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
-        </svg>
-      </button>
+      <span class="gwrap">
+        <button
+          type="button"
+          class="iconbtn gearbtn"
+          id="gearBtn"
+          aria-label={t(lang, "settingsAria")}
+          aria-expanded="false"
+          aria-controls="gpanel"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+        <div class="gpanel" id="gpanel" role="group" aria-label={t(lang, "settingsAria")} hidden>
+          <div class="gset">
+            <SectionHead label={t(lang, "settingsLanguage")} />
+            <FilterBar list={{
+              id: "gearLang",
+              aria: t(lang, "settingsLanguage"),
+              options: LANGUAGES.map(([code, name]) => ({ value: alternates[code], label: name, lang: code, selected: code === lang })),
+            }} />
+          </div>
+          <div class="gset">
+            <SectionHead label={t(lang, "settingsTheme")} />
+            <FilterBar filters={[{
+              name: "g-theme",
+              aria: t(lang, "settingsTheme"),
+              choices: THEMES.map(([value, key]) => ({ id: `g-theme-${value}`, value, label: t(lang, key) })),
+            }]} />
+          </div>
+          <div class="gset">
+            <SectionHead label={t(lang, "settingsTimeZone")} />
+            <FilterBar list={{
+              id: "gearTz",
+              aria: t(lang, "settingsTimeZone"),
+              options: [{ value: "auto", label: t(lang, "timeZoneAuto"), selected: true }],
+              attrs: { "data-auto": t(lang, "timeZoneAuto") },
+            }} />
+          </div>
+        </div>
+      </span>
       <button
+        type="button"
         class="iconbtn hamburger"
         id="menuBtn"
         aria-label={t(lang, "menuAria")}
@@ -78,30 +117,121 @@ const mark = (s: Section) => (s === section ? { class: "on", "aria-current": "tr
 </header>
 
 <script>
-  // Theme toggle + mobile drawer. Vanilla JS: these mutate an attribute across
-  // the whole shell / toggle a sibling nav's visibility, which the site's
-  // existing JS-free radio-toggle pattern (tabs, segments) can't do — that
-  // pattern only shows/hides a panel within the same component tree.
-  // Renamed with the product. Discards any saved preference — free today, because the site is
-  // unpublished (noindex, unlisted) so there is no reader to lose one. Must match Layout.astro.
-  const KEY = "mdp-theme";
-  const body = document.body;
+  import { AUTO, LOCALE, ZONE_KEY, applyZone, browserZone, effectiveZone, offsetMinutes, utcLabel } from "../../lib/kickoffZone.mjs";
+  import zones from "../../lib/timeZones.json";
 
-  const themeBtn = document.getElementById("themeBtn");
-  themeBtn?.addEventListener("click", () => {
-    const next = body.getAttribute("data-theme") === "light" ? "dark" : "light";
-    body.setAttribute("data-theme", next);
+  // Must match the theme key Layout.astro reads before the first paint.
+  const THEME_KEY = "mdp-theme";
+  const lang = document.documentElement.lang as keyof typeof LOCALE;
+  const LANG_INDEX = { en: 0, de: 1, fi: 2 }[lang] ?? 0;
+  const read = (key: string) => {
     try {
-      localStorage.setItem(KEY, next);
+      return localStorage.getItem(key);
     } catch {
-      // localStorage unavailable (private mode / disabled) — toggle still works for this page view
+      return null;
     }
+  };
+  const keep = (key: string, value: string) => {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // Storage refused (private mode): the choice holds for this page only.
+    }
+  };
+
+  let zoneChoice = read(ZONE_KEY) || AUTO;
+  const showZone = () => applyZone(document, effectiveZone(zoneChoice), lang, zones.labels);
+
+  const gear = document.getElementById("gearBtn")!;
+  const panel = document.getElementById("gpanel")!;
+  const menuBtn = document.getElementById("menuBtn")!;
+  const drawer = document.getElementById("drawer")!;
+  const tzSelect = document.getElementById("gearTz") as HTMLSelectElement;
+
+  const cityOf = (zone: string) =>
+    (zones.cities as Record<string, string[]>)[zone]?.[LANG_INDEX] ?? zone.split("/").pop()!.replace(/_/g, " ");
+
+  // Automatic with the browser's city, UTC, then every zone's city A to Z in the page's language,
+  // each with its offset now.
+  let listed = false;
+  function listZones() {
+    if (listed) return;
+    listed = true;
+    const now = Date.now();
+    const order = new Intl.Collator(LOCALE[lang]);
+    const ids = Object.keys(zones.cities).sort((a, b) => order.compare(cityOf(a), cityOf(b)));
+    const option = (value: string, text: string) => new Option(text, value);
+    tzSelect.replaceChildren(
+      ...tzSelect.querySelectorAll(":scope > button"),
+      option(AUTO, `${tzSelect.dataset.auto}, ${cityOf(browserZone())}`),
+      option("UTC", "UTC"),
+      ...ids.map((id) => option(id, `${cityOf(id)}, ${utcLabel(offsetMinutes(now, id))}`)),
+    );
+    tzSelect.value = zoneChoice;
+    if (tzSelect.value !== zoneChoice) tzSelect.value = AUTO;
+  }
+
+  function markTheme() {
+    const theme = document.body.getAttribute("data-theme") === "light" ? "light" : "dark";
+    const radio = document.getElementById(`g-theme-${theme}`) as HTMLInputElement | null;
+    if (radio) radio.checked = true;
+  }
+
+  function openGear(open: boolean) {
+    if (open) {
+      listZones();
+      markTheme();
+      openMenu(false);
+    }
+    panel.hidden = !open;
+    gear.setAttribute("aria-expanded", String(open));
+  }
+
+  function openMenu(open: boolean) {
+    drawer.classList.toggle("open", open);
+    menuBtn.setAttribute("aria-expanded", String(open));
+    if (open) openGear(false);
+  }
+
+  gear.addEventListener("click", () => openGear(panel.hidden));
+  menuBtn.addEventListener("click", () => openMenu(!drawer.classList.contains("open")));
+
+  document.getElementById("gearLang")!.addEventListener("change", (ev) => {
+    const target = (ev.target as HTMLSelectElement).value;
+    if (target) location.assign(target);
+  });
+  for (const radio of panel.querySelectorAll<HTMLInputElement>('input[name="g-theme"]')) {
+    radio.addEventListener("change", () => {
+      document.body.setAttribute("data-theme", radio.value);
+      keep(THEME_KEY, radio.value);
+    });
+  }
+  tzSelect.addEventListener("change", () => {
+    zoneChoice = tzSelect.value;
+    keep(ZONE_KEY, zoneChoice);
+    showZone();
   });
 
-  const menuBtn = document.getElementById("menuBtn");
-  const drawer = document.getElementById("drawer");
-  menuBtn?.addEventListener("click", () => {
-    const open = drawer?.classList.toggle("open") ?? false;
-    menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  const pickerOpen = (el: EventTarget | null) => {
+    try {
+      return el instanceof HTMLSelectElement && el.matches(":open");
+    } catch {
+      return false;
+    }
+  };
+  addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape" || panel.hidden || pickerOpen(ev.target)) return;
+    openGear(false);
+    gear.focus();
   });
+  addEventListener("pointerdown", (ev) => {
+    if (!panel.hidden && !(ev.target as Element).closest("#gpanel, #gearBtn")) openGear(false);
+  });
+  panel.addEventListener("focusout", (ev) => {
+    const to = ev.relatedTarget as Element | null;
+    if (to && !to.closest("#gpanel, #gearBtn")) openGear(false);
+  });
+
+  // Last, so that a page it cannot file still has a working header.
+  showZone();
 </script>

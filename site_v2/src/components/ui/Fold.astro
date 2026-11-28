@@ -10,15 +10,17 @@ interface Props {
   id: string;
   n: number;
   lang: Lang;
+  /** The fold is in the page but has nothing to hold until the fan's time zone files rows into it. */
+  hidden?: boolean;
 }
-const { id, n, lang } = Astro.props;
+const { id, n, lang, hidden = false } = Astro.props;
 ---
 
-<input type="checkbox" class="fold-in" id={id} />
+<input type="checkbox" class="fold-in" id={id} hidden={hidden} />
 <div class="fold-rest"><slot /></div>
-<label class="fold-ctl" for={id}>
+<label class="fold-ctl" for={id} hidden={hidden}>
   <span class="lbl">
-    <span class="closed">{t(lang, "homeShowAll", { n })}</span>
+    <span class="closed" data-all={t(lang, "homeShowAll", { n: "{n}" })}>{t(lang, "homeShowAll", { n })}</span>
     <span class="opened">{t(lang, "homeShowLess")}</span>
   </span>
   <Chevron />

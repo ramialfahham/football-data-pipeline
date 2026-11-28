@@ -24,10 +24,11 @@ const match = (gf: number | null | undefined, ga: number | null | undefined, opp
     : {
         value: `${integer(gf, lang)}–${integer(ga, lang)}`,
         sub: [
-          t(lang, ha === "away" ? "teamAtAway" : "teamVsHome", { opponent: opp }),
-          code ? competitionInfo(code).name : null,
-          formatShortDate(kickoff, lang),
-        ].filter(Boolean).join(", "),
+          { text: [t(lang, ha === "away" ? "teamAtAway" : "teamVsHome", { opponent: opp }), code ? competitionInfo(code).name : null]
+            .filter(Boolean).join(", ") },
+          { text: ", " },
+          kickoff ? { text: formatShortDate(kickoff, lang), ko: kickoff, kof: "shortDate" } : { text: formatShortDate(kickoff, lang) },
+        ],
       };
 const run = (n: number | null | undefined) =>
   n == null ? null : { value: t(lang, "compFactMatches", { n: integer(n, lang) }), sub: competitionInfo(s.league_code).name };

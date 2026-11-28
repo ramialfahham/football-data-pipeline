@@ -30,11 +30,15 @@ const lang = (Astro.params.lang ?? "en") as Lang;
 const longDate = formatLongDate(day.day, lang);
 
 const title = t(lang, "seoMatchesTitle", { date: longDate });
-const description = t(lang, "seoMatchesDesc", { date: longDate, n: day.competitions.length });
+const own = day.competitions.map((c) => c.fixtures.filter((fx) => fx.is_utc_day).length);
+const ownCompetitions = own.filter((n) => n > 0).length;
+const description = ownCompetitions
+  ? t(lang, "seoMatchesDesc", { date: longDate, n: ownCompetitions })
+  : t(lang, "seoMatchesNoneDesc", { date: longDate });
 const entity = {
   "@type": "ItemList",
   name: title,
-  numberOfItems: day.competitions.reduce((n, c) => n + c.fixtures.length, 0),
+  numberOfItems: own.reduce((sum, n) => sum + n, 0),
 };
 const crumbs = [
   { name: t(lang, "crumbHome"), href: localeHref(lang) },

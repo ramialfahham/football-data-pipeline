@@ -41,7 +41,7 @@ const line = (m: PlayerMatch): Part[] => [
             score={`${m.goals_for}–${m.goals_against}`}
             clubs={[{ name: m.opponent_name, crest: m.opponent_logo_url }]}
             homeAway={m.home_away}
-            facts={[competitionInfo(m.played_league_code ?? "").name || null, formatShortDate(m.played_kickoff_datetime, lang)]}
+            facts={[competitionInfo(m.played_league_code ?? "").name || null, m.played_kickoff_datetime ? { text: formatShortDate(m.played_kickoff_datetime, lang), ko: m.played_kickoff_datetime, kof: "shortDate" } : formatShortDate(m.played_kickoff_datetime, lang)]}
             player={{ onBench: Boolean(m.on_bench), parts: m.on_bench ? [] : line(m) }}
             fixture={m.played_fixture_sk}
           />

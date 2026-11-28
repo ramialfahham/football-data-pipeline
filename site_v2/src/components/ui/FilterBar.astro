@@ -4,6 +4,7 @@
 // that fits and filterBar.mjs keeps the dropdowns on the radios. The rows the filters act on are
 // the slot, in the `.categories` element the stylesheet reads as the radios' sibling. A choice's
 // `attrs` (a comparison's mark) go on its radio and its button. The first choice is checked.
+// A long list (`list`) is its dropdown alone.
 import Chevron from "./Chevron.astro";
 
 interface Choice {
@@ -14,13 +15,31 @@ interface Choice {
   option?: string;
   attrs?: Record<string, string | number>;
 }
-interface Props {
-  filters: { name: string; aria: string; choices: Choice[] }[];
+/** A long list, which takes its dropdown alone: no radios and no buttons. */
+interface List {
+  id: string;
+  aria: string;
+  options: { value: string; label: string; lang?: string; selected?: boolean }[];
+  attrs?: Record<string, string>;
 }
-const { filters } = Astro.props;
+interface Props {
+  filters?: { name: string; aria: string; choices: Choice[] }[];
+  list?: List;
+}
+const { filters = [], list } = Astro.props;
 const bar = filters.some((f) => f.choices.length > 1);
 const rows = Astro.slots.has("default");
 ---
+
+{list && (
+  <div class="seg sel">
+    <select class="sel-in" id={list.id} aria-label={list.aria} {...list.attrs}>
+      <button><selectedcontent></selectedcontent></button>
+      {list.options.map((o) => <option value={o.value} lang={o.lang} selected={o.selected}>{o.label}</option>)}
+    </select>
+    <Chevron />
+  </div>
+)}
 
 {filters.map((f) => f.choices.map((c, i) => (
   <input class="seg-in" type="radio" name={f.name} id={c.id} value={c.value} {...c.attrs} checked={i === 0} />
@@ -37,6 +56,7 @@ const rows = Astro.slots.has("default");
       {filters.map((f) => (
         <div class="seg sel">
           <select class="sel-in" data-filter={f.name} aria-label={f.aria}>
+            <button><selectedcontent></selectedcontent></button>
             {f.choices.map((c, i) => <option value={c.value} selected={i === 0}>{c.option ?? c.label}</option>)}
           </select>
           <Chevron />
