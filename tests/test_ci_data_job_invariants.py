@@ -6,9 +6,13 @@ flags they document.
 
 from __future__ import annotations
 
+import os
 import pathlib
 import re
+import shutil
+import subprocess
 
+import pytest
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -242,8 +246,8 @@ def test_the_mr_data_build_rebuilds_the_prod_models_a_prod_build_left_stale() ->
     )
     for job in ("data:build:main", "data:nightly"):
         assert "scripts/stale_prod_nodes.py" not in " ".join(jobs[job]), (
-            f"{job} runs the stale-model step. It rebuilds the whole of prod, so there is nothing "
-            "stale for it to select."
+            f"{job} runs the stale-model step. It builds prod itself, and the nightly rebuilds every "
+            "prod node, so there is nothing stale for it to defer to."
         )
 
 
@@ -279,14 +283,14 @@ def test_the_mr_data_build_triggers_only_on_what_it_builds_or_runs() -> None:
 
 
 def test_main_and_nightly_builds_run_the_full_singular_suite() -> None:
-    """Dropping the suite from merge requests leaves it to the prod build, which must keep it."""
+    """Dropping the suite from merge requests leaves it to the full prod builds, which must keep it."""
     tests = _dbt_lines("data:build:main", "test")
     assert any(
         "--select test_type:singular" in ln and "--target prod" in ln for ln in tests
     ), (
-        "data:build:main no longer runs the full singular suite against prod. A merge request "
-        "tests only its own lineage, so this is the one place a test on an unchanged node runs. "
-        f"`dbt test` lines seen: {tests}"
+        "data:build:main's full build no longer runs the full singular suite against prod. A merge "
+        "request and a changed main build test only their own lineage, so the full builds are where a "
+        f"test on an unchanged node runs. `dbt test` lines seen: {tests}"
     )
     entrypoint = (ROOT / "deploy" / "nightly" / "entrypoint.sh").read_text(encoding="utf-8")
     nightly = [ln.strip() for ln in entrypoint.splitlines() if ln.strip().startswith("dbt build")]
@@ -383,6 +387,137 @@ def test_the_mr_build_rebuilds_every_changed_seed() -> None:
     assert diff_at < seeds_at < build_at, (
         "SEED_DIFF, CHANGED_SEEDS and the `dbt build` that reads them are out of order."
     )
+
+
+def _main_scope_block() -> str:
+    blocks = [
+        e for e in _ci_config()["data:build:main"]["script"] if isinstance(e, str) and "BUILD_SCOPE=" in e
+    ]
+    assert len(blocks) == 1, f"data:build:main must decide BUILD_SCOPE in exactly one block, saw {len(blocks)}"
+    return blocks[0]
+
+
+def _git(repo: pathlib.Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+
+
+@pytest.fixture()
+def main_history(tmp_path):
+    """A repository whose HEAD changes the file named by each case, on top of a previous commit."""
+    repo = tmp_path / "repo"
+    (repo / "dbt_project" / "models").mkdir(parents=True)
+    _git(tmp_path, "init", "-q", str(repo))
+    _git(repo, "config", "user.email", "ci@example.invalid")
+    _git(repo, "config", "user.name", "ci")
+    for name in ("dbt_project/dbt_project.yml", "dbt_project/packages.yml", "dbt_project/models/m.sql"):
+        (repo / name).write_text("a\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "previous")
+    before = _git(repo, "rev-parse", "HEAD")
+
+    def head_changing(path: str) -> tuple[pathlib.Path, str]:
+        (repo / path).write_text("b\n", encoding="utf-8")
+        _git(repo, "commit", "-qam", "merge")
+        return repo, before
+
+    return head_changing
+
+
+def _scope(repo: pathlib.Path, **env: str) -> str:
+    bash = shutil.which("bash")
+    result = subprocess.run(
+        [bash, "-c", _main_scope_block()],
+        cwd=repo,
+        env={"PATH": os.environ["PATH"], **env},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return result.stdout.strip().removeprefix("Build scope: ")
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+@pytest.mark.parametrize(
+    ("changed", "env", "scope"),
+    [
+        ("dbt_project/models/m.sql", {}, "changed"),
+        ("dbt_project/models/m.sql", {"CI_PIPELINE_SOURCE": "web"}, "full: a web run"),
+        ("dbt_project/models/m.sql", {"INGESTED": "true"}, "full: this job ingested"),
+        ("dbt_project/models/m.sql", {"CI_COMMIT_BEFORE_SHA": "0" * 40}, f"full: no previous commit {'0' * 40}"),
+        ("dbt_project/dbt_project.yml", {}, "full: dbt_project.yml or packages.yml changed"),
+        ("dbt_project/packages.yml", {}, "full: dbt_project.yml or packages.yml changed"),
+    ],
+)
+def test_the_main_build_falls_back_to_the_full_build_where_state_cannot_see_the_change(
+    main_history, changed, env, scope
+) -> None:
+    """dbt 1.7's state comparison does not see a var change, an ingest or a commit it has no manifest of."""
+    repo, before = main_history(changed)
+    assert _scope(repo, **{"CI_PIPELINE_SOURCE": "push", "CI_COMMIT_BEFORE_SHA": before, **env}) == scope
+
+
+def test_the_main_build_builds_what_the_merge_changed() -> None:
+    """A push to main builds state:modified+ against the previous main commit, with its tests."""
+    config = _ci_config()
+    assert config["data:build:main"]["variables"]["GIT_DEPTH"] == 0, (
+        "data:build:main needs the previous main commit in its clone to parse it"
+    )
+    lines = [" ".join(line.split()) for line in _script_lines_by_job(config)["data:build:main"]]
+    parse = [ln for ln in lines if "dbt parse" in ln]
+    assert parse == [
+        "(cd /tmp/prev-src/dbt_project && dbt deps && dbt parse --target prod --target-path /tmp/prev-state)"
+    ], f"data:build:main no longer parses the previous commit into /tmp/prev-state: {parse}"
+    assert 'git worktree add --detach /tmp/prev-src "$CI_COMMIT_BEFORE_SHA"' in lines
+    builds = [ln for ln in _dbt_lines("data:build:main", "build") if "state:modified+" in ln]
+    assert builds == [
+        "dbt build --select state:modified+ $CHANGED_SEEDS --exclude tag:freshness_check "
+        "--state /tmp/prev-state --target prod"
+    ], (
+        "data:build:main's changed build must select state:modified+ and the changed seeds against the "
+        "previous commit, exclude only freshness_check so its tests run inside the build, and build prod. "
+        f"Lines seen: {builds}"
+    )
+    diff = next(ln for ln in lines if ln.startswith("SEED_DIFF="))
+    assert '"${CI_COMMIT_BEFORE_SHA:?}" HEAD' in diff and diff.endswith("|| exit 1"), diff
+    ingest_at = max(i for i, ln in enumerate(lines) if ln == "INGESTED=true")
+    assert sum(ln == "INGESTED=true" for ln in lines) == 2, "both ingest branches must mark INGESTED"
+    scope_at = next(i for i, ln in enumerate(lines) if ln.startswith('if [ "$CI_PIPELINE_SOURCE" != "push" ]'))
+    assert ingest_at < scope_at, "the build scope is decided before the ingest has run"
+
+
+def test_the_merge_request_data_gate_runs_once_by_hand_and_blocks_the_merge() -> None:
+    """The MR data build starts when the gate is started, and the pipeline is blocked until then."""
+    config = _ci_config()
+    gate = next(r for r in config["data:wait-prod-build"]["rules"] if "changes" in r)
+    assert gate.get("when") == "manual" and gate.get("allow_failure") is False, (
+        "data:wait-prod-build's merge request rule must be `when: manual` with `allow_failure: false`: "
+        "without the first every push runs a billed build, without the second the pipeline is green and "
+        f"mergeable with no data build. Rule: {gate}"
+    )
+    build = config["data:build:mr"]
+    assert build["needs"] == ["data:wait-prod-build"], build["needs"]
+    rule = next(r for r in build["rules"] if "changes" in r)
+    assert rule.get("when", "on_success") == "on_success" and not rule.get("allow_failure"), (
+        f"data:build:mr must follow the gate it needs and fail the pipeline when red. Rule: {rule}"
+    )
+    assert not build.get("allow_failure"), "data:build:mr may not fail without failing the pipeline"
+
+
+def test_only_merged_merge_requests_datasets_are_deleted_and_only_on_main() -> None:
+    config = _ci_config()
+    jobs = _script_lines_by_job(config)
+    runners = sorted(j for j, lines in jobs.items() if any("drop_merged_mr_datasets.py" in ln for ln in lines))
+    assert runners == ["data:drop-merged-mr-datasets"], runners
+    job = config["data:drop-merged-mr-datasets"]
+    assert job["rules"] == [
+        {"if": '$CI_PIPELINE_SOURCE == "schedule"', "when": "never"},
+        {"if": '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"'},
+    ], f"the dataset cleanup must run on a push to main and nowhere else: {job['rules']}"
+    assert job["variables"]["GIT_DEPTH"] == 0, "a shallow clone names only the latest merges"
+    deleters = [
+        f"{j}: {ln.strip()}" for j, lines in jobs.items() for ln in lines if re.search(r"\bbq\s+rm\b|delete_dataset", ln)
+    ]
+    assert deleters == [], f"a job deletes BigQuery objects outside the cleanup script: {deleters}"
 
 
 SELECTORS_FILE = ROOT / "dbt_project" / "selectors.yml"

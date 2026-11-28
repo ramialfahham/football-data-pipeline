@@ -106,7 +106,12 @@ def test_the_mr_data_build_starts_only_once_no_prod_build_holds_the_warehouse():
     assert gate["variables"]["GIT_STRATEGY"] == "none"
     assert gate["needs"] == []
     assert CI["data:build:mr"]["needs"] == ["data:wait-prod-build"]
-    assert gate["rules"] == CI["data:build:mr"]["rules"], "GitLab refuses a needs: target its rules excluded"
+    def admits(rules: list[dict]) -> list[dict]:
+        return [{k: v for k, v in r.items() if k != "allow_failure" and (k, v) != ("when", "manual")} for r in rules]
+
+    assert admits(gate["rules"]) == admits(CI["data:build:mr"]["rules"]), (
+        "GitLab refuses a needs: target its rules excluded"
+    )
     assert "id_tokens" not in gate and not any("GOOGLE" in s for s in gate["script"])
 
 

@@ -248,9 +248,24 @@ The warehouse is split by dbt **target** so non-prod builds cannot touch product
   2026-08-27): there used to be one, and once the data-quality tests started reading it instead of
   prod, a merge request that rebuilt nothing read tables another branch had built. Details and the
   full table: [`dbt_project/docs/layering.md`](../dbt_project/docs/layering.md).
+  `data:drop-merged-mr-datasets` deletes a merge request's sets on the first push to main after it
+  merged.
 - **`dev`** — local `dbt build` writes **`dev_*`** datasets.
 
 Because prod stays unprefixed, `scripts/export_*.py` (hardcoded `marts`/`core`) needs no change.
+
+### Starting the merge request data build
+
+A merge request that changes a dbt input stops at the manual job `data:wait-prod-build`; its
+pipeline stays blocked, and the merge request cannot merge, until that job is started and
+`data:build:mr` is green. Start it once, on the final commit, from the play button on the
+pipeline or with:
+
+```powershell
+glab ci trigger data:wait-prod-build --pipeline-id <pipeline id>
+```
+
+A push after that starts a new blocked pipeline, which needs starting again.
 
 Local equivalent hard-fail check:
 

@@ -186,7 +186,9 @@ data-quality on changed models locally and you are authed:
 cd dbt_project && dbt build --select state:modified+ --defer --state ./ci_state
 ```
 
-Otherwise rely on the `data:build:mr` job on the MR. Data quality is
+Otherwise rely on the `data:build:mr` job on the MR. It runs once you start the
+manual `data:wait-prod-build` job on the final commit (`docs/operations_guide.md`).
+Data quality is
 non-negotiable (working_agreement.md §7) — never report a change as verified on
 the strength of Tier 1+2 alone if it touches metric logic; let `data:build:mr`
 run, or run the scoped build above.

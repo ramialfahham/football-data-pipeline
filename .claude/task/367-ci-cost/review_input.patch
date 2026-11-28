@@ -1,0 +1,764 @@
+diff --git a/.claude/skills/validate-local/SKILL.md b/.claude/skills/validate-local/SKILL.md
+index 86c3ca97..3f8cc7fc 100644
+--- a/.claude/skills/validate-local/SKILL.md
++++ b/.claude/skills/validate-local/SKILL.md
+@@ -186,7 +186,9 @@ data-quality on changed models locally and you are authed:
+ cd dbt_project && dbt build --select state:modified+ --defer --state ./ci_state
+ ```
+ 
+-Otherwise rely on the `data:build:mr` job on the MR. Data quality is
++Otherwise rely on the `data:build:mr` job on the MR. It runs once you start the
++manual `data:wait-prod-build` job on the final commit (`docs/operations_guide.md`).
++Data quality is
+ non-negotiable (working_agreement.md §7) — never report a change as verified on
+ the strength of Tier 1+2 alone if it touches metric logic; let `data:build:mr`
+ run, or run the scoped build above.
+diff --git a/.claude/task/367-ci-cost/contract.md b/.claude/task/367-ci-cost/contract.md
+new file mode 100644
+index 00000000..fa467fbc
+--- /dev/null
++++ b/.claude/task/367-ci-cost/contract.md
+@@ -0,0 +1,102 @@
++# Task contract — CI's BigQuery spend: narrow main build, one MR data build per MR, scratch datasets deleted
++
++objective: >
++  Cut CI's BigQuery spend. data:build:main builds only what the merge changed instead of the whole
++  prod warehouse; data:build:mr runs once per merge request instead of on every push and still
++  gates the merge; a job on main deletes the scratch datasets of merge requests that are merged.
++
++refs: >
++  #367. Measured 16 to 28 Nov 2026 from the BigQuery job list: 6.4 TiB billed, 52% data:build:main,
++  32% data:build:mr; 1,022 ci_mr* datasets never deleted.
++
++scope_paths:
++  - .claude/task/367-ci-cost/
++  - .gitlab-ci.yml
++  - scripts/drop_merged_mr_datasets.py
++  - tests/test_drop_merged_mr_datasets.py
++  - tests/test_ci_data_job_invariants.py
++  - scripts/ci_local.py
++  - tests/test_ci_local.py
++  - tests/test_merged_result_ci.py
++  - tests/test_review_tiers.py
++  - docs/operations_guide.md
++  - .claude/skills/validate-local/SKILL.md
++
++protected_override: >
++  .gitlab-ci.yml: the CPO approved this change to the data jobs and the deletion of leftover CI
++  datasets (approved in chat, 28 Nov 2026).
++
++impact_map: >
++  What fires the changed jobs: data:wait-prod-build and data:build:mr on every merge request
++  pipeline whose diff touches .data_paths_mr; data:build:main on a push to main touching
++  .data_paths_prod, or as a button on a web pipeline; the new data:drop-merged-mr-datasets on every
++  push to main. No job is added to a schedule; the not_on_schedule rule stays first on each, and
++  data:nightly and the Cloud Run job fdp-nightly (deploy/nightly/entrypoint.sh, the one full build a
++  day) are untouched.
++  What reads their outcome: GitLab's "pipelines must succeed" merge check (on, skipped pipelines not
++  allowed), which a blocking manual job holds until it runs green; scripts/merge_ready.py and the
++  merge hook in .claude/hooks/git_discipline.py, which accept only a green pipeline and so wait for
++  the data gate; the research-provider-errors skill, which waits for the pipeline and learns to
++  start the data gate in the follow-up merge request with dbt_project/docs/layering.md (the two
++  route to analytics-engineer-reviewer, a third reviewer here); scripts/ci_local.py, which plans a merge request's jobs and now names the
++  manual gate as skipped because it starts by hand; deploy:export and the site, which read the
++  prod tables data:build:main writes.
++  What stops being enforced if it is wrong: a narrow main build that misses a changed node leaves
++  prod stale until the next 04:00 nightly rebuilds every node; every merge request defers to prod,
++  so it would test against that stale table, and scripts/stale_prod_nodes.py in data:build:mr
++  already rebuilds a prod model older than a parent. dbt 1.7's state comparison does not see a var
++  change, so a change to dbt_project.yml or packages.yml takes the full build. A cleanup pattern
++  that matched more than ci_mr<IID> and ci_mr<IID>_* would delete prod: the service account owns
++  the datasets it created and holds bigquery.dataEditor on the project, so only the script's
++  pattern and the merged IIDs stand between it and dbt_analytics, marts, core, intermediate,
++  staging and raw; tests pin both. A merged IID comes only from a "See merge request
++  <project>!<IID>" line in a first-parent commit of main, which only a merge writes.
++  On failure: a red data:build:main leaves the prod nodes after the failure unbuilt; the next
++  merge's build compares against the red commit and does not rebuild them, so they stay stale
++  until the job is re-run (it keeps the same previous commit) or the nightly rebuilds them;
++  scripts/stale_prod_nodes.py catches only a model older than a parent. data:build:main's
++  resource group runs queued pipelines in no fixed order, so an older commit's build can land
++  after a newer one's, as the full build could; the nightly corrects it. A red cleanup job deletes nothing more and the next push to main
++  retries it. A skipped or cancelled main pipeline is not rebuilt by the next merge's narrow build
++  (its state is the previous commit, not the last built one); the nightly rebuilds it.
++  Lineage: no model, macro, seed or test changes, so no dbt node changes; the selection is the
++  only thing that changes.
++
++approved_design:
++  - none: no page output changes
++
++depends_on:
++  - none: no merge request is open
++
++shared_files:
++  - none: no design baseline changes
++
++decisions_taken: >
++  The CPO approved the change to the data jobs in .gitlab-ci.yml and the deletion of leftover CI
++  datasets (approved in chat, 28 Nov 2026).
++  NEW MECHANISM, declared: a CI job that deletes BigQuery datasets, ci_mr<IID> and ci_mr<IID>_*
++  only, of merge requests main's history shows as merged (the same approval). A closed merge
++  request leaves no trace in git, and its state is readable only through the members-only merge
++  request API, which needs a token CI does not hold, so its datasets stay; on 28 Nov that is 45
++  datasets of 13 closed merge requests. The five pre-merge-request ci_* datasets do not match the
++  pattern and stay.
++  NEW MECHANISM, declared: the merge request data gate starts by hand. data:wait-prod-build is
++  when: manual with allow_failure: false, so the pipeline is blocked and the merge request cannot
++  merge until the gate is started and data:build:mr runs green; it is started once, on the final
++  commit. Chosen over skipping drafts because marking a draft ready starts no pipeline, so the last
++  pipeline would be green with no data build. The manual job is the entry rather than
++  data:build:mr itself, because the prod-build wait must happen when the build starts, not when
++  the commit was pushed.
++  RECURRING COST, declared: both changes lower it; the MR head gives the before and after numbers.
++  data:build:main parses the previous commit with dbt parse (no warehouse connection) and builds
++  into prod, so it needs no --defer: every unchanged ref already resolves to the prod table.
++
++decisions_reserved:
++  - none: questions go to the coordinating session.
++
++done_when:
++  - python -m pytest tests/test_ci_data_job_invariants.py tests/test_drop_merged_mr_datasets.py is green.
++  - python scripts/ci_local.py --mr is green.
++  - The merge request pipeline is blocked at data:wait-prod-build until it is started, and green after.
++
++amendments: (none)
+diff --git a/.gitlab-ci.yml b/.gitlab-ci.yml
+index 7a28f68a..a834721e 100644
+--- a/.gitlab-ci.yml
++++ b/.gitlab-ci.yml
+@@ -158,10 +158,8 @@ workflow:
+ # `--target prod` explicitly and never write it; it exists only so the profile's default
+ # `target:` always names a defined output — sqlfluff resolves the DEFAULT target, so a
+ # dangling name would break `data:build:mr`'s lint.
+-# ⛔ NOTHING HERE DELETES ANYTHING. These datasets accumulate and are never expired,
+-# dropped or cleaned up. An automatic expiry would bound the storage and is deliberately
+-# refused: a mis-scoped expiry reaches `prod` and deletes the warehouse. Measured cost of
+-# letting them pile up: a full set is ~6 GB, about 12 cents a month.
++# data:drop-merged-mr-datasets deletes a merge request's sets once it is merged, and
++# matches nothing but ci_mr<IID> and ci_mr<IID>_*: the service account can delete prod too.
+ .dbt_profile: &dbt_profile |
+   mkdir -p ~/.dbt
+   export DBT_CI_TARGET="ci_mr${CI_MERGE_REQUEST_IID:-shared}${MR_TARGET_SHORT_SHA:+_${MR_TARGET_SHORT_SHA}}"
+@@ -321,7 +319,7 @@ workflow:
+ #
+ # RESIDUAL RISK, stated rather than left for someone to discover: a dbt version bump
+ # in requirements.txt CAN change compiled SQL, and prod will not rebuild for it on its
+-# own. It self-heals at the next model change or nightly run. Accepted knowingly under
++# own. It self-heals at the next nightly run. Accepted knowingly under
+ # #33 item 2; if that ever bites, the fix is to put requirements.txt back here, not to
+ # widen the whole list.
+ .data_paths_prod: &data_paths_prod
+@@ -789,6 +787,10 @@ build:site-v2:
+ # The gate holds the MR build while a prod build runs: it sits in prod-warehouse-write, so GitLab
+ # starts it only when data:build:main (or data:nightly) has released the group. A job waiting for
+ # a resource group takes no runner slot. It checks out nothing and reads nothing.
++# It starts by hand, once, on the merge request's final commit: a billed build per push would
++# rebuild what the next push replaces. allow_failure: false blocks the pipeline until it has run,
++# so the merge request cannot merge before data:build:mr is green. docs/operations_guide.md says
++# how to start it.
+ data:wait-prod-build:
+   stage: data
+   image: alpine:3.20
+@@ -802,6 +804,8 @@ data:wait-prod-build:
+     - *not_on_schedule
+     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+       changes: *data_paths_mr
++      when: manual
++      allow_failure: false
+ 
+ data:build:mr:
+   <<: *data_build_base
+@@ -878,26 +882,32 @@ data:build:mr:
+       dbt build --select state:modified+ $CHANGED_SEEDS $STALE_PROD_MODELS --exclude tag:freshness_check
+       --defer --favor-state --state /tmp/main-state --target "$DBT_CI_TARGET"
+     # A merge request is tested by the tests inside this build, those on the nodes it changes and
+-    # their descendants; the full test suite runs in data:build:main and the nightly.
++    # their descendants; the full test suite runs in the nightly and in a full data:build:main.
+   rules:
+     - *not_on_schedule
+     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+       changes: *data_paths_mr
+ 
+-# main-push / manual full builds keep the FULL build — prod must stay complete
+-# and serve as the always-compilable baseline for MR state comparisons. Joins the
+-# repo-wide prod-warehouse-write group it shares with the GitLab data:nightly job. The
++# A push to main builds what the merge changed: state:modified+ against the previous main commit,
++# plus the seeds it changed, with the tests inside that selection. Prod already holds every other
++# node, built by an earlier main build or by the nightly, so the build needs no --defer. The full
++# build runs on a manual run, after an ingest, when the previous commit is missing, and when
++# dbt_project.yml or packages.yml changed, because dbt's state comparison does not see a var change.
++# A main pipeline that was skipped or cancelled is not rebuilt by the next merge, whose state is
++# the commit before it; the nightly rebuilds every node.
++# Joins the repo-wide prod-warehouse-write group it shares with the GitLab data:nightly job. The
+ # nightly that runs is the Cloud Run job fdp-nightly, outside that group, so before its
+ # first prod write this job waits while one of its runs is in progress.
+ data:build:main:
+   <<: *data_build_base
+   resource_group: prod-warehouse-write
++  variables:
++    GIT_DEPTH: 0
+   script:
+     - *dbt_profile
+     - *gcp_auth
+     - python scripts/wait_for_nightly.py
+     - cd dbt_project && dbt deps
+-    - dbt seed --target prod
+     - cd "$CI_PROJECT_DIR" && export PYTHONPATH=.
+     - NEW_CODES=$(python scripts/get_new_league_codes.py)
+     - |
+@@ -906,19 +916,33 @@ data:build:main:
+         API_FOOTBALL_INCLUDE_IN_PROGRESS=1 \
+         API_FOOTBALL_INGEST_FORCE_FULL=1 \
+         python -m ingestion.api_football.main
++        INGESTED=true
+       elif [ -n "$NEW_CODES" ]; then
+         echo "Leagues needing bootstrap: $NEW_CODES"
+         API_FOOTBALL_LEAGUE_CODES="$NEW_CODES" \
+         API_FOOTBALL_INCLUDE_IN_PROGRESS=1 \
+         python -m ingestion.api_football.main
++        INGESTED=true
+       else
+         echo "All leagues already have raw tables — skipping bootstrap ingest."
+       fi
+-    - cd dbt_project
+-    # freshness_check exclusion lives in the `downstream` selector (selectors.yml):
++    - |
++      if [ "$CI_PIPELINE_SOURCE" != "push" ]; then BUILD_SCOPE="full: a $CI_PIPELINE_SOURCE run"
++      elif [ -n "$INGESTED" ]; then BUILD_SCOPE="full: this job ingested"
++      elif ! git cat-file -e "${CI_COMMIT_BEFORE_SHA}^{commit}"; then BUILD_SCOPE="full: no previous commit $CI_COMMIT_BEFORE_SHA"
++      elif ! git diff --quiet "$CI_COMMIT_BEFORE_SHA" HEAD -- dbt_project/dbt_project.yml dbt_project/packages.yml; then BUILD_SCOPE="full: dbt_project.yml or packages.yml changed"
++      else BUILD_SCOPE=changed
++      fi
++      echo "Build scope: $BUILD_SCOPE"
++    # The changed build: dbt parse of the previous commit gives the state manifest without a
++    # warehouse connection. dbt cannot tell whether a seed over 1 MB changed, so each changed seed
++    # is also selected by path. Its tests run inside the build, so a failing test stops the models
++    # below it from being written to prod.
++    #
++    # The full build: freshness_check exclusion lives in the `downstream` selector (selectors.yml):
+     # dbt ignores a CLI --exclude when --selector is supplied.
+     #
+-    # ⚠ 25 OF THE 30 SINGULAR TESTS RUN TWICE HERE — once inside each dbt build, once
++    # ⚠ 25 OF THE 30 SINGULAR TESTS RUN TWICE IN THE FULL BUILD — once inside each dbt build, once
+     # on the last line. THAT DUPLICATION IS DELIBERATE, and #33 item 3's proposal to
+     # remove it was WITHDRAWN on 2026-08-08 after review. Do not "optimise" it away
+     # without reading this:
+@@ -936,9 +960,22 @@ data:build:main:
+     # last line to the seed-only tests the selectors cannot reach) was considered and
+     # also rejected: it needs a tag, and a new singular test whose author forgets the tag
+     # would then never run here at all — trading a cheap duplicate for a silent hole.
+-    - dbt build --selector staging --target prod
+-    - dbt build --selector downstream --target prod
+-    - dbt test --select test_type:singular --exclude tag:freshness_check --target prod
++    - |
++      if [ "$BUILD_SCOPE" = changed ]; then
++        git worktree prune
++        git worktree add --detach /tmp/prev-src "$CI_COMMIT_BEFORE_SHA"
++        (cd /tmp/prev-src/dbt_project && dbt deps && dbt parse --target prod --target-path /tmp/prev-state)
++        SEED_DIFF=$(git diff --name-only "${CI_COMMIT_BEFORE_SHA:?}" HEAD -- 'dbt_project/seeds/*.csv') || exit 1
++        CHANGED_SEEDS=$(for f in $SEED_DIFF; do printf 'path:%s+ ' "${f#dbt_project/}"; done)
++        cd dbt_project
++        dbt build --select state:modified+ $CHANGED_SEEDS --exclude tag:freshness_check --state /tmp/prev-state --target prod
++      else
++        cd dbt_project
++        dbt seed --target prod
++        dbt build --selector staging --target prod
++        dbt build --selector downstream --target prod
++        dbt test --select test_type:singular --exclude tag:freshness_check --target prod
++      fi
+     # The READER half of the description programme. `persist_docs` (dbt_project.yml) puts each
+     # description onto its BigQuery table and column; this publishes the browsable page. It also
+     # writes target/catalog.json, which is the ONLY place a column that exists in BigQuery but is
+@@ -997,6 +1034,22 @@ data:build:main:
+     - if: $CI_PIPELINE_SOURCE == "web"
+       when: manual
+ 
++# Deletes the ci_mr<IID> and ci_mr<IID>_* datasets of merge requests main's history shows merged.
++# It bills no BigQuery bytes: a dataset list and deletes. Every push to main runs it, so a merge
++# request's datasets go with its merge. The full history is what names every merged request.
++data:drop-merged-mr-datasets:
++  <<: [*python, *gcp_job]
++  stage: data
++  resource_group: ci-mr-dataset-cleanup
++  variables:
++    GIT_DEPTH: 0
++  script:
++    - *gcp_auth
++    - python scripts/drop_merged_mr_datasets.py
++  rules:
++    - *not_on_schedule
++    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
++
+ # ---------------------------------------------------------------------------
+ # nightly — was: dbt-scheduled.yml
+ #
+diff --git a/docs/operations_guide.md b/docs/operations_guide.md
+index a54c4f34..86c606ff 100644
+--- a/docs/operations_guide.md
++++ b/docs/operations_guide.md
+@@ -248,10 +248,25 @@ The warehouse is split by dbt **target** so non-prod builds cannot touch product
+   2026-08-27): there used to be one, and once the data-quality tests started reading it instead of
+   prod, a merge request that rebuilt nothing read tables another branch had built. Details and the
+   full table: [`dbt_project/docs/layering.md`](../dbt_project/docs/layering.md).
++  `data:drop-merged-mr-datasets` deletes a merge request's sets on the first push to main after it
++  merged.
+ - **`dev`** — local `dbt build` writes **`dev_*`** datasets.
+ 
+ Because prod stays unprefixed, `scripts/export_*.py` (hardcoded `marts`/`core`) needs no change.
+ 
++### Starting the merge request data build
++
++A merge request that changes a dbt input stops at the manual job `data:wait-prod-build`; its
++pipeline stays blocked, and the merge request cannot merge, until that job is started and
++`data:build:mr` is green. Start it once, on the final commit, from the play button on the
++pipeline or with:
++
++```powershell
++glab ci trigger data:wait-prod-build --pipeline-id <pipeline id>
++```
++
++A push after that starts a new blocked pipeline, which needs starting again.
++
+ Local equivalent hard-fail check:
+ 
+ ```powershell
+diff --git a/scripts/ci_local.py b/scripts/ci_local.py
+index 8c569156..1074055e 100644
+--- a/scripts/ci_local.py
++++ b/scripts/ci_local.py
+@@ -444,7 +444,11 @@ def select_mr_jobs(doc: dict, env: dict[str, str], changed: list[str]) -> tuple[
+     run, skipped = [], {}
+     for name in job_names(doc):
+         job = resolve_job(doc, name)
+-        if rule_when(job, env, changed) not in RUN_AS:
++        when = rule_when(job, env, changed)
++        if when == "manual":
++            skipped[name] = "starts by hand in the pipeline"
++            continue
++        if when not in RUN_AS:
+             continue
+         why = skip_reason(job)
+         if why:
+diff --git a/scripts/drop_merged_mr_datasets.py b/scripts/drop_merged_mr_datasets.py
+new file mode 100644
+index 00000000..860509fa
+--- /dev/null
++++ b/scripts/drop_merged_mr_datasets.py
+@@ -0,0 +1,86 @@
++"""Delete the scratch datasets of merge requests that are merged.
++
++    python scripts/drop_merged_mr_datasets.py [--dry-run]
++
++`data:build:mr` writes `ci_mr<IID>_<SHA>` and its layer datasets. A dataset is deleted only when its
++name is `ci_mr<IID>` or `ci_mr<IID>_<suffix>` and merge request <IID> is merged: the last line of
++a first-parent commit of HEAD is GitLab's merge line `See merge request <project path>!<IID>`,
++which only a merge into main writes. Every other dataset is kept, those of open and closed merge requests
++included.
++
++Reads the dataset list (metadata, no query) and the git history; run it on main.
++"""
++
++from __future__ import annotations
++
++import argparse
++import os
++import re
++import subprocess
++import sys
++from concurrent.futures import ThreadPoolExecutor
++
++PROJECT = "football-data-pipeline-gcp"
++PROJECT_PATH = os.environ.get("CI_PROJECT_PATH", "rami.al-fahham/football-data-pipeline")
++
++SCRATCH_NAME = re.compile(r"ci_mr(?P<iid>[0-9]+)(?:_[A-Za-z0-9_]+)?")
++
++
++def scratch_iid(name: str) -> int | None:
++    """Return the merge request IID of a scratch dataset name, else None."""
++    m = SCRATCH_NAME.fullmatch(name)
++    return int(m["iid"]) if m else None
++
++
++def merged_iids(log: str, project_path: str) -> set[int]:
++    """Return the IIDs that `git log --format=%x00%B` output names in each commit's last line."""
++    line = re.compile(rf"See merge request {re.escape(project_path)}!(?P<iid>[0-9]+)")
++    iids: set[int] = set()
++    for message in log.split("\x00"):
++        lines = message.strip().splitlines()
++        if lines and (m := line.fullmatch(lines[-1].strip())):
++            iids.add(int(m["iid"]))
++    return iids
++
++
++def to_drop(datasets: list[str], merged: set[int]) -> list[str]:
++    """Return the scratch datasets whose merge request is merged, sorted."""
++    return sorted(n for n in datasets if (iid := scratch_iid(n)) is not None and iid in merged)
++
++
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
++    parser.add_argument("--dry-run", action="store_true", help="list what would be deleted, delete nothing")
++    args = parser.parse_args(argv)
++
++    log = subprocess.run(
++        ["git", "log", "--first-parent", "--format=%x00%B", "HEAD"], capture_output=True, text=True, check=True
++    ).stdout
++    merged = merged_iids(log, PROJECT_PATH)
++    if not merged:
++        sys.exit("no merge line found in the history of HEAD; is this a shallow clone of main?")
++
++    from google.cloud import bigquery
++
++    client = bigquery.Client(project=PROJECT)
++    datasets = [d.dataset_id for d in client.list_datasets(PROJECT)]
++    drop = to_drop(datasets, merged)
++
++    def delete(name: str) -> str:
++        client.delete_dataset(f"{PROJECT}.{name}", delete_contents=True, not_found_ok=True)
++        return name
++
++    if args.dry_run:
++        for name in drop:
++            print(name)
++    else:
++        with ThreadPoolExecutor(max_workers=8) as pool:
++            for name in pool.map(delete, drop):
++                print(f"deleted {name}")
++    verb = "would be deleted" if args.dry_run else "deleted"
++    print(f"{len(drop)} of {len(datasets)} datasets {verb}.", file=sys.stderr)
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/tests/test_ci_data_job_invariants.py b/tests/test_ci_data_job_invariants.py
+index c69d0bfb..662f3cfe 100644
+--- a/tests/test_ci_data_job_invariants.py
++++ b/tests/test_ci_data_job_invariants.py
+@@ -6,9 +6,13 @@ flags they document.
+ 
+ from __future__ import annotations
+ 
++import os
+ import pathlib
+ import re
++import shutil
++import subprocess
+ 
++import pytest
+ import yaml
+ 
+ ROOT = pathlib.Path(__file__).resolve().parents[1]
+@@ -242,8 +246,8 @@ def test_the_mr_data_build_rebuilds_the_prod_models_a_prod_build_left_stale() ->
+     )
+     for job in ("data:build:main", "data:nightly"):
+         assert "scripts/stale_prod_nodes.py" not in " ".join(jobs[job]), (
+-            f"{job} runs the stale-model step. It rebuilds the whole of prod, so there is nothing "
+-            "stale for it to select."
++            f"{job} runs the stale-model step. It builds prod itself, and the nightly rebuilds every "
++            "prod node, so there is nothing stale for it to defer to."
+         )
+ 
+ 
+@@ -279,14 +283,14 @@ def test_the_mr_data_build_triggers_only_on_what_it_builds_or_runs() -> None:
+ 
+ 
+ def test_main_and_nightly_builds_run_the_full_singular_suite() -> None:
+-    """Dropping the suite from merge requests leaves it to the prod build, which must keep it."""
++    """Dropping the suite from merge requests leaves it to the full prod builds, which must keep it."""
+     tests = _dbt_lines("data:build:main", "test")
+     assert any(
+         "--select test_type:singular" in ln and "--target prod" in ln for ln in tests
+     ), (
+-        "data:build:main no longer runs the full singular suite against prod. A merge request "
+-        "tests only its own lineage, so this is the one place a test on an unchanged node runs. "
+-        f"`dbt test` lines seen: {tests}"
++        "data:build:main's full build no longer runs the full singular suite against prod. A merge "
++        "request and a changed main build test only their own lineage, so the full builds are where a "
++        f"test on an unchanged node runs. `dbt test` lines seen: {tests}"
+     )
+     entrypoint = (ROOT / "deploy" / "nightly" / "entrypoint.sh").read_text(encoding="utf-8")
+     nightly = [ln.strip() for ln in entrypoint.splitlines() if ln.strip().startswith("dbt build")]
+@@ -385,6 +389,137 @@ def test_the_mr_build_rebuilds_every_changed_seed() -> None:
+     )
+ 
+ 
++def _main_scope_block() -> str:
++    blocks = [
++        e for e in _ci_config()["data:build:main"]["script"] if isinstance(e, str) and "BUILD_SCOPE=" in e
++    ]
++    assert len(blocks) == 1, f"data:build:main must decide BUILD_SCOPE in exactly one block, saw {len(blocks)}"
++    return blocks[0]
++
++
++def _git(repo: pathlib.Path, *args: str) -> str:
++    return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
++
++
++@pytest.fixture()
++def main_history(tmp_path):
++    """A repository whose HEAD changes the file named by each case, on top of a previous commit."""
++    repo = tmp_path / "repo"
++    (repo / "dbt_project" / "models").mkdir(parents=True)
++    _git(tmp_path, "init", "-q", str(repo))
++    _git(repo, "config", "user.email", "ci@example.invalid")
++    _git(repo, "config", "user.name", "ci")
++    for name in ("dbt_project/dbt_project.yml", "dbt_project/packages.yml", "dbt_project/models/m.sql"):
++        (repo / name).write_text("a\n", encoding="utf-8")
++    _git(repo, "add", "-A")
++    _git(repo, "commit", "-qm", "previous")
++    before = _git(repo, "rev-parse", "HEAD")
++
++    def head_changing(path: str) -> tuple[pathlib.Path, str]:
++        (repo / path).write_text("b\n", encoding="utf-8")
++        _git(repo, "commit", "-qam", "merge")
++        return repo, before
++
++    return head_changing
++
++
++def _scope(repo: pathlib.Path, **env: str) -> str:
++    bash = shutil.which("bash")
++    result = subprocess.run(
++        [bash, "-c", _main_scope_block()],
++        cwd=repo,
++        env={"PATH": os.environ["PATH"], **env},
++        capture_output=True,
++        text=True,
++        check=True,
++    )
++    return result.stdout.strip().removeprefix("Build scope: ")
++
++
++@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
++@pytest.mark.parametrize(
++    ("changed", "env", "scope"),
++    [
++        ("dbt_project/models/m.sql", {}, "changed"),
++        ("dbt_project/models/m.sql", {"CI_PIPELINE_SOURCE": "web"}, "full: a web run"),
++        ("dbt_project/models/m.sql", {"INGESTED": "true"}, "full: this job ingested"),
++        ("dbt_project/models/m.sql", {"CI_COMMIT_BEFORE_SHA": "0" * 40}, f"full: no previous commit {'0' * 40}"),
++        ("dbt_project/dbt_project.yml", {}, "full: dbt_project.yml or packages.yml changed"),
++        ("dbt_project/packages.yml", {}, "full: dbt_project.yml or packages.yml changed"),
++    ],
++)
++def test_the_main_build_falls_back_to_the_full_build_where_state_cannot_see_the_change(
++    main_history, changed, env, scope
++) -> None:
++    """dbt 1.7's state comparison does not see a var change, an ingest or a commit it has no manifest of."""
++    repo, before = main_history(changed)
++    assert _scope(repo, **{"CI_PIPELINE_SOURCE": "push", "CI_COMMIT_BEFORE_SHA": before, **env}) == scope
++
++
++def test_the_main_build_builds_what_the_merge_changed() -> None:
++    """A push to main builds state:modified+ against the previous main commit, with its tests."""
++    config = _ci_config()
++    assert config["data:build:main"]["variables"]["GIT_DEPTH"] == 0, (
++        "data:build:main needs the previous main commit in its clone to parse it"
++    )
++    lines = [" ".join(line.split()) for line in _script_lines_by_job(config)["data:build:main"]]
++    parse = [ln for ln in lines if "dbt parse" in ln]
++    assert parse == [
++        "(cd /tmp/prev-src/dbt_project && dbt deps && dbt parse --target prod --target-path /tmp/prev-state)"
++    ], f"data:build:main no longer parses the previous commit into /tmp/prev-state: {parse}"
++    assert 'git worktree add --detach /tmp/prev-src "$CI_COMMIT_BEFORE_SHA"' in lines
++    builds = [ln for ln in _dbt_lines("data:build:main", "build") if "state:modified+" in ln]
++    assert builds == [
++        "dbt build --select state:modified+ $CHANGED_SEEDS --exclude tag:freshness_check "
++        "--state /tmp/prev-state --target prod"
++    ], (
++        "data:build:main's changed build must select state:modified+ and the changed seeds against the "
++        "previous commit, exclude only freshness_check so its tests run inside the build, and build prod. "
++        f"Lines seen: {builds}"
++    )
++    diff = next(ln for ln in lines if ln.startswith("SEED_DIFF="))
++    assert '"${CI_COMMIT_BEFORE_SHA:?}" HEAD' in diff and diff.endswith("|| exit 1"), diff
++    ingest_at = max(i for i, ln in enumerate(lines) if ln == "INGESTED=true")
++    assert sum(ln == "INGESTED=true" for ln in lines) == 2, "both ingest branches must mark INGESTED"
++    scope_at = next(i for i, ln in enumerate(lines) if ln.startswith('if [ "$CI_PIPELINE_SOURCE" != "push" ]'))
++    assert ingest_at < scope_at, "the build scope is decided before the ingest has run"
++
++
++def test_the_merge_request_data_gate_runs_once_by_hand_and_blocks_the_merge() -> None:
++    """The MR data build starts when the gate is started, and the pipeline is blocked until then."""
++    config = _ci_config()
++    gate = next(r for r in config["data:wait-prod-build"]["rules"] if "changes" in r)
++    assert gate.get("when") == "manual" and gate.get("allow_failure") is False, (
++        "data:wait-prod-build's merge request rule must be `when: manual` with `allow_failure: false`: "
++        "without the first every push runs a billed build, without the second the pipeline is green and "
++        f"mergeable with no data build. Rule: {gate}"
++    )
++    build = config["data:build:mr"]
++    assert build["needs"] == ["data:wait-prod-build"], build["needs"]
++    rule = next(r for r in build["rules"] if "changes" in r)
++    assert rule.get("when", "on_success") == "on_success" and not rule.get("allow_failure"), (
++        f"data:build:mr must follow the gate it needs and fail the pipeline when red. Rule: {rule}"
++    )
++    assert not build.get("allow_failure"), "data:build:mr may not fail without failing the pipeline"
++
++
++def test_only_merged_merge_requests_datasets_are_deleted_and_only_on_main() -> None:
++    config = _ci_config()
++    jobs = _script_lines_by_job(config)
++    runners = sorted(j for j, lines in jobs.items() if any("drop_merged_mr_datasets.py" in ln for ln in lines))
++    assert runners == ["data:drop-merged-mr-datasets"], runners
++    job = config["data:drop-merged-mr-datasets"]
++    assert job["rules"] == [
++        {"if": '$CI_PIPELINE_SOURCE == "schedule"', "when": "never"},
++        {"if": '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"'},
++    ], f"the dataset cleanup must run on a push to main and nowhere else: {job['rules']}"
++    assert job["variables"]["GIT_DEPTH"] == 0, "a shallow clone names only the latest merges"
++    deleters = [
++        f"{j}: {ln.strip()}" for j, lines in jobs.items() for ln in lines if re.search(r"\bbq\s+rm\b|delete_dataset", ln)
++    ]
++    assert deleters == [], f"a job deletes BigQuery objects outside the cleanup script: {deleters}"
++
++
+ SELECTORS_FILE = ROOT / "dbt_project" / "selectors.yml"
+ 
+ 
+diff --git a/tests/test_drop_merged_mr_datasets.py b/tests/test_drop_merged_mr_datasets.py
+new file mode 100644
+index 00000000..d1ee78b2
+--- /dev/null
++++ b/tests/test_drop_merged_mr_datasets.py
+@@ -0,0 +1,110 @@
++"""scripts/drop_merged_mr_datasets.py deletes merged merge requests' scratch datasets and nothing else."""
++
++from __future__ import annotations
++
++import importlib.util
++import subprocess
++from pathlib import Path
++
++import pytest
++
++REPO_ROOT = Path(__file__).resolve().parents[1]
++_spec = importlib.util.spec_from_file_location("drop_merged", REPO_ROOT / "scripts" / "drop_merged_mr_datasets.py")
++drop_merged = importlib.util.module_from_spec(_spec)
++_spec.loader.exec_module(drop_merged)
++
++PROJECT_PATH = "rami.al-fahham/football-data-pipeline"
++
++# Every dataset in the project that is not a merge request's scratch set, read on 28 Nov 2026,
++# plus names one character away from the pattern.
++NEVER_SCRATCH = (
++    "core", "dbt_analytics", "dbt_scratch", "dbt_test__audit", "dev_scratch", "dev_staging",
++    "intermediate", "lightdash_lab", "marts", "raw", "raw_archive", "snapshots", "staging",
++    "ci_analytics", "ci_core", "ci_intermediate", "ci_marts", "ci_staging",
++    "ci_mrshared", "ci_mr", "ci_mr_12", "ci_mr12x", "xci_mr12", "ci_mr12_", "ci_mr12-1", "CI_MR12",
++    "ci_mr12_marts.x", "marts_ci_mr12",
++)
++
++
++def test_scratch_names_give_their_merge_request():
++    assert drop_merged.scratch_iid("ci_mr445_1a2b3c4d") == 445
++    assert drop_merged.scratch_iid("ci_mr445_1a2b3c4d_marts") == 445
++    assert drop_merged.scratch_iid("ci_mr445_1a2b3c4d_dbt_test__audit") == 445
++    assert drop_merged.scratch_iid("ci_mr114") == 114
++    assert drop_merged.scratch_iid("ci_mr114_marts") == 114
++
++
++@pytest.mark.parametrize("name", NEVER_SCRATCH)
++def test_no_other_dataset_is_a_scratch_name(name):
++    assert drop_merged.scratch_iid(name) is None
++
++
++def test_only_merged_merge_requests_lose_their_datasets():
++    datasets = list(NEVER_SCRATCH) + [
++        "ci_mr10_aaaaaaaa", "ci_mr10_aaaaaaaa_marts", "ci_mr10", "ci_mr11_bbbbbbbb", "ci_mr12_cccccccc_core",
++    ]
++    merged = {10, 12} | set(range(0, 1000))
++    merged.discard(11)
++    assert drop_merged.to_drop(datasets, merged) == [
++        "ci_mr10", "ci_mr10_aaaaaaaa", "ci_mr10_aaaaaaaa_marts", "ci_mr12_cccccccc_core",
++    ]
++
++
++def _log(*messages: str) -> str:
++    return "".join(f"\x00{m}\n" for m in messages)
++
++
++def test_a_merge_is_read_from_the_last_line_of_its_commit():
++    log = _log(
++        f"Merge branch 'a' into 'main'\n\nTitle\n\nSee merge request {PROJECT_PATH}!546",
++        f"Merge branch 'b' into 'main'\n\nSee merge request {PROJECT_PATH}!545  ",
++    )
++    assert drop_merged.merged_iids(log, PROJECT_PATH) == {545, 546}
++
++
++def test_a_merge_line_anywhere_else_names_nothing():
++    log = _log(
++        f"Merge branch 'a' into 'main'\n\nSee merge request {PROJECT_PATH}!600\n\nSee merge request {PROJECT_PATH}!7",
++        "fix: quote it\n\nSee merge request other/project!601",
++        f"chore: see merge request {PROJECT_PATH}!602",
++        f"See merge request {PROJECT_PATH}!603 and more",
++    )
++    assert drop_merged.merged_iids(log, PROJECT_PATH) == {7}
++
++
++def test_a_history_without_merges_deletes_nothing(monkeypatch):
++    monkeypatch.setattr(
++        drop_merged.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout="\x00init\n")
++    )
++    with pytest.raises(SystemExit):
++        drop_merged.main([])
++
++
++def test_main_deletes_exactly_the_merged_scratch_datasets(monkeypatch):
++    from google.cloud import bigquery
++
++    log = _log(f"Merge\n\nSee merge request {drop_merged.PROJECT_PATH}!10")
++    monkeypatch.setattr(drop_merged.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=log))
++    deleted: list[tuple[str, bool]] = []
++
++    class Dataset:
++        def __init__(self, dataset_id: str) -> None:
++            self.dataset_id = dataset_id
++
++    class Client:
++        def __init__(self, project: str) -> None:
++            pass
++
++        def list_datasets(self, project: str):
++            return [Dataset(n) for n in ("marts", "dbt_analytics", "ci_mr10_aaaaaaaa", "ci_mr11_bbbbbbbb")]
++
++        def delete_dataset(self, ref: str, delete_contents: bool, not_found_ok: bool) -> None:
++            deleted.append((ref, delete_contents))
++
++    monkeypatch.setattr(bigquery, "Client", Client)
++    assert drop_merged.main([]) == 0
++    assert deleted == [(f"{drop_merged.PROJECT}.ci_mr10_aaaaaaaa", True)]
++
++    deleted.clear()
++    assert drop_merged.main(["--dry-run"]) == 0
++    assert deleted == []
+diff --git a/tests/test_merged_result_ci.py b/tests/test_merged_result_ci.py
+index 9fa6fe5e..82b99ce9 100644
+--- a/tests/test_merged_result_ci.py
++++ b/tests/test_merged_result_ci.py
+@@ -106,7 +106,12 @@ def test_the_mr_data_build_starts_only_once_no_prod_build_holds_the_warehouse():
+     assert gate["variables"]["GIT_STRATEGY"] == "none"
+     assert gate["needs"] == []
+     assert CI["data:build:mr"]["needs"] == ["data:wait-prod-build"]
+-    assert gate["rules"] == CI["data:build:mr"]["rules"], "GitLab refuses a needs: target its rules excluded"
++    def admits(rules: list[dict]) -> list[dict]:
++        return [{k: v for k, v in r.items() if k != "allow_failure" and (k, v) != ("when", "manual")} for r in rules]
++
++    assert admits(gate["rules"]) == admits(CI["data:build:mr"]["rules"]), (
++        "GitLab refuses a needs: target its rules excluded"
++    )
+     assert "id_tokens" not in gate and not any("GOOGLE" in s for s in gate["script"])
+ 
+ 
+diff --git a/tests/test_review_tiers.py b/tests/test_review_tiers.py
+index cf0852e4..6ea2b513 100644
+--- a/tests/test_review_tiers.py
++++ b/tests/test_review_tiers.py
+@@ -212,6 +212,7 @@ NOT_GATE_INPUTS = {
+     "dbt_project/profiles.example.yml": "in a CI `changes:` list: a change adds the setup check",
+     "scripts/bootstrap.py": "the setup script a CI job proves; a check runs it, never reads it",
+     "scripts/list_mr_scratch.py": "named in a CI comment",
++    "dbt_project/dbt_project.yml": "in data:build:main's scope rule: a change takes the full build",
+     "scripts/snapshot_tracker.py": "named in a refusal message",
+     "scripts/build_match_preview_site.sh": "the frozen legacy site, in a CI `changes:` list",
+     "scripts/build_match_preview_site.ps1": "the frozen legacy site, in a CI `changes:` list",

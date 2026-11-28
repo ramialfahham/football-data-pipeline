@@ -444,7 +444,11 @@ def select_mr_jobs(doc: dict, env: dict[str, str], changed: list[str]) -> tuple[
     run, skipped = [], {}
     for name in job_names(doc):
         job = resolve_job(doc, name)
-        if rule_when(job, env, changed) not in RUN_AS:
+        when = rule_when(job, env, changed)
+        if when == "manual":
+            skipped[name] = "starts by hand in the pipeline"
+            continue
+        if when not in RUN_AS:
             continue
         why = skip_reason(job)
         if why:
