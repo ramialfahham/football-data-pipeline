@@ -83,7 +83,7 @@ COLOUR_JS = """([marks]) => {
 REACH_JS = """([sel, n]) => {
   const shown = () => { const el = document.querySelectorAll(sel)[n]; return !!el && el.getBoundingClientRect().width > 0; };
   if (shown()) return true;
-  for (const tab of document.querySelectorAll('label[for]')) {
+  for (const tab of document.querySelectorAll('label[for]:not(.site-header *)')) {
     const input = document.getElementById(tab.htmlFor);
     if (!input || input.type !== 'radio') continue;
     tab.click();
@@ -128,7 +128,7 @@ LABEL_JS = """() => {
 READER_JS = """() => {
   const shown = %s;
   const measure = %s;
-  for (const tab of document.querySelectorAll('label[for]')) {
+  for (const tab of document.querySelectorAll('label[for]:not(.site-header *)')) {
     const input = document.getElementById(tab.htmlFor);
     if (!input || input.type !== 'radio') continue;
     tab.click();
