@@ -229,6 +229,29 @@ def test_the_label_measurements_in_processes_match_one_process_in_page_order():
     assert apart[1] == 2 * len(ccs.LABEL_WIDTHS)
 
 
+HEADER_THEME = ('<input type="radio" id="t-dark" name="t" onchange="document.body.dataset.theme=\'dark\'">'
+                '<label for="t-dark">Dark</label>')
+
+
+def _with_header_theme(html: str) -> str:
+    return re.sub(r'(<header class="site-header"[^>]*>)', lambda m: m.group(1) + HEADER_THEME, html, count=1)
+
+
+@needs_site
+@pytest.mark.parametrize("script", ["REACH_JS", "READER_JS"])
+def test_finding_a_chart_leaves_the_headers_theme_choice_alone(script):
+    def light_then_find(page, base):
+        page.set_viewport_size({"width": 375, "height": 4000})
+        page.goto(base + ccs.TEAM["en"], wait_until="load")
+        page.evaluate(ccs.THEME_JS, "light")
+        _, _, sel, n = ccs.CHARTS[1]
+        found = page.evaluate(ccs.REACH_JS, [sel, n]) if script == "REACH_JS" else page.evaluate(ccs.READER_JS)
+        return page.evaluate("() => document.body.dataset.theme"), page.locator("#t-dark").count(), found
+
+    theme, planted, found = _on_built_site(light_then_find, html=_with_header_theme)
+    assert (theme, planted) == ("light", 1) and found not in (None, False)
+
+
 @needs_site
 def test_a_reader_clicking_the_tab_sees_a_placed_difference_label():
     assert _on_built_site(_reader("en/teams/1-fc-koln/", 375)) == []
