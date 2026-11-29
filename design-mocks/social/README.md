@@ -1,4 +1,4 @@
-# Social images of a match
+# Social images of a match or a player
 
 Run these from the repository root, with the repository's Python environment, a Google Cloud login and Microsoft Edge:
 
@@ -6,10 +6,13 @@ Run these from the repository root, with the repository's Python environment, a 
 |---|---|---|
 | Pre-match | `python design-mocks/social/prematch.py <fixture_slug>` | `design-mocks/social/out/<fixture_slug>/<fixture_slug>_linkedin.png` |
 | Post-match | `python design-mocks/social/postmatch.py <fixture_slug>` | `design-mocks/social/out/<fixture_slug>_spielende/<fixture_slug>_linkedin_spielende.png` |
+| Player | `python design-mocks/social/player.py <player_sk> --lang de` (or `en`) | `design-mocks/social/out/player_<player_sk>_<lang>/player_<player_sk>_linkedin_<lang>.png` |
 
 Each image is 1080x1350. Git ignores `out/`.
 
 The post-match image reads the marts only. It is available once the nightly build has loaded the match. Its rows stand in the metric catalogue's order.
+
+The player image compares a player in the featured season, in the position and pool of the Player page. Its rows are the key player metrics, in the catalogue's order. The crest and the club are the current club. They can differ from the club of that season, so look at them before you post.
 
 A run stops with `REFUSED:` and a reason when it cannot state every value on the image.
 
@@ -19,5 +22,17 @@ The post-match run also stops on these:
 - an awarded result
 - goals or team stats that are not recorded
 - names or scorers that do not fit the image
+
+The player run also stops on these:
+
+- a goalkeeper, because the Player page compares goalkeepers on other metrics
+- a featured season that is not a club season
+- a player who is not ranked: under 270 minutes in the position, or player stats that are withheld
+- a player without a ranked value in one of the rows
+- a position without a word in the language
+- in German, a nation that `GERMAN_NATIONS` in `player.py` does not list
+- names or lines that do not fit the image
+
+In German, add a nation to `GERMAN_NATIONS` to draw its players. The site has no German nation names.
 
 **Frozen:** `assets/` holds the templates' own copies of the CSS, the Inter font with its licence, and the logo. A site change does not change an image. The designs, the labels and the metric order change only on request.
