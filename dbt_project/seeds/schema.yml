@@ -1339,7 +1339,7 @@ seeds:
       Each listed team's round in a competition-season, read from the confederation's or FIFA's
       own page: the round's value on the Teams page scale, a club's top club competition points or
       a national team's World Cup or championship stage. assert_team_index_stage_answer_key fails
-      when mart_team_index serves another sum or stage.
+      when the value mart_team_index counts for that team-season differs, in any season.
     config:
       column_types:
         league_code: string
