@@ -1,0 +1,291 @@
+diff --git a/.claude/skills/research-provider-errors/SKILL.md b/.claude/skills/research-provider-errors/SKILL.md
+index d4fb7bbc..c134d2ac 100644
+--- a/.claude/skills/research-provider-errors/SKILL.md
++++ b/.claude/skills/research-provider-errors/SKILL.md
+@@ -154,7 +154,7 @@ Land only rows that passed sections 3 to 7. With none, open nothing and go to se
+ 14. When the commit gate's cap of review cycles is reached, stop and merge nothing. Put the open findings in the report.
+ 15. Commit with `git commit -F <message file>`, as the only command of the call. The post-commit hook pushes the branch and opens the merge request.
+ 16. Run `python scripts/check_research_fix_mr.py --base gitlab/main`. Fix a failure in a new commit and a new review cycle, never by an amend.
+-17. Wait for the merge request's pipeline to finish. If it is red or cancelled, stop and merge nothing. Put the failing job in the report.
++17. When the merge request's pipeline stops at the manual job `data:wait-prod-build`, start it once with `glab ci trigger data:wait-prod-build --pipeline-id <pipeline id>`. Wait for the pipeline to finish. If it is red or cancelled, stop and merge nothing. Put the failing job in the report.
+ 18. Run `python scripts/merge_ready.py <MR number>`. If it is not ready, stop and merge nothing. Put its output in the report.
+ 19. Merge with `glab mr merge <MR number> --yes --sha <head commit of the MR, 40 hex characters>`, from this checkout, at that commit with a clean tree.
+ 20. The merge hook allows only this form. The pipeline must be green, `merge_ready.py` must say ready, and the diff must touch only paths of `agent_merge_paths`.
+diff --git a/.claude/task/367-docs-no-main-build/contract.md b/.claude/task/367-docs-no-main-build/contract.md
+new file mode 100644
+index 00000000..98d05939
+--- /dev/null
++++ b/.claude/task/367-docs-no-main-build/contract.md
+@@ -0,0 +1,77 @@
++# Task contract — docs: the nightly is the only prod build
++
++objective: >
++  Make the docs say what main's code does. A merge to main builds nothing into prod. The nightly
++  (Cloud Run job fdp-nightly) is the only full prod build and runs the full test suite.
++  data:build:mr builds a merge request's changes against prod.
++
++refs: >
++  #367, step 2, the docs merge request. The code is on main at 4ef54676.
++
++scope_paths:
++  - .claude/task/367-docs-no-main-build/
++  - dbt_project/docs/layering.md
++  - dbt_project/docs/engineering_standards.md
++  - .claude/skills/research-provider-errors/SKILL.md
++  - dbt_project/tests/assert_fct_fixture_no_stale_live.sql
++  - dbt_project/selectors.yml
++  - dbt_project/tests/assert_fct_fixture_no_stale_ns.sql
++  - tests/test_ci_data_job_invariants.py
++  - tests/test_no_decision_history_in_docs.py
++  - tests/test_sentence_length_in_docs.py
++
++approved_design:
++  - none: no page output changes
++
++depends_on:
++  - none: no merge request is open
++
++shared_files:
++  - none: no design baseline changes
++
++decisions_taken: >
++  The docs change is part of the #367 cost work (approved in chat, 28 Nov 2026; recorded on #367).
++  It is a separate merge request because of the review round cap. The authority for what the text
++  says is main's code: .gitlab-ci.yml (data:wait-prod-build, data:build:mr,
++  data:drop-merged-mr-datasets, data:nightly), deploy/nightly/entrypoint.sh,
++  scripts/check_yml_vs_projection.py, scripts/stale_prod_nodes.py and
++  scripts/drop_merged_mr_datasets.py.
++  layering.md: the target table names who writes prod; the paragraphs on the merge request build
++  and its scratch datasets match those files. The cases that stop data:build:mr stay in
++  docs/operations_guide.md, their one home.
++  engineering_standards.md: the dbt docs page is removed with the job that published it; the
++  catalogue and the projection check name data:build:mr and the nightly.
++  research-provider-errors SKILL step 17: a seed-only research-fix merge request changes a data
++  path, so its pipeline stops at the manual job data:wait-prod-build. The step says to start it
++  once. NOT A NEW RECURRING COST: that merge request already cannot merge until data:build:mr is
++  green (.gitlab-ci.yml, allow_failure false), and its run is a merge request data build like any
++  other. No new mechanism.
++  assert_fct_fixture_no_stale_live.sql: one comment line; the SQL does not change.
++  selectors.yml: a comment names the files that tell a reader to run its selectors by hand, and
++  the clause that says the scheduled run uses the dq selector goes, because the nightly's dbt build
++  names no selector. No selector definition changes.
++  The two pin tests are in scope only to lower a count this change reduces.
++  No CLAUDE.md or AGENTS.md edit. No protected path.
++
++decisions_reserved:
++  - >
++    none: no product, metric, naming or cost question is open. Stale text on protected paths and
++    in the ops guide's GitHub Actions table is reported, not edited.
++
++done_when:
++  - >
++    git grep finds no "data:build:main" outside .claude/task/, .github/ and
++    tests/test_ci_data_job_invariants.py, which asserts the job is absent.
++  - full pytest passes, the description, docs and decision-history pin tests included
++  - python scripts/ci_local.py --mr passes
++  - the merge request pipeline is green
++
++amendments:
++  - 29 Nov 2026: + dbt_project/tests/assert_fct_fixture_no_stale_ns.sql and
++    tests/test_ci_data_job_invariants.py — authority: standing rule, working_agreement.md section 2
++    (fix the whole class of a blocking finding, each fix with a test). Content: round 1's finding on
++    what runs the selectors and what builds. One comment line in the test SQL; section 7 of
++    engineering_standards.md (the minimum gate) states what validate:governance, data:build:mr and
++    the nightly run, in place of selector builds and a full build by hand that no job runs; two
++    tests pin it. layering.md's stale-model sentence also names a model that is missing from prod
++    (scripts/stale_prod_nodes.py).
+diff --git a/dbt_project/docs/engineering_standards.md b/dbt_project/docs/engineering_standards.md
+index d899834b..707d97a5 100644
+--- a/dbt_project/docs/engineering_standards.md
++++ b/dbt_project/docs/engineering_standards.md
+@@ -207,18 +207,16 @@ that carries the metric shows it in BigQuery.
+ 
+ ### Who reads these
+ 
+-Three consumers, all live. This is the part that used to be missing: for most of the project's life
++Two consumers, both live. This is the part that used to be missing: for most of the project's life
+ nothing read a `description:` at all, which is why the field drifted into a decision log. A rule
+ about writing for a reader is unenforceable when there is no reader.
+ 
+ - **BigQuery itself.** `persist_docs` is on for every model and every seed, so a description is
+   attached to the table and the column it describes. `bq show --schema <dataset>.<table>` prints it,
+   and the console and any BI tool show it beside the data.
+-- **The dbt docs page.** `data:build:main` runs `dbt docs generate --static` after each merge to
+-  main and publishes `static_index.html` as a job artifact. Descriptions, lineage and column lists
+-  in one self-contained file.
+-- **`target/catalog.json`**, produced by the same step. It is the only place the warehouse's actual
+-  columns can be compared against what the `.yml` files declare.
++- **`catalog.json`**, written by `dbt docs generate`. `data:build:mr` writes one for prod and one
++  for the merge request's own datasets. The nightly writes prod's after its build. It is the only
++  place the warehouse's actual columns can be compared against what the `.yml` files declare.
+ 
+ The practical consequence when writing: assume a stranger reads your sentence in the BigQuery
+ console with none of this repo's context around it. That is now literally what happens.
+@@ -346,9 +344,9 @@ has not landed is a rule in progress, and the issue that owns it says so:
+   what a description contains; in place;
+ - the rate guard — the three generated dbt tests of §3.2, in place;
+ - every documented column exists in the model's projection —
+-  `scripts/check_yml_vs_projection.py`, run in `data:build:main` right after `dbt docs generate`
+-  against the catalogue it writes (the one job whose catalogue is the whole warehouse; a
+-  partial catalogue is refused, never judged); in place;
++  `scripts/check_yml_vs_projection.py`, run right after `dbt docs generate`. In `data:build:mr`
++  it judges the models the build selects. In the nightly it judges every model against prod's
++  catalogue. A partial catalogue is refused, never judged; in place;
+ - every foreign key carries a `relationships` test or a declared soft link —
+   `scripts/check_relationships_coverage.py`, which resolves every `_sk` column to its parent by
+   name, lists the foreign keys without either, and prints the soft links; in place, run in
+@@ -378,16 +376,12 @@ has not landed is a rule in progress, and the issue that owns it says so:
+ 
+ ## 7) CI/CD Minimum Gate
+ 
+-Every PR should pass:
++Every merge request passes `dbt deps` and `dbt parse` in `validate:governance`.
+ 
+-1. `dbt deps --project-dir .\dbt_project`
+-2. `dbt parse --project-dir .\dbt_project`
+-3. `dbt build --project-dir .\dbt_project --selector staging`
+-4. `dbt build --project-dir .\dbt_project --selector base`
++A merge request that changes a dbt input also passes `data:build:mr`. That job lints the models
++with SQLFluff. It builds what the merge request changes, with the tests, into its own datasets.
+ 
+-Before release to prod:
+-
+-5. `dbt build --project-dir .\dbt_project`
++A merge to main builds nothing into prod. The nightly (`fdp-nightly`) is the only full prod build.
+ 
+ ## 8) Change Management
+ 
+diff --git a/dbt_project/docs/layering.md b/dbt_project/docs/layering.md
+index 404dda0e..b7f4c6fb 100644
+--- a/dbt_project/docs/layering.md
++++ b/dbt_project/docs/layering.md
+@@ -25,15 +25,15 @@ dbt’s profile field **`dataset`** (`profiles.yml` / `profiles.example.yml`) is
+ 
+ | Target | Written by | Layer datasets | base + seeds (profile `dataset`) |
+ |--------|-----------|----------------|----------------------------------|
+-| `prod` | `dbt-scheduled` (nightly), `ci-data-build` main-push, `pages-match-preview` | `marts`, `core`, `staging`, `intermediate` (**bare**) | `dbt_analytics` |
++| `prod` | the nightly (Cloud Run job `fdp-nightly`); a manual run of `data:nightly` | `marts`, `core`, `staging`, `intermediate` (**bare**) | `dbt_analytics` |
+ | `ci_mr<IID>_<SHA>` | `data:build:mr`, **one target per merge request and target commit** (slim + `--defer` to prod) | `ci_mr114_1a2b3c4d_marts`, `ci_mr114_1a2b3c4d_core`, … | `ci_mr114_1a2b3c4d` |
+ | `dev`  | local `dbt build` | `dev_marts`, `dev_core`, … | `dev_scratch` |
+ 
+-`prod` is the **only** target that writes the bare datasets the site export (`scripts/export_*.py`) reads — every other target is auto-prefixed, so a merge-request build or a local run cannot overwrite production. MR builds in CI stay fast by rebuilding only changed models (`state:modified+`) and **deferring** unchanged upstreams to prod. Snapshots are not yet target-aware (none exist today; see the note in `dbt_project.yml`).
++`prod` is the **only** target that writes the bare datasets the site export (`scripts/export_*.py`) reads — every other target is auto-prefixed, so a merge-request build or a local run cannot overwrite production. MR builds in CI stay fast by building the changed models (`state:modified+`) and the outdated prod models named below, and **deferring** the rest to prod. Snapshots are not yet target-aware (none exist today; see the note in `dbt_project.yml`).
+ 
+-⚠ **The CI target is PER MERGE REQUEST; there is no shared `ci` target** (#92, 2026-08-27). It used to be one `ci` target writing `ci_marts` / `ci_analytics` for every branch, and that shared workspace became a real defect the moment the singular tests started reading it instead of prod: a merge request that rebuilt nothing read tables another branch had built, and went red on three tests for reasons that had nothing to do with it. `.gitlab-ci.yml` derives `DBT_CI_TARGET=ci_mr<IID>_<SHA>`. `<SHA>` is the first 8 characters of the target commit the pipeline merged in. The profile's output name and its `dataset:` both come from it. `generate_schema_name`'s target-name prefix isolates the layer datasets, and the profile `dataset:` isolates the base models and seeds. **The macro is unchanged.** CI never expires or deletes these datasets; `scripts/list_mr_scratch.py` lists the sets nothing reads any more. A full set is ~6 GB (~12¢/month).
++⚠ **The CI target is PER MERGE REQUEST; there is no shared `ci` target** (#92, 2026-08-27). It used to be one `ci` target writing `ci_marts` / `ci_analytics` for every branch, and that shared workspace became a real defect the moment the singular tests started reading it instead of prod: a merge request that rebuilt nothing read tables another branch had built, and went red on three tests for reasons that had nothing to do with it. `.gitlab-ci.yml` derives `DBT_CI_TARGET=ci_mr<IID>_<SHA>`. `<SHA>` is the first 8 characters of the target commit the pipeline merged in. The profile's output name and its `dataset:` both come from it. `generate_schema_name`'s target-name prefix isolates the layer datasets, and the profile `dataset:` isolates the base models and seeds. **The macro is unchanged.** On every push to main, `data:drop-merged-mr-datasets` deletes the sets of merged merge requests. It also deletes every set created more than 14 days ago. `scripts/list_mr_scratch.py` lists the sets nothing reads any more. A full set is ~6 GB (~12¢/month).
+ 
+-⚠ **A merge request is tested on what it changes, and on the stale prod models.** The tests inside the `dbt build` of `data:build:mr` run, those on the models and seeds it changes and their descendants. The build also rebuilds each prod model older than one of its parent tables, and its descendants. A deferred read then never meets a stale prod table. The full test suite runs in `data:build:main` and the nightly.
++⚠ **A merge request is tested on what it changes, and on the stale prod models.** The tests inside the `dbt build` of `data:build:mr` run, those on the models and seeds it changes and their descendants. The build also rebuilds each prod table model that is missing or older than one of its parent tables, and its descendants. A deferred read then never meets a stale prod table. It also builds each model or seed it reads that prod holds in a version older than main's code. [The operations guide](../../docs/operations_guide.md#environment-isolation-dbt-targets) says when the job stops instead. A merge to main builds nothing into prod. A merged dbt change reaches prod at the next nightly that builds. The full test suite runs in the nightly, on a night that ingests new data.
+ 
+ The dbt variable **`raw_schema`** (default **`raw`** in `dbt_project.yml`) must match the BigQuery dataset id used by ingestion (`API_FOOTBALL_BIGQUERY_DATASET`). Override either in sync, for example:
+ 
+diff --git a/dbt_project/selectors.yml b/dbt_project/selectors.yml
+index a11387e6..e772d60a 100644
+--- a/dbt_project/selectors.yml
++++ b/dbt_project/selectors.yml
+@@ -1,3 +1,4 @@
++# Read by the manual runs in docs/operations_guide.md; no CI job and no nightly run names a selector.
+ selectors:
+   - name: staging
+     description: >
+@@ -34,7 +35,7 @@ selectors:
+     description: >
+       Base through marts (excludes 1_staging); use once models exist under 2_base–5_marts.
+       Excludes freshness_check tests: they assert live-data freshness and only make sense
+-      after ingestion (scheduled run via the dq selector), not in PR CI where no ingestion
++      after ingestion, not in PR CI where no ingestion
+       runs. The exclusion must live in the selector because dbt ignores a CLI --exclude
+       when --selector is supplied.
+     definition:
+diff --git a/dbt_project/tests/assert_fct_fixture_no_stale_live.sql b/dbt_project/tests/assert_fct_fixture_no_stale_live.sql
+index cc60643f..18708cc4 100644
+--- a/dbt_project/tests/assert_fct_fixture_no_stale_live.sql
++++ b/dbt_project/tests/assert_fct_fixture_no_stale_live.sql
+@@ -28,8 +28,8 @@
+ -- The sibling assert_fct_fixture_no_stale_ns.sql made the same argument first, at 30 hours.
+ --
+ -- Tagged freshness_check: excluded from PR CI, where no ingestion runs. ⚠ That tag means this test
+--- executes ONLY in the real nightly (fdp-nightly's unselected `dbt build`) — every MR job and
+--- data:build:main exclude it, so a green pipeline says nothing about this file.
++-- executes ONLY in the real nightly (fdp-nightly's unselected `dbt build`) — every MR job
++-- excludes it, so a green pipeline says nothing about this file.
+ select fixture_sk
+ from {{ ref('fct_fixture') }}
+ where
+diff --git a/dbt_project/tests/assert_fct_fixture_no_stale_ns.sql b/dbt_project/tests/assert_fct_fixture_no_stale_ns.sql
+index 198936e5..6cac5c2b 100644
+--- a/dbt_project/tests/assert_fct_fixture_no_stale_ns.sql
++++ b/dbt_project/tests/assert_fct_fixture_no_stale_ns.sql
+@@ -9,7 +9,7 @@
+ -- plus slack; persistent NS past that indicates a missed ingest or stuck raw payload.
+ --
+ -- Tagged freshness_check: excluded from PR CI (no ingestion runs there).
+--- Runs in dbt-scheduled.yml via the dq selector, after ingestion.
++-- Runs in the nightly's `dbt build`, after ingestion.
+ select fixture_sk
+ from {{ ref('fct_fixture') }}
+ where
+diff --git a/tests/test_ci_data_job_invariants.py b/tests/test_ci_data_job_invariants.py
+index 29dcda1b..890f6efb 100644
+--- a/tests/test_ci_data_job_invariants.py
++++ b/tests/test_ci_data_job_invariants.py
+@@ -597,3 +597,30 @@ def test_a_model_change_since_prod_passes_the_settings_check(tmp_path):
+     repo, prod, target = _settings_repo(tmp_path, None)
+     proc = _bash(_mr_line('git diff --quiet "$PROD_SHA" "$MR_TARGET_SHA"'), repo, PROD_SHA=prod, MR_TARGET_SHA=target)
+     assert proc.returncode == 0, proc.stdout + proc.stderr
++
++
++def _tracked_texts(*pathspecs: str) -> dict[str, str]:
++    names = _git(ROOT, "ls-files", "--", *pathspecs).splitlines()
++    assert names, f"git lists no file for {pathspecs}"
++    return {name: (ROOT / name).read_text(encoding="utf-8") for name in names}
++
++
++def test_the_selectors_header_names_every_document_that_says_to_run_a_selector() -> None:
++    docs = _tracked_texts("*.md", ":!.github", ":!.claude/task")
++    runners = {name for name, text in docs.items() if re.search(r"\bdbt\b.*--selector ", text)}
++    header = SELECTORS_FILE.read_text(encoding="utf-8").splitlines()[0]
++    assert header.startswith("#"), "selectors.yml does not open with the comment that names its readers"
++    assert set(re.findall(r"[\w./-]+\.md", header)) == runners
++
++
++def test_no_dbt_project_file_names_a_retired_job_or_a_dq_selector_run() -> None:
++    """The nightly's `dbt build` names no selector, and CI has no job that builds prod after a merge."""
++    retired = re.compile(r"data:build:main|dbt-scheduled|ci-data-build|dq selector")
++    hits = [
++        f"{name}:{number}: {line.strip()[:120]}"
++        for name, text in _tracked_texts("dbt_project").items()
++        if not name.endswith(".csv")
++        for number, line in enumerate(text.splitlines(), 1)
++        if retired.search(line)
++    ]
++    assert hits == []
+diff --git a/tests/test_sentence_length_in_docs.py b/tests/test_sentence_length_in_docs.py
+index 60b1472f..d210211d 100644
+--- a/tests/test_sentence_length_in_docs.py
++++ b/tests/test_sentence_length_in_docs.py
+@@ -33,7 +33,7 @@ PINNED = {
+     "AGENTS.md": 2,
+     "CLAUDE.md": 27,
+     "README.md": 9,
+-    "dbt_project/docs/engineering_standards.md": 34,
++    "dbt_project/docs/engineering_standards.md": 33,
+     "dbt_project/docs/layering.md": 41,
+     "dbt_project/models/1_staging/api_football/README.md": 1,
+     "dbt_project/models/docs/cleaning_rules.md": 5,
+
+# ============================================================================
+# NOT SHOWN (review_exclude_paths) — BUT THESE FILES *ARE* EDITED
+# ============================================================================
+# The files below changed on this branch and are DELIBERATELY kept out of the
+# diff: they are the review's own paperwork or the handover, which reviewers do
+# not judge (CPO 2026-08-01).
+#
+# THEIR ABSENCE ABOVE IS THEREFORE NOT EVIDENCE THAT A FILE WAS LEFT UNEDITED,
+# and a path that appears in `scope_paths` but not in the diff is not, by itself,
+# a scope defect. Read them directly with Read/Grep if a claim in contract.md
+# depends on one.
+#
+#   .../task/367-docs-no-main-build/review_input.patch | 196 +++++++++++++++++++++
+#    1 file changed, 196 insertions(+)
+# ============================================================================

@@ -9,7 +9,7 @@
 -- plus slack; persistent NS past that indicates a missed ingest or stuck raw payload.
 --
 -- Tagged freshness_check: excluded from PR CI (no ingestion runs there).
--- Runs in dbt-scheduled.yml via the dq selector, after ingestion.
+-- Runs in the nightly's `dbt build`, after ingestion.
 select fixture_sk
 from {{ ref('fct_fixture') }}
 where

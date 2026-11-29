@@ -207,18 +207,16 @@ that carries the metric shows it in BigQuery.
 
 ### Who reads these
 
-Three consumers, all live. This is the part that used to be missing: for most of the project's life
+Two consumers, both live. This is the part that used to be missing: for most of the project's life
 nothing read a `description:` at all, which is why the field drifted into a decision log. A rule
 about writing for a reader is unenforceable when there is no reader.
 
 - **BigQuery itself.** `persist_docs` is on for every model and every seed, so a description is
   attached to the table and the column it describes. `bq show --schema <dataset>.<table>` prints it,
   and the console and any BI tool show it beside the data.
-- **The dbt docs page.** `data:build:main` runs `dbt docs generate --static` after each merge to
-  main and publishes `static_index.html` as a job artifact. Descriptions, lineage and column lists
-  in one self-contained file.
-- **`target/catalog.json`**, produced by the same step. It is the only place the warehouse's actual
-  columns can be compared against what the `.yml` files declare.
+- **`catalog.json`**, written by `dbt docs generate`. `data:build:mr` writes one for prod and one
+  for the merge request's own datasets. The nightly writes prod's after its build. It is the only
+  place the warehouse's actual columns can be compared against what the `.yml` files declare.
 
 The practical consequence when writing: assume a stranger reads your sentence in the BigQuery
 console with none of this repo's context around it. That is now literally what happens.
@@ -346,9 +344,9 @@ has not landed is a rule in progress, and the issue that owns it says so:
   what a description contains; in place;
 - the rate guard — the three generated dbt tests of §3.2, in place;
 - every documented column exists in the model's projection —
-  `scripts/check_yml_vs_projection.py`, run in `data:build:main` right after `dbt docs generate`
-  against the catalogue it writes (the one job whose catalogue is the whole warehouse; a
-  partial catalogue is refused, never judged); in place;
+  `scripts/check_yml_vs_projection.py`, run right after `dbt docs generate`. In `data:build:mr`
+  it judges the models the build selects. In the nightly it judges every model against prod's
+  catalogue. A partial catalogue is refused, never judged; in place;
 - every foreign key carries a `relationships` test or a declared soft link —
   `scripts/check_relationships_coverage.py`, which resolves every `_sk` column to its parent by
   name, lists the foreign keys without either, and prints the soft links; in place, run in
@@ -378,16 +376,12 @@ has not landed is a rule in progress, and the issue that owns it says so:
 
 ## 7) CI/CD Minimum Gate
 
-Every PR should pass:
+Every merge request passes `dbt deps` and `dbt parse` in `validate:governance`.
 
-1. `dbt deps --project-dir .\dbt_project`
-2. `dbt parse --project-dir .\dbt_project`
-3. `dbt build --project-dir .\dbt_project --selector staging`
-4. `dbt build --project-dir .\dbt_project --selector base`
+A merge request that changes a dbt input also passes `data:build:mr`. That job lints the models
+with SQLFluff. It builds what the merge request changes, with the tests, into its own datasets.
 
-Before release to prod:
-
-5. `dbt build --project-dir .\dbt_project`
+A merge to main builds nothing into prod. The nightly (`fdp-nightly`) is the only full prod build.
 
 ## 8) Change Management
 

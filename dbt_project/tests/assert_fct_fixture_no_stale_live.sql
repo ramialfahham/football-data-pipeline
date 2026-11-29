@@ -28,8 +28,8 @@
 -- The sibling assert_fct_fixture_no_stale_ns.sql made the same argument first, at 30 hours.
 --
 -- Tagged freshness_check: excluded from PR CI, where no ingestion runs. ⚠ That tag means this test
--- executes ONLY in the real nightly (fdp-nightly's unselected `dbt build`) — every MR job and
--- data:build:main exclude it, so a green pipeline says nothing about this file.
+-- executes ONLY in the real nightly (fdp-nightly's unselected `dbt build`) — every MR job
+-- excludes it, so a green pipeline says nothing about this file.
 select fixture_sk
 from {{ ref('fct_fixture') }}
 where
