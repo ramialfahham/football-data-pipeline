@@ -597,3 +597,30 @@ def test_a_model_change_since_prod_passes_the_settings_check(tmp_path):
     repo, prod, target = _settings_repo(tmp_path, None)
     proc = _bash(_mr_line('git diff --quiet "$PROD_SHA" "$MR_TARGET_SHA"'), repo, PROD_SHA=prod, MR_TARGET_SHA=target)
     assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def _tracked_texts(*pathspecs: str) -> dict[str, str]:
+    names = _git(ROOT, "ls-files", "--", *pathspecs).splitlines()
+    assert names, f"git lists no file for {pathspecs}"
+    return {name: (ROOT / name).read_text(encoding="utf-8") for name in names}
+
+
+def test_the_selectors_header_names_every_document_that_says_to_run_a_selector() -> None:
+    docs = _tracked_texts("*.md", ":!.github", ":!.claude/task")
+    runners = {name for name, text in docs.items() if re.search(r"\bdbt\b.*--selector ", text)}
+    header = SELECTORS_FILE.read_text(encoding="utf-8").splitlines()[0]
+    assert header.startswith("#"), "selectors.yml does not open with the comment that names its readers"
+    assert set(re.findall(r"[\w./-]+\.md", header)) == runners
+
+
+def test_no_dbt_project_file_names_a_retired_job_or_a_dq_selector_run() -> None:
+    """The nightly's `dbt build` names no selector, and CI has no job that builds prod after a merge."""
+    retired = re.compile(r"data:build:main|dbt-scheduled|ci-data-build|dq selector")
+    hits = [
+        f"{name}:{number}: {line.strip()[:120]}"
+        for name, text in _tracked_texts("dbt_project").items()
+        if not name.endswith(".csv")
+        for number, line in enumerate(text.splitlines(), 1)
+        if retired.search(line)
+    ]
+    assert hits == []

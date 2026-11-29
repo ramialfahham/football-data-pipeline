@@ -33,7 +33,7 @@ PINNED = {
     "AGENTS.md": 2,
     "CLAUDE.md": 27,
     "README.md": 9,
-    "dbt_project/docs/engineering_standards.md": 34,
+    "dbt_project/docs/engineering_standards.md": 33,
     "dbt_project/docs/layering.md": 41,
     "dbt_project/models/1_staging/api_football/README.md": 1,
     "dbt_project/models/docs/cleaning_rules.md": 5,

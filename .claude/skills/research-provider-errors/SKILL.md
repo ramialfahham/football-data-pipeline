@@ -154,7 +154,7 @@ Land only rows that passed sections 3 to 7. With none, open nothing and go to se
 14. When the commit gate's cap of review cycles is reached, stop and merge nothing. Put the open findings in the report.
 15. Commit with `git commit -F <message file>`, as the only command of the call. The post-commit hook pushes the branch and opens the merge request.
 16. Run `python scripts/check_research_fix_mr.py --base gitlab/main`. Fix a failure in a new commit and a new review cycle, never by an amend.
-17. Wait for the merge request's pipeline to finish. If it is red or cancelled, stop and merge nothing. Put the failing job in the report.
+17. When the merge request's pipeline stops at the manual job `data:wait-prod-build`, start it once with `glab ci trigger data:wait-prod-build --pipeline-id <pipeline id>`. Wait for the pipeline to finish. If it is red or cancelled, stop and merge nothing. Put the failing job in the report.
 18. Run `python scripts/merge_ready.py <MR number>`. If it is not ready, stop and merge nothing. Put its output in the report.
 19. Merge with `glab mr merge <MR number> --yes --sha <head commit of the MR, 40 hex characters>`, from this checkout, at that commit with a clean tree.
 20. The merge hook allows only this form. The pipeline must be green, `merge_ready.py` must say ready, and the diff must touch only paths of `agent_merge_paths`.
