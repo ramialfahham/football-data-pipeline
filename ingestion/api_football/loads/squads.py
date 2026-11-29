@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 
 from .. import quota as errors_quota
-from ..bigquery import load_json_payload_rows_to_bq
+from ..bigquery import key_columns_complete, load_json_payload_rows_to_bq
 from ..settings import GCP_PROJECT_ID, DATASET_ID, raw_table
 from ..fixture_scheduling import players_response_for_team
 from .context import PipelineContext
@@ -20,7 +20,12 @@ def captured_player_team_seasons(ctx: PipelineContext) -> set[tuple[int, int]]:
 
     An empty set means everything is fetched again: a duplicate download, never a silent miss."""
     table = f"{GCP_PROJECT_ID}.{DATASET_ID}.{raw_table('PLAYERS')}"
-    sql = f"""
+    typed_sql = f"""
+        SELECT DISTINCT ts.team_id, ts.season
+        FROM `{table}`, UNNEST(team_seasons) AS ts
+        WHERE ts.season IS NOT NULL
+    """
+    payload_sql = f"""
         SELECT DISTINCT
             SAFE_CAST(JSON_VALUE(team_block, '$.team_id') AS INT64) AS team_id,
             SAFE_CAST(JSON_VALUE(team_block, '$.season') AS INT64) AS season
@@ -30,7 +35,8 @@ def captured_player_team_seasons(ctx: PipelineContext) -> set[tuple[int, int]]:
     """
     pairs: set[tuple[int, int]] = set()
     try:
-        for row in ctx.client.query(sql).result():
+        typed = key_columns_complete(ctx.client, raw_table("PLAYERS"))
+        for row in ctx.client.query(typed_sql if typed else payload_sql).result():
             if row.team_id is not None and row.season is not None:
                 pairs.add((int(row.team_id), int(row.season)))
     except Exception as e:

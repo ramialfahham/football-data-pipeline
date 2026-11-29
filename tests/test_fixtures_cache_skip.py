@@ -17,6 +17,7 @@ from ingestion.api_football.loads.fixtures import (
 
 def _make_ctx():
     ctx = MagicMock()
+    ctx.latest_fixtures = None
     ctx.errors = []
     ctx.headers = {"x-apisports-key": "test"}
     return ctx

@@ -30,6 +30,7 @@ def _fixtures_for_season(response: list, season: int) -> list:
 
 def _make_ctx():
     ctx = MagicMock()
+    ctx.latest_fixtures = None
     ctx.errors = []
     ctx.headers = {"x-apisports-key": "test"}
     return ctx

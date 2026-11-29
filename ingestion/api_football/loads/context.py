@@ -16,6 +16,10 @@ class PipelineContext:
     # "LEAGUE/ENTITY" pairs skipped on purpose by the re-fetch cadence; the completeness gate
     # reads this to tell a skip from a gap.
     skipped_per_team: set[str] = field(default_factory=set)
+    # Each league's latest RAW_APIF_FIXTURES_NEXT payload, read once before the per-league loop
+    # and still current at a league's turn, since only that turn writes its row. None: each
+    # league reads its own.
+    latest_fixtures: dict[str, dict] | None = None
 
     def add_loaded(self, n: int = 1) -> None:
         self.tables_loaded += n

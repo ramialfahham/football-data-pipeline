@@ -216,6 +216,10 @@ class _FakeClient:
         self._raise = raise_exc
         self.last_sql = None
 
+    def get_table(self, table_id):
+        # A table without key columns, so the payload query runs.
+        return types.SimpleNamespace(schema=[])
+
     def query(self, sql):
         self.last_sql = sql
         if self._raise is not None:

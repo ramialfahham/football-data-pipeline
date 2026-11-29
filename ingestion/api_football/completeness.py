@@ -10,7 +10,12 @@ from typing import Any
 from google.cloud import bigquery
 from google.cloud.exceptions import NotFound
 
-from .bigquery import load_json_to_bq, read_latest_payload_json
+from .bigquery import (
+    key_columns_complete,
+    load_json_to_bq,
+    read_latest_payload_json,
+    read_latest_payloads_by_league,
+)
 from .coverage import read_coverage
 from .registry import selected_competitions
 from .settings import DATASET_ID, GCP_PROJECT_ID, raw_table
@@ -88,11 +93,12 @@ def run_ingest_completeness_checks(client: bigquery.Client) -> dict[str, Any]:
     all_covered = read_coverage(client)
 
     selected, _skipped = selected_competitions()
+    latest_fixtures = read_latest_payloads_by_league(
+        client, raw_table("FIXTURES_NEXT"), [comp.league_code for comp in selected]
+    )
     for comp in selected:
         league_code = comp.league_code
-        fx_payload = read_latest_payload_json(
-            client, raw_table("FIXTURES_NEXT"), league_code=league_code
-        )
+        fx_payload = latest_fixtures.get(league_code)
         all_fixture_ids = _fixture_ids_from_fixtures_payload(fx_payload)
         expected = _fixture_ids_from_fixtures_payload(
             fx_payload, statuses=FINISHED_STATUS_SHORT
@@ -237,14 +243,23 @@ def read_per_team_coverage(
     ]
     # The season must match each league's own reference season, so a shared season list would
     # let one league's rows satisfy another's expectation.
+    typed = key_columns_complete(client, raw_table("PLAYERS"))
+    season_expr = "ts.season" if typed else "SAFE_CAST(JSON_VALUE(r, '$.season') AS INT64)"
     season_pairs = " OR ".join(
-        f"(p.league_code = '{lc}' AND SAFE_CAST(JSON_VALUE(r, '$.season') AS INT64) = "
-        f"{int(e['reference_season'])})"
+        f"(p.league_code = '{lc}' AND {season_expr} = {int(e['reference_season'])})"
         for lc, e in sorted(expectations.items())
         if lc in set(leagues) and e.get("reference_season") is not None
     )
     # The snapshot blocks are existence-checked inside _latest_snapshot_timestamps; PLAYERS is not.
-    if season_pairs and _raw_table_exists(client, "PLAYERS"):
+    if season_pairs and typed:
+        blocks.append(
+            f"""
+            SELECT 'PLAYERS' AS entity, p.league_code, ts.team_id
+            FROM `{_fq('PLAYERS')}` p, UNNEST(p.team_seasons) ts
+            WHERE p.league_code IN ({league_list}) AND ({season_pairs})
+            """
+        )
+    elif season_pairs and _raw_table_exists(client, "PLAYERS"):
         blocks.append(
             f"""
             SELECT 'PLAYERS' AS entity, p.league_code,

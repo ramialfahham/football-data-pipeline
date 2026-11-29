@@ -41,7 +41,8 @@ class _FakeClient:
             from google.cloud.exceptions import NotFound
 
             raise NotFound(table_id)
-        return object()
+        # A table without key columns, so the payload query runs.
+        return types.SimpleNamespace(schema=[])
 
     def query(self, q):
         self.queries.append(q)

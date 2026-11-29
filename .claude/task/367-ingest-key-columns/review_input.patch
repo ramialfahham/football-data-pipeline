@@ -1,0 +1,1376 @@
+diff --git a/.claude/task/367-ingest-key-columns/contract.md b/.claude/task/367-ingest-key-columns/contract.md
+new file mode 100644
+index 00000000..958dddbb
+--- /dev/null
++++ b/.claude/task/367-ingest-key-columns/contract.md
+@@ -0,0 +1,103 @@
++# Task contract — ingest: typed key columns and one latest-payload read per table
++
++objective: >
++  Cut what the nightly ingest reads from BigQuery. (1) The loaders of RAW_APIF_PLAYERS and
++  RAW_APIF_SQUADS write the keys the skip lookups need as typed columns, and the four lookups read
++  those columns instead of the JSON payload once every row carries them. (2) The per-league
++  latest-payload reads of RAW_APIF_FIXTURES_NEXT and RAW_APIF_LEAGUES become one read per table
++  per pass, split by league in Python.
++
++refs: >
++  #367, BigQuery cost. Measured on the 28 and 29 Nov 2026 nightlies from the job list
++  (fdp-nightly ingest phase, 04:01-05:29 UTC): 406 ingest queries a night, 20.2 and 20.4 GiB.
++  The four payload key lookups bill 15.9 GiB; the 384 per-league latest-payload queries 3.3 GiB.
++
++scope_paths:
++  - .claude/task/367-ingest-key-columns/
++  - ingestion/api_football/bigquery.py
++  - ingestion/api_football/completeness.py
++  - ingestion/api_football/ingest_plan.py
++  - ingestion/api_football/orchestrator.py
++  - ingestion/api_football/loads/context.py
++  - ingestion/api_football/loads/fixtures.py
++  - ingestion/api_football/loads/squads.py
++  - ingestion/api_football/loads/player_squads.py
++  - ingestion/api_football/loads/player_universe.py
++  - docs/data_contract.md
++  - tests/test_ingest_key_columns.py
++  - tests/test_ingestion_read_hoisting.py
++  - tests/fixtures/apif/squads_cwc_sample.json
++  - tests/test_fixtures_cache_skip.py
++  - tests/test_fixtures_snapshot_completeness.py
++  - tests/test_per_team_completeness.py
++  - tests/test_player_squads_catchup.py
++  - tests/test_squad_players_rows.py
++
++impact_map: >
++  writers: RAW_APIF_PLAYERS is written by ingestion/api_football/loads/squads.py
++  (load_json_payload_rows_to_bq) and by the one-time scripts/diagnostics/reshape_players_to_team_season.py,
++  which has already run and is not changed. RAW_APIF_SQUADS is written only by
++  ingestion/api_football/loads/player_squads.py (load_json_to_bq). Both loads gain the key columns
++  with schema_update_options ALLOW_FIELD_ADDITION, so the first nightly after the merge adds the
++  nullable columns itself. RAW_APIF_FIXTURES_NEXT and RAW_APIF_LEAGUES: writers unchanged, only
++  their readers change.
++  downstream: `.venv/Scripts/dbt.exe ls --project-dir dbt_project --select
++  "source:api_football.raw_apif_players+1" "source:api_football.raw_apif_squads+1" --resource-type model`
++  → football_data_pipeline.1_staging.api_football.stg_apif__players,
++  football_data_pipeline.1_staging.api_football.stg_apif__squads. stg_apif__players selects named
++  columns from the source; stg_apif__squads has `select *` only in its src CTE and its next CTE
++  selects named columns, so neither output schema changes. dbt_project/tests/assert_squads_read_per_team.sql
++  reads named payload paths. No dbt model, test or mart changes.
++  layer_rules: none apply; no dbt file changes (check_layer_contract.py unaffected).
++  deploy_order: safe in either order. Before the columns exist, or while any row lacks them, each
++  lookup runs its current payload query, so results and cost equal today's. A backfill of old rows
++  is a prod write and goes to the coordinator; until it runs, part (1) saves nothing and part (2)
++  saves its full amount. No ingest run between merge and backfill reads wrong keys.
++  blast_radius: none for data. The lookups decide which provider calls the nightly skips; the
++  typed path returns the same key sets as the payload path, pinned by tests on the loader's key
++  derivation. The batched reads return the same per-league payload as the per-league reads.
++
++approved_design:
++  - none: no page output changes
++
++depends_on:
++  - none: the only open merge request, !555, changes dbt tests and no ingestion file
++
++shared_files:
++  - none: no design baseline or chart file changes
++
++decisions_taken: >
++  Typed key columns at landing: the mechanism is approved in chat, 2026-11-29. It covers the
++  columns keys_written and team_seasons (one team_id, season and player_ids entry per response
++  block) on RAW_APIF_PLAYERS and keys_written, season and team_ids on RAW_APIF_SQUADS, the
++  ALLOW_FIELD_ADDITION load option that adds them, and the per-lookup check that reads the payload
++  while any row has no keys_written. Every loaded row is marked, whatever its payload holds, so the
++  check does not depend on every payload having keys. NEW MECHANISM declared: typed key columns on
++  raw tables, under that approval. No other new mechanism.
++  One read per table per pass for the latest per-league payloads: an engineering call under the
++  same #367 cost work. RECURRING COST: lower only; no new job, no schedule change. The one new
++  query is the per-lookup check, a COUNTIF over the keys_written column (4-5 a night, the 10 MB
++  minimum each).
++  The completeness query's TRANSFERS and COACHES blocks (0.23 GiB a night) and the coverage and
++  crest reads keep reading the payload; they are not key lookups.
++  docs/data_contract.md gets the new columns in its column table, described in plain sentences.
++
++decisions_reserved:
++  - >
++    The backfill of the key columns for rows written before the change (ALTER TABLE ADD COLUMN and
++    one UPDATE per table) is a prod write. The exact statements and their dry-run bytes go to the
++    coordinator; this task does not run them.
++
++done_when:
++  - full pytest passes
++  - python scripts/ci_local.py --mr passes
++  - dry runs of the batched reads and of the backfill statements recorded in the merge request
++  - the merge request pipeline is green
++
++amendments:
++  - 2026-11-29: + tests/fixtures/apif/squads_cwc_sample.json, tests/test_latest_payload_read.py
++    dropped (no edit needs it), the recurring-cost line names the per-lookup check query —
++    authority: review round 1 findings (data-engineer-reviewer: the key derivation must be tested
++    on real payload samples; cto-reviewer: the two wording nits), within the coordinator's brief of
++    2026-11-29; content: one RAW_APIF_SQUADS row of CWC 2025 read from prod (three teams, two
++    players each), no hand edit of any value.
+diff --git a/docs/data_contract.md b/docs/data_contract.md
+index 6a3a141b..5341d9f2 100644
+--- a/docs/data_contract.md
++++ b/docs/data_contract.md
+@@ -19,6 +19,11 @@ Each API-Football endpoint returns a JSON envelope: `get`, `parameters`, `errors
+ | `payload` | `JSON` | API-Football response data — merged into the envelope across calls, or reshaped to `{league_code, response: [...]}` for players/squads + coaches (squads also carries a `season` stamp; see the Landing-zone note above) |
+ | `ingested_at` | `TIMESTAMP` | UTC timestamp of the ingest run |
+ | `fixture_id` | `INT64` | Present only in `RAW_APIF_FIXTURE_DETAILS` — a top-level key for per-fixture lookups, extracted from `payload` `$.fixture.id`. It is NOT a uniqueness key: the table is append-only, so a retried fixture has one row per fetch |
++| `keys_written` | `BOOL` | Present only in `RAW_APIF_PLAYERS` and `RAW_APIF_SQUADS`: TRUE on every row whose key columns below were copied from `payload`, also when the payload holds no key |
++| `team_seasons` | `ARRAY<STRUCT<team_id INT64, season INT64, player_ids ARRAY<INT64>>>` | Present only in `RAW_APIF_PLAYERS`: one entry per `response` block, with its team, season and player ids |
++| `season`, `team_ids` | `INT64`, `ARRAY<INT64>` | Present only in `RAW_APIF_SQUADS`: the payload's `season` and the `team_id` of every `response` block |
++
++The ingest's skip lookups read these key columns instead of `payload`. While any row of the table has no `keys_written`, the lookup on that table reads `payload`.
+ 
+ No `response` data is discarded at ingest, so new fields surface in modelling without refetching; the reshape loaders above drop only the per-call envelope metadata (`get`/`parameters`/`errors`/`results`/`paging`), not the response items.
+ 
+diff --git a/ingestion/api_football/bigquery.py b/ingestion/api_football/bigquery.py
+index ff9213b2..b91b528e 100644
+--- a/ingestion/api_football/bigquery.py
++++ b/ingestion/api_football/bigquery.py
+@@ -15,6 +15,118 @@ from .settings import DATASET_ID, GCP_PROJECT_ID
+ # Per-process cache so create_table() runs once per table.
+ _partitioned_tables_ensured: set[str] = set()
+ 
++# Typed copies of payload keys, so the skip lookups read these columns and not the payload.
++# `keys_written` is TRUE on every row whose keys were copied, whatever the payload held.
++KEY_COLUMNS: dict[str, list[bigquery.SchemaField]] = {
++    "RAW_APIF_PLAYERS": [
++        bigquery.SchemaField("keys_written", "BOOL"),
++        bigquery.SchemaField(
++            "team_seasons",
++            "RECORD",
++            mode="REPEATED",
++            fields=[
++                bigquery.SchemaField("team_id", "INT64"),
++                bigquery.SchemaField("season", "INT64"),
++                bigquery.SchemaField("player_ids", "INT64", mode="REPEATED"),
++            ],
++        ),
++    ],
++    "RAW_APIF_SQUADS": [
++        bigquery.SchemaField("keys_written", "BOOL"),
++        bigquery.SchemaField("season", "INT64"),
++        bigquery.SchemaField("team_ids", "INT64", mode="REPEATED"),
++    ],
++}
++
++
++def _int_or_none(value) -> int | None:
++    """Python form of SAFE_CAST(JSON_VALUE(...) AS INT64)."""
++    if isinstance(value, bool):
++        return None
++    if isinstance(value, int):
++        return value
++    if isinstance(value, str):
++        try:
++            return int(value)
++        except ValueError:
++            return None
++    return None
++
++
++def key_values(table_name: str, payload: dict) -> dict:
++    """The key columns of one row, read from the same payload paths as the payload lookups."""
++    blocks = payload.get("response") or []
++    if table_name == "RAW_APIF_PLAYERS":
++        team_seasons = [
++            {
++                "team_id": _int_or_none(block.get("team_id")),
++                "season": _int_or_none(block.get("season")),
++                "player_ids": [
++                    pid
++                    for item in (block.get("players_payload") or [])
++                    if (pid := _int_or_none((item.get("player") or {}).get("id"))) is not None
++                ],
++            }
++            for block in blocks
++        ]
++        return {"keys_written": True, "team_seasons": team_seasons}
++    if table_name == "RAW_APIF_SQUADS":
++        team_ids = [
++            tid for block in blocks if (tid := _int_or_none(block.get("team_id"))) is not None
++        ]
++        return {
++            "keys_written": True,
++            "season": _int_or_none(payload.get("season")),
++            "team_ids": team_ids,
++        }
++    return {}
++
++
++def key_columns_complete(client: bigquery.Client, table_name: str) -> bool:
++    """Whether every row carries its key columns, so a lookup may skip the payload.
++
++    False while the columns are absent or any older row is unmarked: the caller then reads the
++    payload, which every row carries. A partial read is no saving, since any payload read bills
++    the whole payload column.
++    """
++    table_id = f"{GCP_PROJECT_ID}.{DATASET_ID}.{table_name}"
++    try:
++        names = {f.name for f in client.get_table(table_id).schema}
++    except NotFound:
++        return False
++    if not all(f.name in names for f in KEY_COLUMNS[table_name]):
++        return False
++    missing = _scalar(
++        client, f"SELECT COUNTIF(keys_written IS NULL) FROM `{table_id}`", []
++    )
++    return missing == 0
++
++
++def _unified_load_config(
++    table_name: str, rows: list[dict], *, append: bool
++) -> bigquery.LoadJobConfig:
++    """Load config for unified raw rows; adds the table's key columns to each row and the schema.
++
++    ALLOW_FIELD_ADDITION lets the first load after the key columns were introduced add them.
++    """
++    schema = [
++        bigquery.SchemaField("league_code", "STRING"),
++        bigquery.SchemaField("payload", "JSON"),
++        bigquery.SchemaField("ingested_at", "TIMESTAMP"),
++    ]
++    job_config = bigquery.LoadJobConfig(
++        source_format=bigquery.SourceFormat.NEWLINE_DELIMITED_JSON,
++        write_disposition="WRITE_APPEND" if append else "WRITE_TRUNCATE",
++    )
++    fields = KEY_COLUMNS.get(table_name)
++    if fields and append:
++        schema.extend(fields)
++        for row in rows:
++            row.update(key_values(table_name, row["payload"]))
++        job_config.schema_update_options = [bigquery.SchemaUpdateOption.ALLOW_FIELD_ADDITION]
++    job_config.schema = schema
++    return job_config
++
+ 
+ def _api_football_dataset_location() -> str:
+     """Must match dbt `location` in profiles.yml (default EU)."""
+@@ -113,23 +225,18 @@ def load_json_to_bq(
+         ingested_at = ingested_at or datetime.now(timezone.utc).isoformat()
+         if league_code is not None:
+             row = {"league_code": league_code, "payload": payload, "ingested_at": ingested_at}
+-            schema = [
+-                bigquery.SchemaField("league_code", "STRING"),
+-                bigquery.SchemaField("payload", "JSON"),
+-                bigquery.SchemaField("ingested_at", "TIMESTAMP"),
+-            ]
++            job_config = _unified_load_config(table_name, [row], append=append)
+         else:
+             row = {"payload": payload, "ingested_at": ingested_at}
+-            schema = [
+-                bigquery.SchemaField("payload", "JSON"),
+-                bigquery.SchemaField("ingested_at", "TIMESTAMP"),
+-            ]
++            job_config = bigquery.LoadJobConfig(
++                schema=[
++                    bigquery.SchemaField("payload", "JSON"),
++                    bigquery.SchemaField("ingested_at", "TIMESTAMP"),
++                ],
++                source_format=bigquery.SourceFormat.NEWLINE_DELIMITED_JSON,
++                write_disposition="WRITE_APPEND" if append else "WRITE_TRUNCATE",
++            )
+         line = json.dumps(row, ensure_ascii=True) + "\n"
+-        job_config = bigquery.LoadJobConfig(
+-            schema=schema,
+-            source_format=bigquery.SourceFormat.NEWLINE_DELIMITED_JSON,
+-            write_disposition="WRITE_APPEND" if append else "WRITE_TRUNCATE",
+-        )
+     else:
+         line = json.dumps(payload, ensure_ascii=True) + "\n"
+         job_config = bigquery.LoadJobConfig(
+@@ -160,24 +267,11 @@ def load_json_payload_rows_to_bq(
+     if append:
+         ensure_unified_raw_table(client, table_name)
+     ingested_at = ingested_at or datetime.now(timezone.utc).isoformat()
+-    schema = [
+-        bigquery.SchemaField("league_code", "STRING"),
+-        bigquery.SchemaField("payload", "JSON"),
+-        bigquery.SchemaField("ingested_at", "TIMESTAMP"),
++    rows = [
++        {"league_code": league_code, "payload": p, "ingested_at": ingested_at} for p in payloads
+     ]
+-    lines = "".join(
+-        json.dumps(
+-            {"league_code": league_code, "payload": p, "ingested_at": ingested_at},
+-            ensure_ascii=True,
+-        )
+-        + "\n"
+-        for p in payloads
+-    )
+-    job_config = bigquery.LoadJobConfig(
+-        schema=schema,
+-        source_format=bigquery.SourceFormat.NEWLINE_DELIMITED_JSON,
+-        write_disposition="WRITE_APPEND" if append else "WRITE_TRUNCATE",
+-    )
++    job_config = _unified_load_config(table_name, rows, append=append)
++    lines = "".join(json.dumps(row, ensure_ascii=True) + "\n" for row in rows)
+     job = client.load_table_from_file(
+         io.BytesIO(lines.encode("utf-8")), table_id, job_config=job_config
+     )
+@@ -258,8 +352,65 @@ def read_latest_payload_json(
+     arrow_table = job.result().to_arrow(create_bqstorage_client=True)
+     if arrow_table.num_rows == 0:
+         return None
++    return _as_dict(arrow_table.column("payload")[0].as_py())
++
++
++def read_latest_payloads_by_league(
++    client: bigquery.Client,
++    table_name: str,
++    league_codes,
++) -> dict[str, dict]:
++    """Each league's latest payload from two queries for all leagues, not two per league.
+ 
+-    pl = arrow_table.column("payload")[0].as_py()
++    The timestamps go in as a literal parameter, so the payload read prunes to their partitions.
++    A league with no row is absent from the result.
++    """
++    table_id = f"{GCP_PROJECT_ID}.{DATASET_ID}.{table_name}"
++    codes = sorted(set(league_codes))
++    if not codes:
++        return {}
++    try:
++        client.get_table(table_id)
++    except NotFound:
++        return {}
++    codes_param = bigquery.ArrayQueryParameter("league_codes", "STRING", codes)
++    stamps = {
++        row.league_code: row.ts
++        for row in client.query(
++            f"SELECT league_code, MAX(ingested_at) AS ts FROM `{table_id}` "
++            "WHERE league_code IN UNNEST(@league_codes) GROUP BY league_code",
++            job_config=bigquery.QueryJobConfig(query_parameters=[codes_param]),
++        ).result()
++        if row.ts is not None
++    }
++    if not stamps:
++        return {}
++    stamps_param = bigquery.ArrayQueryParameter(
++        "stamps", "TIMESTAMP", sorted(set(stamps.values()))
++    )
++    job = client.query(
++        f"SELECT league_code, ingested_at, payload FROM `{table_id}` "
++        "WHERE league_code IN UNNEST(@league_codes) AND ingested_at IN UNNEST(@stamps)",
++        job_config=bigquery.QueryJobConfig(query_parameters=[codes_param, stamps_param]),
++    )
++    arrow_table = job.result().to_arrow(create_bqstorage_client=True)
++    out: dict[str, dict] = {}
++    for league_code, ingested_at, pl in zip(
++        arrow_table.column("league_code").to_pylist(),
++        arrow_table.column("ingested_at").to_pylist(),
++        arrow_table.column("payload").to_pylist(),
++    ):
++        # A timestamp in the list can belong to another league's latest row.
++        if league_code in out or stamps.get(league_code) != ingested_at:
++            continue
++        payload = _as_dict(pl)
++        if payload is not None:
++            out[league_code] = payload
++    return out
++
++
++def _as_dict(pl) -> dict | None:
++    """A JSON column value as a dict; the Storage Read API returns it as text."""
+     if pl is None:
+         return None
+     if isinstance(pl, dict):
+diff --git a/ingestion/api_football/completeness.py b/ingestion/api_football/completeness.py
+index 38689d4c..0de02e6a 100644
+--- a/ingestion/api_football/completeness.py
++++ b/ingestion/api_football/completeness.py
+@@ -10,7 +10,12 @@ from typing import Any
+ from google.cloud import bigquery
+ from google.cloud.exceptions import NotFound
+ 
+-from .bigquery import load_json_to_bq, read_latest_payload_json
++from .bigquery import (
++    key_columns_complete,
++    load_json_to_bq,
++    read_latest_payload_json,
++    read_latest_payloads_by_league,
++)
+ from .coverage import read_coverage
+ from .registry import selected_competitions
+ from .settings import DATASET_ID, GCP_PROJECT_ID, raw_table
+@@ -88,11 +93,12 @@ def run_ingest_completeness_checks(client: bigquery.Client) -> dict[str, Any]:
+     all_covered = read_coverage(client)
+ 
+     selected, _skipped = selected_competitions()
++    latest_fixtures = read_latest_payloads_by_league(
++        client, raw_table("FIXTURES_NEXT"), [comp.league_code for comp in selected]
++    )
+     for comp in selected:
+         league_code = comp.league_code
+-        fx_payload = read_latest_payload_json(
+-            client, raw_table("FIXTURES_NEXT"), league_code=league_code
+-        )
++        fx_payload = latest_fixtures.get(league_code)
+         all_fixture_ids = _fixture_ids_from_fixtures_payload(fx_payload)
+         expected = _fixture_ids_from_fixtures_payload(
+             fx_payload, statuses=FINISHED_STATUS_SHORT
+@@ -237,14 +243,23 @@ def read_per_team_coverage(
+     ]
+     # The season must match each league's own reference season, so a shared season list would
+     # let one league's rows satisfy another's expectation.
++    typed = key_columns_complete(client, raw_table("PLAYERS"))
++    season_expr = "ts.season" if typed else "SAFE_CAST(JSON_VALUE(r, '$.season') AS INT64)"
+     season_pairs = " OR ".join(
+-        f"(p.league_code = '{lc}' AND SAFE_CAST(JSON_VALUE(r, '$.season') AS INT64) = "
+-        f"{int(e['reference_season'])})"
++        f"(p.league_code = '{lc}' AND {season_expr} = {int(e['reference_season'])})"
+         for lc, e in sorted(expectations.items())
+         if lc in set(leagues) and e.get("reference_season") is not None
+     )
+     # The snapshot blocks are existence-checked inside _latest_snapshot_timestamps; PLAYERS is not.
+-    if season_pairs and _raw_table_exists(client, "PLAYERS"):
++    if season_pairs and typed:
++        blocks.append(
++            f"""
++            SELECT 'PLAYERS' AS entity, p.league_code, ts.team_id
++            FROM `{_fq('PLAYERS')}` p, UNNEST(p.team_seasons) ts
++            WHERE p.league_code IN ({league_list}) AND ({season_pairs})
++            """
++        )
++    elif season_pairs and _raw_table_exists(client, "PLAYERS"):
+         blocks.append(
+             f"""
+             SELECT 'PLAYERS' AS entity, p.league_code,
+diff --git a/ingestion/api_football/ingest_plan.py b/ingestion/api_football/ingest_plan.py
+index 6070c4c1..ab3773ba 100644
+--- a/ingestion/api_football/ingest_plan.py
++++ b/ingestion/api_football/ingest_plan.py
+@@ -8,9 +8,6 @@ from __future__ import annotations
+ import os
+ from typing import Literal
+ 
+-from google.cloud import bigquery
+-
+-from .bigquery import read_latest_payload_json
+ from .completeness import (
+     FINISHED_STATUS_SHORT,
+     _fixture_ids_from_fixtures_payload,
+@@ -23,7 +20,6 @@ from .fixture_scheduling import (
+     _fixture_needs_any_endpoint,
+ )
+ from .registry import Competition
+-from .settings import raw_table
+ 
+ IngestMode = Literal["full", "poll"]
+ 
+@@ -100,33 +96,21 @@ def _finished_fanout_has_gaps(
+ 
+ 
+ def resolve_ingest_mode(
+-    client: bigquery.Client,
+     comp: Competition,
+     all_covered: dict[str, dict[str, dict[int, bool]]],
++    fx_payload: dict | None,
++    leagues_payload: dict | None,
+ ) -> tuple[IngestMode, str]:
+-    """Read latest raw payloads and return (mode, reason) for this competition.
++    """Return (mode, reason) for this competition from its latest raw payloads.
+ 
+-    `all_covered` has no default so a lazy read cannot restore a per-competition coverage scan.
++    The caller reads coverage and the payloads once for every competition, so no argument has a
++    default that would restore a per-competition read.
+     """
+-    try:
+-        fx_payload = read_latest_payload_json(
+-            client, raw_table("FIXTURES_NEXT"), league_code=comp.league_code
+-        )
+-    except Exception:
+-        fx_payload = None
+-
+     has_fixtures = bool((fx_payload or {}).get("response"))
+     upcoming_count = len(
+         _fixture_ids_from_fixtures_payload(fx_payload, statuses=UPCOMING_STATUS_SHORT)
+     )
+ 
+-    try:
+-        leagues_payload = read_latest_payload_json(
+-            client, raw_table("LEAGUES"), league_code=comp.league_code
+-        )
+-    except Exception:
+-        leagues_payload = None
+-
+     ref_season = _reference_season(comp, fx_payload)
+     cov = (
+         _coverage_for_season(leagues_payload, ref_season)
+diff --git a/ingestion/api_football/loads/context.py b/ingestion/api_football/loads/context.py
+index 03a07760..520cfcf1 100644
+--- a/ingestion/api_football/loads/context.py
++++ b/ingestion/api_football/loads/context.py
+@@ -16,6 +16,10 @@ class PipelineContext:
+     # "LEAGUE/ENTITY" pairs skipped on purpose by the re-fetch cadence; the completeness gate
+     # reads this to tell a skip from a gap.
+     skipped_per_team: set[str] = field(default_factory=set)
++    # Each league's latest RAW_APIF_FIXTURES_NEXT payload, read once before the per-league loop
++    # and still current at a league's turn, since only that turn writes its row. None: each
++    # league reads its own.
++    latest_fixtures: dict[str, dict] | None = None
+ 
+     def add_loaded(self, n: int = 1) -> None:
+         self.tables_loaded += n
+diff --git a/ingestion/api_football/loads/fixtures.py b/ingestion/api_football/loads/fixtures.py
+index 3be73366..f41b3e6b 100644
+--- a/ingestion/api_football/loads/fixtures.py
++++ b/ingestion/api_football/loads/fixtures.py
+@@ -81,9 +81,12 @@ def fetch_merge_and_persist_fixtures(
+     skip_eligible = _is_full_season_fixture_mode()
+     cached_response: list = []
+     if skip_eligible:
+-        cached_payload = read_latest_payload_json(
+-            ctx.client, raw_table("FIXTURES_NEXT"), league_code=league_code
+-        )
++        if ctx.latest_fixtures is not None:
++            cached_payload = ctx.latest_fixtures.get(league_code)
++        else:
++            cached_payload = read_latest_payload_json(
++                ctx.client, raw_table("FIXTURES_NEXT"), league_code=league_code
++            )
+         cached_response = (cached_payload or {}).get("response") or []
+ 
+     fixtures_merged: dict | None = None
+diff --git a/ingestion/api_football/loads/player_squads.py b/ingestion/api_football/loads/player_squads.py
+index cec9fcae..9734c0fb 100644
+--- a/ingestion/api_football/loads/player_squads.py
++++ b/ingestion/api_football/loads/player_squads.py
+@@ -8,7 +8,7 @@ from __future__ import annotations
+ import os
+ 
+ from .. import quota as errors_quota
+-from ..bigquery import load_json_to_bq
++from ..bigquery import key_columns_complete, load_json_to_bq
+ from ..settings import DATASET_ID, GCP_PROJECT_ID, raw_table
+ from ..fixture_scheduling import squads_response_for_team
+ from .context import PipelineContext
+@@ -103,7 +103,12 @@ def captured_team_seasons(ctx: PipelineContext) -> set[tuple[int, int]]:
+     """
+     # raw_table() returns the bare name, but a raw client query needs project.dataset.
+     table = f"{GCP_PROJECT_ID}.{DATASET_ID}.{raw_table('SQUADS')}"
+-    sql = f"""
++    typed_sql = f"""
++        SELECT DISTINCT team_id, season
++        FROM `{table}`, UNNEST(team_ids) AS team_id
++        WHERE season IS NOT NULL
++    """
++    payload_sql = f"""
+         SELECT DISTINCT
+             SAFE_CAST(JSON_VALUE(team_block, '$.team_id') AS INT64) AS team_id,
+             SAFE_CAST(JSON_VALUE(payload, '$.season') AS INT64) AS season
+@@ -113,7 +118,8 @@ def captured_team_seasons(ctx: PipelineContext) -> set[tuple[int, int]]:
+     """
+     pairs: set[tuple[int, int]] = set()
+     try:
+-        for row in ctx.client.query(sql).result():
++        typed = key_columns_complete(ctx.client, raw_table("SQUADS"))
++        for row in ctx.client.query(typed_sql if typed else payload_sql).result():
+             if row.team_id is not None and row.season is not None:
+                 pairs.add((int(row.team_id), int(row.season)))
+     except Exception as e:
+diff --git a/ingestion/api_football/loads/player_universe.py b/ingestion/api_football/loads/player_universe.py
+index a114ef67..04e77cb1 100644
+--- a/ingestion/api_football/loads/player_universe.py
++++ b/ingestion/api_football/loads/player_universe.py
+@@ -10,6 +10,7 @@ import os
+ from google.cloud import bigquery
+ from google.api_core.exceptions import NotFound
+ 
++from ..bigquery import key_columns_complete
+ from ..settings import DATASET_ID, GCP_PROJECT_ID, raw_table
+ 
+ 
+@@ -28,7 +29,13 @@ def _fq(entity: str) -> str:
+ 
+ 
+ def _query_universe(client: bigquery.Client, min_season: int) -> list[tuple[int, str]]:
+-    sql = f"""
++    typed_sql = f"""
++    select player_id, min(league_code) as provenance_league_code
++    from {_fq('PLAYERS')}, unnest(team_seasons) as ts, unnest(ts.player_ids) as player_id
++    where ts.season >= @min_season
++    group by player_id
++    """
++    payload_sql = f"""
+     with all_snapshots as (
+         -- RAW_APIF_PLAYERS stores one row per (team, season); read ALL rows faithfully (no
+         -- latest-snapshot qualify) — the universe is a player_id SET, deduped by the group by
+@@ -53,6 +60,7 @@ def _query_universe(client: bigquery.Client, min_season: int) -> list[tuple[int,
+     job_config = bigquery.QueryJobConfig(
+         query_parameters=[bigquery.ScalarQueryParameter("min_season", "INT64", min_season)]
+     )
++    sql = typed_sql if key_columns_complete(client, raw_table("PLAYERS")) else payload_sql
+     return [
+         (int(row["player_id"]), str(row["provenance_league_code"]))
+         for row in client.query(sql, job_config=job_config).result()
+diff --git a/ingestion/api_football/loads/squads.py b/ingestion/api_football/loads/squads.py
+index 20c74a38..e3f75313 100644
+--- a/ingestion/api_football/loads/squads.py
++++ b/ingestion/api_football/loads/squads.py
+@@ -9,7 +9,7 @@ from __future__ import annotations
+ import os
+ 
+ from .. import quota as errors_quota
+-from ..bigquery import load_json_payload_rows_to_bq
++from ..bigquery import key_columns_complete, load_json_payload_rows_to_bq
+ from ..settings import GCP_PROJECT_ID, DATASET_ID, raw_table
+ from ..fixture_scheduling import players_response_for_team
+ from .context import PipelineContext
+@@ -20,7 +20,12 @@ def captured_player_team_seasons(ctx: PipelineContext) -> set[tuple[int, int]]:
+ 
+     An empty set means everything is fetched again: a duplicate download, never a silent miss."""
+     table = f"{GCP_PROJECT_ID}.{DATASET_ID}.{raw_table('PLAYERS')}"
+-    sql = f"""
++    typed_sql = f"""
++        SELECT DISTINCT ts.team_id, ts.season
++        FROM `{table}`, UNNEST(team_seasons) AS ts
++        WHERE ts.season IS NOT NULL
++    """
++    payload_sql = f"""
+         SELECT DISTINCT
+             SAFE_CAST(JSON_VALUE(team_block, '$.team_id') AS INT64) AS team_id,
+             SAFE_CAST(JSON_VALUE(team_block, '$.season') AS INT64) AS season
+@@ -30,7 +35,8 @@ def captured_player_team_seasons(ctx: PipelineContext) -> set[tuple[int, int]]:
+     """
+     pairs: set[tuple[int, int]] = set()
+     try:
+-        for row in ctx.client.query(sql).result():
++        typed = key_columns_complete(ctx.client, raw_table("PLAYERS"))
++        for row in ctx.client.query(typed_sql if typed else payload_sql).result():
+             if row.team_id is not None and row.season is not None:
+                 pairs.add((int(row.team_id), int(row.season)))
+     except Exception as e:
+diff --git a/ingestion/api_football/orchestrator.py b/ingestion/api_football/orchestrator.py
+index c88bbf34..11183e5a 100644
+--- a/ingestion/api_football/orchestrator.py
++++ b/ingestion/api_football/orchestrator.py
+@@ -6,7 +6,7 @@ import os
+ 
+ from google.cloud import bigquery
+ 
+-from .bigquery import ensure_api_football_dataset
++from .bigquery import ensure_api_football_dataset, read_latest_payloads_by_league
+ from .completeness import (
+     completeness_markdown_summary,
+     completeness_summary_line,
+@@ -141,13 +141,33 @@ def _load_api_football(request):
+         # tables before the loops, so hoisting it for the whole run is safe.
+         coaches_last_ingest = latest_ingest_per_league(ctx.client, raw_table("COACHES"))
+         transfers_last_ingest = latest_ingest_per_league(ctx.client, raw_table("TRANSFERS"))
++        # Latest fixtures and league payloads, one read per table for every competition.
++        selected_codes = [comp.league_code for comp in selected]
++        try:
++            ctx.latest_fixtures = read_latest_payloads_by_league(
++                ctx.client, raw_table("FIXTURES_NEXT"), selected_codes
++            )
++        except Exception as e:
++            ctx.errors.append(f"latest fixtures read: {e}")
++        try:
++            latest_leagues = read_latest_payloads_by_league(
++                ctx.client, raw_table("LEAGUES"), selected_codes
++            )
++        except Exception as e:
++            ctx.errors.append(f"latest leagues read: {e}")
++            latest_leagues = {}
+         results = []
+         # Poll-mode comps: their fixtures go to Phase 2 only, never to the per-team phases.
+         idle_results = []
+         # Finished (poll-mode) comps + their teams, for the squad catch-up (Phase 3c).
+         finished_comps: list[tuple[str, int, set[int]]] = []
+         for comp in selected:
+-            ingest_mode, ingest_reason = resolve_ingest_mode(ctx.client, comp, phase1_covered)
++            ingest_mode, ingest_reason = resolve_ingest_mode(
++                comp,
++                phase1_covered,
++                (ctx.latest_fixtures or {}).get(comp.league_code),
++                latest_leagues.get(comp.league_code),
++            )
+             print(
+                 f"[api-football] league={comp.league_code} ingest_mode={ingest_mode} "
+                 f"reason={ingest_reason}",
+@@ -180,6 +200,8 @@ def _load_api_football(request):
+             )
+             if result is not None:
+                 results.append(result)
++        # The loop has written FIXTURES_NEXT, so a later read must not see the pre-loop payloads.
++        ctx.latest_fixtures = None
+ 
+         # Phase 2: batch fixture sub-data fetch across all competitions, idle ones included.
+         if results or idle_results:
+diff --git a/tests/fixtures/apif/squads_cwc_sample.json b/tests/fixtures/apif/squads_cwc_sample.json
+new file mode 100644
+index 00000000..ea94fd56
+--- /dev/null
++++ b/tests/fixtures/apif/squads_cwc_sample.json
+@@ -0,0 +1,96 @@
++{
++ "league_code": "CWC",
++ "response": [
++  {
++   "squad_payload": [
++    {
++     "players": [
++      {
++       "age": 33,
++       "id": 280,
++       "name": "Alisson Becker",
++       "number": 1,
++       "photo": "https://media.api-sports.io/football/players/280.png",
++       "position": "Goalkeeper"
++      },
++      {
++       "age": 25,
++       "id": 24760,
++       "name": "G. Mamardashvili",
++       "number": 25,
++       "photo": "https://media.api-sports.io/football/players/24760.png",
++       "position": "Goalkeeper"
++      }
++     ],
++     "team": {
++      "id": 40,
++      "logo": "https://media.api-sports.io/football/teams/40.png",
++      "name": "Liverpool"
++     }
++    }
++   ],
++   "team_id": 40
++  },
++  {
++   "squad_payload": [
++    {
++     "players": [
++      {
++       "age": 23,
++       "id": 286616,
++       "name": "F. Jörgensen",
++       "number": 12,
++       "photo": "https://media.api-sports.io/football/players/286616.png",
++       "position": "Goalkeeper"
++      },
++      {
++       "age": 20,
++       "id": 287868,
++       "name": "Max Merrick",
++       "number": 1,
++       "photo": "https://media.api-sports.io/football/players/287868.png",
++       "position": "Goalkeeper"
++      }
++     ],
++     "team": {
++      "id": 49,
++      "logo": "https://media.api-sports.io/football/teams/49.png",
++      "name": "Chelsea"
++     }
++    }
++   ],
++   "team_id": 49
++  },
++  {
++   "squad_payload": [
++    {
++     "players": [
++      {
++       "age": 33,
++       "id": 19012,
++       "name": "M. Bettinelli",
++       "number": 13,
++       "photo": "https://media.api-sports.io/football/players/19012.png",
++       "position": "Goalkeeper"
++      },
++      {
++       "age": 26,
++       "id": 1622,
++       "name": "G. Donnarumma",
++       "number": 25,
++       "photo": "https://media.api-sports.io/football/players/1622.png",
++       "position": "Goalkeeper"
++      }
++     ],
++     "team": {
++      "id": 50,
++      "logo": "https://media.api-sports.io/football/teams/50.png",
++      "name": "Manchester City"
++     }
++    }
++   ],
++   "team_id": 50
++  }
++ ],
++ "season": 2025
++}
+diff --git a/tests/test_fixtures_cache_skip.py b/tests/test_fixtures_cache_skip.py
+index c689b8c0..8eed0636 100644
+--- a/tests/test_fixtures_cache_skip.py
++++ b/tests/test_fixtures_cache_skip.py
+@@ -17,6 +17,7 @@ from ingestion.api_football.loads.fixtures import (
+ 
+ def _make_ctx():
+     ctx = MagicMock()
++    ctx.latest_fixtures = None
+     ctx.errors = []
+     ctx.headers = {"x-apisports-key": "test"}
+     return ctx
+diff --git a/tests/test_fixtures_snapshot_completeness.py b/tests/test_fixtures_snapshot_completeness.py
+index 09b84233..b0f13e6a 100644
+--- a/tests/test_fixtures_snapshot_completeness.py
++++ b/tests/test_fixtures_snapshot_completeness.py
+@@ -30,6 +30,7 @@ def _fixtures_for_season(response: list, season: int) -> list:
+ 
+ def _make_ctx():
+     ctx = MagicMock()
++    ctx.latest_fixtures = None
+     ctx.errors = []
+     ctx.headers = {"x-apisports-key": "test"}
+     return ctx
+diff --git a/tests/test_ingest_key_columns.py b/tests/test_ingest_key_columns.py
+new file mode 100644
+index 00000000..8a24f7fd
+--- /dev/null
++++ b/tests/test_ingest_key_columns.py
+@@ -0,0 +1,426 @@
++"""Typed key columns on RAW_APIF_PLAYERS and RAW_APIF_SQUADS, and the one-read latest payloads.
++
++The skip lookups may read the key columns only once every row carries them; until then they read
++the payload, so a table with older rows gives the same keys as before.
++"""
++
++from __future__ import annotations
++
++import datetime as dt
++import json
++import re
++import types
++from pathlib import Path
++
++from google.cloud import bigquery
++from google.cloud.exceptions import NotFound
++
++from ingestion.api_football import bigquery as bq
++from ingestion.api_football import completeness
++from ingestion.api_football.loads import player_squads, player_universe, squads
++
++UTC = dt.timezone.utc
++
++
++def _players_row(team_id=7, season=2025, ids=(1, 2)):
++    return {
++        "league_code": "BL1",
++        "response": [
++            {
++                "team_id": team_id,
++                "season": season,
++                "players_payload": [{"player": {"id": i}} for i in ids],
++            }
++        ],
++    }
++
++
++# --- what a loader writes ---
++
++
++def test_players_keys_come_from_the_team_block():
++    payload = _players_row(ids=(1, "2", None, "x", "²", "--5"))
++    payload["response"][0]["players_payload"].append({"player": {}})
++
++    assert bq.key_values("RAW_APIF_PLAYERS", payload) == {
++        "keys_written": True,
++        "team_seasons": [{"team_id": 7, "season": 2025, "player_ids": [1, 2]}],
++    }
++
++
++def test_a_players_row_with_two_blocks_keeps_each_team_season():
++    """The payload lookups read every block, so the key columns hold every block too."""
++    payload = _players_row()
++    payload["response"].append(_players_row(team_id=8, season=2024, ids=(3,))["response"][0])
++
++    assert bq.key_values("RAW_APIF_PLAYERS", payload)["team_seasons"] == [
++        {"team_id": 7, "season": 2025, "player_ids": [1, 2]},
++        {"team_id": 8, "season": 2024, "player_ids": [3]},
++    ]
++
++
++def test_a_row_without_keys_is_still_marked():
++    """An unmarked row would keep the whole table on the payload path."""
++    assert bq.key_values("RAW_APIF_PLAYERS", {"response": []}) == {
++        "keys_written": True,
++        "team_seasons": [],
++    }
++    assert bq.key_values("RAW_APIF_SQUADS", {"season": None, "response": []}) == {
++        "keys_written": True,
++        "season": None,
++        "team_ids": [],
++    }
++
++
++def test_squads_keys_are_the_row_season_and_every_team():
++    payload = {
++        "league_code": "BL1",
++        "season": 2025,
++        "response": [{"team_id": 5, "squad_payload": []}, {"team_id": 6}, {"team_id": None}],
++    }
++
++    assert bq.key_values("RAW_APIF_SQUADS", payload) == {
++        "keys_written": True,
++        "season": 2025,
++        "team_ids": [5, 6],
++    }
++
++
++class _LoadClient:
++    def __init__(self):
++        self.loads: list[tuple[str, list[dict], bigquery.LoadJobConfig]] = []
++
++    def create_table(self, table, exists_ok=False):
++        return table
++
++    def load_table_from_file(self, fh, table_id, job_config=None):
++        rows = [json.loads(line) for line in fh.read().decode("utf-8").splitlines()]
++        self.loads.append((table_id, rows, job_config))
++        return types.SimpleNamespace(result=lambda: None)
++
++
++def test_players_load_writes_the_key_columns_and_may_add_them():
++    client = _LoadClient()
++    bq._partitioned_tables_ensured.add("RAW_APIF_PLAYERS")
++
++    bq.load_json_payload_rows_to_bq(client, "RAW_APIF_PLAYERS", [_players_row()], league_code="BL1")
++
++    _, rows, cfg = client.loads[0]
++    assert rows[0]["keys_written"] is True
++    assert rows[0]["team_seasons"] == [{"team_id": 7, "season": 2025, "player_ids": [1, 2]}]
++    assert [f.name for f in cfg.schema] == [
++        "league_code", "payload", "ingested_at", "keys_written", "team_seasons",
++    ]
++    assert cfg.schema_update_options == [bigquery.SchemaUpdateOption.ALLOW_FIELD_ADDITION]
++
++
++def test_squads_load_writes_the_key_columns():
++    client = _LoadClient()
++    bq._partitioned_tables_ensured.add("RAW_APIF_SQUADS")
++    payload = {"league_code": "BL1", "season": 2025, "response": [{"team_id": 5}]}
++
++    bq.load_json_to_bq(
++        client, "RAW_APIF_SQUADS", payload, as_json_payload=True, append=True, league_code="BL1"
++    )
++
++    _, rows, cfg = client.loads[0]
++    assert rows[0]["keys_written"] is True
++    assert rows[0]["season"] == 2025 and rows[0]["team_ids"] == [5]
++    assert "team_ids" in [f.name for f in cfg.schema]
++
++
++def test_other_tables_keep_three_columns_and_no_schema_change():
++    client = _LoadClient()
++    bq._partitioned_tables_ensured.add("RAW_APIF_TRANSFERS")
++
++    bq.load_json_to_bq(
++        client, "RAW_APIF_TRANSFERS", {"response": []}, as_json_payload=True, append=True,
++        league_code="BL1",
++    )
++
++    _, rows, cfg = client.loads[0]
++    assert set(rows[0]) == {"league_code", "payload", "ingested_at"}
++    assert [f.name for f in cfg.schema] == ["league_code", "payload", "ingested_at"]
++    assert not cfg.schema_update_options
++
++
++# --- the keys of real payloads, read back the way the payload SQL reads them ---
++
++_SAMPLES = Path(__file__).parent / "fixtures" / "apif"
++
++
++def _json_value(node, path: str):
++    """BigQuery JSON_VALUE: the scalar at `path` as a string, NULL for an object, array or gap."""
++    for key in path.removeprefix("$").split(".")[1:]:
++        node = node.get(key) if isinstance(node, dict) else None
++    if node is None or isinstance(node, (dict, list)):
++        return None
++    if isinstance(node, bool):
++        return "true" if node else "false"
++    return str(node)
++
++
++def _json_query_array(node, path: str) -> list:
++    for key in path.removeprefix("$").split(".")[1:]:
++        node = node.get(key) if isinstance(node, dict) else None
++    return node if isinstance(node, list) else []
++
++
++def _safe_int64(text):
++    return int(text) if text is not None and re.fullmatch(r"[+-]?\d+", text) else None
++
++
++def _landed(rows: list[dict]) -> list[tuple[dict, dict]]:
++    """(payload as stored, key columns) of each row the load sent."""
++    out = []
++    for row in rows:
++        payload = row["payload"] if isinstance(row["payload"], dict) else json.loads(row["payload"])
++        out.append((payload, {k: v for k, v in row.items() if k not in ("league_code", "payload", "ingested_at")}))
++    return out
++
++
++def _payload_sql(cols, run) -> str:
++    return _lookup_sql(_KeyClient(cols, missing=1), run)
++
++
++def test_players_keys_of_the_real_sample_match_the_payload_lookups(monkeypatch):
++    paths = {
++        "captured_player_team_seasons": ("'$.response'", "'$.team_id'", "'$.season'"),
++        "player universe": ("'$.response'", "'$.season'", "'$.players_payload'", "'$.player.id'"),
++    }
++    lookup_sql = {name: _payload_sql(*LOOKUPS[name]) for name in paths}
++    sample = json.loads((_SAMPLES / "players_cwc_sample.json").read_text(encoding="utf-8"))
++    by_key = {(b["team_id"], b["season"]): b["players_payload"] for b in sample["response"]}
++    monkeypatch.setattr(
++        squads, "players_response_for_team",
++        lambda headers, team_id, season, errors, error_context="": (by_key.get((team_id, season), []), True),
++    )
++    monkeypatch.setattr(squads.errors_quota, "_http_quota_exhausted", False)
++    monkeypatch.setattr(squads, "captured_player_team_seasons", lambda ctx: set())
++    client = _LoadClient()
++    bq._partitioned_tables_ensured.add("RAW_APIF_PLAYERS")
++    ctx = types.SimpleNamespace(headers={}, errors=[], client=client, add_loaded=lambda n: None)
++
++    squads.load_squad_players_batch(ctx, "CWC", [2016], {40, 49})
++
++    landed = _landed(client.loads[0][1])
++    for payload, keys in landed:
++        assert keys["keys_written"] is True
++        assert keys["team_seasons"] == [
++            {
++                "team_id": _safe_int64(_json_value(block, "$.team_id")),
++                "season": _safe_int64(_json_value(block, "$.season")),
++                "player_ids": [
++                    pid
++                    for el in _json_query_array(block, "$.players_payload")
++                    if (pid := _safe_int64(_json_value(el, "$.player.id"))) is not None
++                ],
++            }
++            for block in _json_query_array(payload, "$.response")
++        ]
++    assert sorted(
++        (ts["team_id"], ts["season"], tuple(ts["player_ids"])) for _, k in landed for ts in k["team_seasons"]
++    ) == [(40, 2016, (281,)), (49, 2016, (54,))]
++    for name, wanted in paths.items():
++        for path in wanted:
++            assert path in lookup_sql[name], f"{name} no longer reads {path}: {lookup_sql[name]}"
++
++
++def test_squads_keys_of_the_real_sample_match_the_payload_lookup(monkeypatch):
++    sample = json.loads((_SAMPLES / "squads_cwc_sample.json").read_text(encoding="utf-8"))
++    by_team = {b["team_id"]: b["squad_payload"] for b in sample["response"]}
++    monkeypatch.setattr(
++        player_squads, "squads_response_for_team",
++        lambda headers, team_id, errors, error_context="": (by_team[team_id], True),
++    )
++    monkeypatch.setattr(player_squads.errors_quota, "_http_quota_exhausted", False)
++    monkeypatch.delenv("API_FOOTBALL_SKIP_PLAYER_SQUADS", raising=False)
++    client = _LoadClient()
++    bq._partitioned_tables_ensured.add("RAW_APIF_SQUADS")
++    ctx = types.SimpleNamespace(headers={}, errors=[], client=client, add_loaded=lambda n: None)
++
++    player_squads.load_player_squads_batch(ctx, "CWC", set(by_team), sample["season"])
++
++    [(payload, keys)] = _landed(client.loads[0][1])
++    assert payload == sample
++    assert keys == {
++        "keys_written": True,
++        "season": _safe_int64(_json_value(payload, "$.season")),
++        "team_ids": [
++            tid
++            for block in _json_query_array(payload, "$.response")
++            if (tid := _safe_int64(_json_value(block, "$.team_id"))) is not None
++        ],
++    }
++    assert keys["season"] == 2025 and keys["team_ids"] == [40, 49, 50]
++    sql = _payload_sql(*LOOKUPS["captured_team_seasons"])
++    for path in ("'$.response'", "'$.team_id'", "'$.season'"):
++        assert path in sql, f"captured_team_seasons no longer reads {path}: {sql}"
++
++
++# --- when a lookup may skip the payload ---
++
++
++class _KeyClient:
++    """A raw table with or without key columns and a count of rows that lack them."""
++
++    def __init__(self, columns=(), missing=0, exists=True):
++        self.columns = columns
++        self.missing = missing
++        self.exists = exists
++        self.queries: list[str] = []
++
++    def get_table(self, table_id):
++        if not self.exists:
++            raise NotFound(table_id)
++        return types.SimpleNamespace(schema=[types.SimpleNamespace(name=c) for c in self.columns])
++
++    def query(self, sql, job_config=None):
++        self.queries.append(sql)
++        rows = [(self.missing,)] if "COUNTIF" in sql else []
++        return types.SimpleNamespace(result=lambda: iter(rows))
++
++
++PLAYER_COLS = ("league_code", "payload", "ingested_at", "keys_written", "team_seasons")
++SQUAD_COLS = ("league_code", "payload", "ingested_at", "keys_written", "season", "team_ids")
++
++
++def test_keys_are_incomplete_without_the_columns_and_issue_no_query():
++    client = _KeyClient(columns=("league_code", "payload", "ingested_at"))
++    assert bq.key_columns_complete(client, "RAW_APIF_PLAYERS") is False
++    assert client.queries == []
++    assert bq.key_columns_complete(_KeyClient(exists=False), "RAW_APIF_PLAYERS") is False
++
++
++def test_keys_are_incomplete_while_one_older_row_lacks_them():
++    assert bq.key_columns_complete(_KeyClient(PLAYER_COLS, missing=1), "RAW_APIF_PLAYERS") is False
++    assert bq.key_columns_complete(_KeyClient(PLAYER_COLS, missing=0), "RAW_APIF_PLAYERS") is True
++
++
++def test_the_check_counts_unmarked_rows_not_rows_without_keys():
++    client = _KeyClient(SQUAD_COLS, missing=0)
++    assert bq.key_columns_complete(client, "RAW_APIF_SQUADS") is True
++    assert "COUNTIF(keys_written IS NULL)" in client.queries[0]
++
++
++def _lookup_sql(client, run):
++    run(client)
++    return [q for q in client.queries if "COUNTIF" not in q][-1]
++
++
++LOOKUPS = {
++    "captured_player_team_seasons": (
++        PLAYER_COLS,
++        lambda c: squads.captured_player_team_seasons(types.SimpleNamespace(client=c, errors=[])),
++    ),
++    "captured_team_seasons": (
++        SQUAD_COLS,
++        lambda c: player_squads.captured_team_seasons(types.SimpleNamespace(client=c, errors=[])),
++    ),
++    "player universe": (PLAYER_COLS, lambda c: player_universe.query_player_universe(c, 2025)),
++}
++
++
++def test_each_lookup_reads_no_payload_once_every_row_has_keys():
++    for name, (cols, run) in LOOKUPS.items():
++        sql = _lookup_sql(_KeyClient(cols, missing=0), run)
++        assert "payload" not in sql.lower(), f"{name} still reads the payload: {sql}"
++
++
++def test_each_lookup_reads_the_payload_while_a_row_lacks_keys():
++    for name, (cols, run) in LOOKUPS.items():
++        sql = _lookup_sql(_KeyClient(cols, missing=3), run)
++        assert "json_query_array" in sql.lower(), f"{name} skipped the payload: {sql}"
++
++
++def test_per_team_coverage_reads_players_keys_not_payload(monkeypatch):
++    monkeypatch.setattr(completeness, "_latest_snapshot_timestamps", lambda client, name: {})
++    expectations = {"BL1": {"team_ids": {1}, "reference_season": 2025}}
++
++    typed = _KeyClient(PLAYER_COLS, missing=0)
++    completeness.read_per_team_coverage(typed, expectations)
++    players_sql = [q for q in typed.queries if "'PLAYERS' AS entity" in q][0]
++    assert "payload" not in players_sql and "ts.season = 2025" in players_sql
++
++    legacy = _KeyClient(PLAYER_COLS, missing=1)
++    completeness.read_per_team_coverage(legacy, expectations)
++    players_sql = [q for q in legacy.queries if "'PLAYERS' AS entity" in q][0]
++    assert "JSON_QUERY_ARRAY(p.payload" in players_sql
++
++
++# --- latest payloads: one read per table for every league ---
++
++
++class _Arrow:
++    def __init__(self, rows):
++        self._cols = {
++            "league_code": [r[0] for r in rows],
++            "ingested_at": [r[1] for r in rows],
++            "payload": [r[2] for r in rows],
++        }
++
++    def column(self, name):
++        return types.SimpleNamespace(to_pylist=lambda: self._cols[name])
++
++
++class _LatestClient:
++    def __init__(self, stamps, rows):
++        self.stamps = stamps
++        self.rows = rows
++        self.calls: list[tuple[str, list]] = []
++
++    def get_table(self, table_id):
++        return types.SimpleNamespace(schema=[])
++
++    def query(self, sql, job_config=None):
++        params = list(job_config.query_parameters)
++        self.calls.append((sql, params))
++        if "MAX(ingested_at)" in sql:
++            rows = [types.SimpleNamespace(league_code=lc, ts=ts) for lc, ts in self.stamps.items()]
++            return types.SimpleNamespace(result=lambda: iter(rows))
++        arrow = _Arrow(self.rows)
++        return types.SimpleNamespace(
++            result=lambda: types.SimpleNamespace(to_arrow=lambda create_bqstorage_client: arrow)
++        )
++
++
++def test_latest_payloads_take_two_queries_for_any_number_of_leagues():
++    t1 = dt.datetime(2026, 11, 29, 4, 10, tzinfo=UTC)
++    t0 = dt.datetime(2026, 11, 28, 4, 10, tzinfo=UTC)
++    client = _LatestClient(
++        {"BL1": t1, "PL": t0},
++        [
++            ("BL1", t1, json.dumps({"n": "BL1 new"})),
++            ("PL", t0, {"n": "PL latest"}),
++            # PL's older row shares BL1's timestamp, which is in the list; it is not PL's latest.
++            ("PL", t1, {"n": "PL wrong"}),
++        ],
++    )
++
++    out = bq.read_latest_payloads_by_league(client, "RAW_APIF_FIXTURES_NEXT", ["PL", "BL1", "PL"])
++
++    assert out == {"BL1": {"n": "BL1 new"}, "PL": {"n": "PL latest"}}
++    assert len(client.calls) == 2
++    payload_sql, params = client.calls[1]
++    assert "ingested_at IN UNNEST(@stamps)" in payload_sql
++    stamps = next(p for p in params if p.name == "stamps")
++    assert sorted(stamps.values) == [t0, t1]
++
++
++def test_latest_payloads_issue_no_query_without_leagues():
++    client = _LatestClient({}, [])
++    assert bq.read_latest_payloads_by_league(client, "RAW_APIF_LEAGUES", []) == {}
++    assert client.calls == []
++
++
++def test_the_fixtures_cache_uses_the_payload_read_before_the_loop(monkeypatch):
++    from ingestion.api_football.loads import fixtures
++
++    def _no_read(*a, **k):
++        raise AssertionError("fixtures read its own latest payload despite the pre-loop read")
++
++    monkeypatch.setattr(fixtures, "read_latest_payload_json", _no_read)
++    monkeypatch.setattr(fixtures.errors_quota, "_http_quota_exhausted", True)
++    ctx = types.SimpleNamespace(client=None, errors=[], latest_fixtures={"BL1": {"response": []}})
++
++    fixtures.fetch_merge_and_persist_fixtures(ctx, "BL1", 78, [2025])
+diff --git a/tests/test_ingestion_read_hoisting.py b/tests/test_ingestion_read_hoisting.py
+index 75b9b0ee..ae664ca0 100644
+--- a/tests/test_ingestion_read_hoisting.py
++++ b/tests/test_ingestion_read_hoisting.py
+@@ -42,31 +42,24 @@ def _ctx(client):
+ # --- Phase 1: fanout coverage is read once for the run, not once per competition ---
+ 
+ 
+-def test_resolve_ingest_mode_issues_no_coverage_query():
+-    """`resolve_ingest_mode` runs per competition, so a FIXTURE_DETAILS scan in it is quadratic."""
+-    client = _CountingClient()
+-    comp = types.SimpleNamespace(
+-        league_code="BL1", provider_league_id=78, current_season=2025, status="active"
+-    )
+-
+-    ingest_plan.resolve_ingest_mode(client, comp, {})
++def test_resolve_ingest_mode_takes_no_client():
++    """`resolve_ingest_mode` runs per competition, so any read in it is one query per league."""
++    import inspect
+ 
+-    coverage_queries = client.count_matching("FIXTURE_DETAILS", "JSON_QUERY_ARRAY")
+-    assert coverage_queries == 0, (
+-        "resolve_ingest_mode issued a RAW_APIF_FIXTURE_DETAILS scan. It is called once per "
+-        "competition, so that read is O(competitions^2) — the exact defect #33 item 1 removed. "
+-        f"Queries issued: {client.queries}"
++    params = list(inspect.signature(ingest_plan.resolve_ingest_mode).parameters)
++    assert params == ["comp", "all_covered", "fx_payload", "leagues_payload"], (
++        "resolve_ingest_mode's arguments changed. It must be handed coverage and both latest "
++        f"payloads, read once for every competition, never a client to read them with: {params}"
+     )
+ 
+ 
+-def test_resolve_ingest_mode_requires_coverage_to_be_passed_in():
+-    """A default would let the scan creep back with every test still green."""
+-    client = _CountingClient()
++def test_resolve_ingest_mode_requires_its_reads_to_be_passed_in():
++    """A default would let the per-competition reads creep back with every test still green."""
+     comp = types.SimpleNamespace(
+         league_code="BL1", provider_league_id=78, current_season=2025, status="active"
+     )
+     with pytest.raises(TypeError):
+-        ingest_plan.resolve_ingest_mode(client, comp)
++        ingest_plan.resolve_ingest_mode(comp, {})
+ 
+ 
+ def test_completeness_keeps_its_own_coverage_read(monkeypatch):
+@@ -252,7 +245,13 @@ def _calls_inside_any_loop(func) -> set[str]:
+ 
+ @pytest.mark.parametrize(
+     "reader",
+-    ["read_coverage", "captured_player_team_seasons", "query_player_universe"],
++    [
++        "read_coverage",
++        "captured_player_team_seasons",
++        "query_player_universe",
++        "read_latest_payloads_by_league",
++        "read_latest_payload_json",
++    ],
+ )
+ def test_the_hoisted_reads_are_not_issued_inside_a_loop(reader):
+     """Matches calls by name, so an aliased reader called inside the loop evades it."""
+@@ -284,3 +283,12 @@ def test_prior_snapshot_readers_still_read_when_not_given_a_payload(monkeypatch)
+         "shared-payload argument is an optimisation for the orchestrator, not a new "
+         f"requirement on every caller. Fetches: {calls}"
+     )
++
++
++def test_completeness_reads_the_latest_fixtures_once_not_per_competition():
++    inside = _calls_inside_any_loop(completeness.run_ingest_completeness_checks)
++
++    assert not inside & {"read_latest_payload_json", "read_latest_payloads_by_league"}, (
++        "run_ingest_completeness_checks reads a latest payload inside its competition loop: one "
++        "query pair per league, each billed at BigQuery's 10 MB minimum."
++    )
+diff --git a/tests/test_per_team_completeness.py b/tests/test_per_team_completeness.py
+index 1234e784..0fa04aac 100644
+--- a/tests/test_per_team_completeness.py
++++ b/tests/test_per_team_completeness.py
+@@ -41,7 +41,8 @@ class _FakeClient:
+             from google.cloud.exceptions import NotFound
+ 
+             raise NotFound(table_id)
+-        return object()
++        # A table without key columns, so the payload query runs.
++        return types.SimpleNamespace(schema=[])
+ 
+     def query(self, q):
+         self.queries.append(q)
+diff --git a/tests/test_player_squads_catchup.py b/tests/test_player_squads_catchup.py
+index 6407b4f1..e616dbd0 100644
+--- a/tests/test_player_squads_catchup.py
++++ b/tests/test_player_squads_catchup.py
+@@ -99,6 +99,10 @@ class _FakeClient:
+         self._raise = raise_exc
+         self.last_sql = None
+ 
++    def get_table(self, table_id):
++        # A table without key columns, so the payload query runs.
++        return types.SimpleNamespace(schema=[])
++
+     def query(self, sql):
+         self.last_sql = sql
+         if self._raise is not None:
+diff --git a/tests/test_squad_players_rows.py b/tests/test_squad_players_rows.py
+index a227c5c2..cf22c52a 100644
+--- a/tests/test_squad_players_rows.py
++++ b/tests/test_squad_players_rows.py
+@@ -216,6 +216,10 @@ class _FakeClient:
+         self._raise = raise_exc
+         self.last_sql = None
+ 
++    def get_table(self, table_id):
++        # A table without key columns, so the payload query runs.
++        return types.SimpleNamespace(schema=[])
++
+     def query(self, sql):
+         self.last_sql = sql
+         if self._raise is not None:

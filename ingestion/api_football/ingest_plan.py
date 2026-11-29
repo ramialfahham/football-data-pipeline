@@ -8,9 +8,6 @@ from __future__ import annotations
 import os
 from typing import Literal
 
-from google.cloud import bigquery
-
-from .bigquery import read_latest_payload_json
 from .completeness import (
     FINISHED_STATUS_SHORT,
     _fixture_ids_from_fixtures_payload,
@@ -23,7 +20,6 @@ from .fixture_scheduling import (
     _fixture_needs_any_endpoint,
 )
 from .registry import Competition
-from .settings import raw_table
 
 IngestMode = Literal["full", "poll"]
 
@@ -100,32 +96,20 @@ def _finished_fanout_has_gaps(
 
 
 def resolve_ingest_mode(
-    client: bigquery.Client,
     comp: Competition,
     all_covered: dict[str, dict[str, dict[int, bool]]],
+    fx_payload: dict | None,
+    leagues_payload: dict | None,
 ) -> tuple[IngestMode, str]:
-    """Read latest raw payloads and return (mode, reason) for this competition.
+    """Return (mode, reason) for this competition from its latest raw payloads.
 
-    `all_covered` has no default so a lazy read cannot restore a per-competition coverage scan.
+    The caller reads coverage and the payloads once for every competition, so no argument has a
+    default that would restore a per-competition read.
     """
-    try:
-        fx_payload = read_latest_payload_json(
-            client, raw_table("FIXTURES_NEXT"), league_code=comp.league_code
-        )
-    except Exception:
-        fx_payload = None
-
     has_fixtures = bool((fx_payload or {}).get("response"))
     upcoming_count = len(
         _fixture_ids_from_fixtures_payload(fx_payload, statuses=UPCOMING_STATUS_SHORT)
     )
-
-    try:
-        leagues_payload = read_latest_payload_json(
-            client, raw_table("LEAGUES"), league_code=comp.league_code
-        )
-    except Exception:
-        leagues_payload = None
 
     ref_season = _reference_season(comp, fx_payload)
     cov = (
