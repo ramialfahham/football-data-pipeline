@@ -1,0 +1,37 @@
+---
+// The MatchPivot logo: the mark and the outlined wordmark "matchPivot" as one inline SVG, in
+// `currentColor`, so the mark and "match" take the `--ink` of the theme the page is in; "Pivot"
+// (the wordmark's `.pv` path) takes `--logo-green` from system.css. Header and footer both render
+// this component; the size comes from the font size of the context, the SVG is 1.5em tall.
+// The geometry lives in src/assets/logo/*.svg, the one source of every use of the logo.
+import { BRAND } from "../../i18n/strings";
+import { localeHref } from "../../lib/href";
+import type { Lang } from "../../lib/format";
+import markRaw from "../../assets/logo/mark.svg?raw";
+import wordmarkRaw from "../../assets/logo/wordmark.svg?raw";
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const BOX = 150;
+const GAP = 9;
+const [wordW, wordH] = (wordmarkRaw.match(/viewBox="\S+ \S+ (\S+) (\S+)"/) ?? []).slice(1).map(Number);
+if (!wordW || wordH !== BOX) throw new Error("wordmark.svg viewBox must be 'x y width 150'");
+const placed = (raw: string, x: number, w: number) =>
+  raw.replace("<svg ", `<svg x="${x}" y="0" width="${w}" height="${BOX}" `);
+const total = BOX + GAP + wordW;
+const inner = placed(markRaw, 0, BOX) + placed(wordmarkRaw, BOX + GAP, wordW);
+---
+
+<a class="brand" href={localeHref(lang)} aria-label={BRAND}>
+  <svg
+    class="logo"
+    viewBox={`0 0 ${total} ${BOX}`}
+    width={`${(total / BOX * 1.5).toFixed(3)}em`}
+    aria-hidden="true"
+    focusable="false"
+    set:html={inner}
+  />
+</a>

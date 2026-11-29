@@ -7,6 +7,85 @@
   "next_day": "2026-10-23",
   "competitions": [
     {
+      "league_code": "CAFCL",
+      "name": "CAF Champions League",
+      "slug": "caf-champions-league",
+      "crest": "/crests/leagues/12-104.webp",
+      "entity_type": "club",
+      "confederation": "CAF",
+      "region_rank": 6,
+      "fixtures": [
+        {
+          "fixture_id": 1644171,
+          "slug": "2026-10-21-15-de-agosto-vs-simba",
+          "kickoff": "2026-10-21 12:00:00+00:00",
+          "kickoff_local": "2026-10-21 12:00:00",
+          "kickoff_zone_label": "UTC",
+          "round": "2nd Preliminary Round",
+          "round_label_i18n_key": "roundPreliminaryRound2",
+          "round_number": null,
+          "round_letter": null,
+          "round_order": null,
+          "round_sequence": 2,
+          "fixture_order": 74,
+          "status": "FT",
+          "unplayed_state": null,
+          "is_played": true,
+          "goals_home": 1,
+          "goals_away": 6,
+          "home": {
+            "team_id": 19116,
+            "name": "15 de Agosto",
+            "slug": "15-de-agosto",
+            "crest": "/crests/teams/19116-104.webp"
+          },
+          "away": {
+            "team_id": 6432,
+            "name": "Simba",
+            "slug": "simba",
+            "crest": "/crests/teams/6432-104.webp"
+          },
+          "is_next_round": false,
+          "is_match_that_matters": false,
+          "is_utc_day": false
+        },
+        {
+          "fixture_id": 1639347,
+          "slug": "2026-10-21-young-africans-vs-cffa",
+          "kickoff": "2026-10-21 16:00:00+00:00",
+          "kickoff_local": "2026-10-21 16:00:00",
+          "kickoff_zone_label": "UTC",
+          "round": "2nd Preliminary Round",
+          "round_label_i18n_key": "roundPreliminaryRound2",
+          "round_number": null,
+          "round_letter": null,
+          "round_order": null,
+          "round_sequence": 2,
+          "fixture_order": 75,
+          "status": "FT",
+          "unplayed_state": null,
+          "is_played": true,
+          "goals_home": 4,
+          "goals_away": 1,
+          "home": {
+            "team_id": 5370,
+            "name": "Young Africans",
+            "slug": "young-africans",
+            "crest": "/crests/teams/5370-104.webp"
+          },
+          "away": {
+            "team_id": 17447,
+            "name": "CFFA",
+            "slug": "cffa",
+            "crest": "/crests/teams/17447-104.webp"
+          },
+          "is_next_round": false,
+          "is_match_that_matters": false,
+          "is_utc_day": false
+        }
+      ]
+    },
+    {
       "league_code": "LIBER",
       "name": "Copa Libertadores",
       "slug": "copa-libertadores",
@@ -46,7 +125,42 @@
             "crest": "/crests/teams/124-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
+        },
+        {
+          "fixture_id": 1640556,
+          "slug": "2026-10-23-flamengo-vs-estudiantes-l-p",
+          "kickoff": "2026-10-23 00:30:00+00:00",
+          "kickoff_local": "2026-10-22 21:30:00",
+          "kickoff_zone_label": "BRT",
+          "round": "Semi-finals",
+          "round_label_i18n_key": "roundSemiFinals",
+          "round_number": null,
+          "round_letter": null,
+          "round_order": null,
+          "round_sequence": 12,
+          "fixture_order": 154,
+          "status": "PEN",
+          "unplayed_state": null,
+          "is_played": true,
+          "goals_home": 0,
+          "goals_away": 0,
+          "home": {
+            "team_id": 127,
+            "name": "Flamengo",
+            "slug": "flamengo",
+            "crest": "/crests/teams/127-104.webp"
+          },
+          "away": {
+            "team_id": 450,
+            "name": "Estudiantes L.P.",
+            "slug": "estudiantes-l-p",
+            "crest": "/crests/teams/450-104.webp"
+          },
+          "is_next_round": false,
+          "is_match_that_matters": false,
+          "is_utc_day": false
         }
       ]
     }

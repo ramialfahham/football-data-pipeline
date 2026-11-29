@@ -11,7 +11,7 @@
 > Two scripts read the two tables below and nothing else. `scripts/check_page_css.py` is the lint:
 > a `<style>` block, a `style=` attribute or a mock's CSS string touching a Selector class fails.
 > `scripts/check_design_inventory.py` is the measured check. It renders every built page and every
-> page a `design-mocks/gen_*.py` writes, at 280, 320, 360, 375, 700 and 1010px. A built page is
+> page a `design-mocks/gen_*.py` writes, at 280, 320, 360, 375, 520, 700 and 1010px. A built page is
 > rendered in EN, DE and FI, and a mock in EN and, with its FI switch, in FI. Every element is
 > measured as its `Measured as` column says.
 > `scripts/design_inventory.py` parses both tables and fails closed on a column, key, token or
@@ -56,16 +56,15 @@
 | Element | Selector | Rule | Measured as | Status | Ruled on |
 |---|---|---|---|---|---|
 | Page shell parts | `.legacy-width, .mp` | the page shell's other parts: registered, no text of their own |  | ruled | the component registry |
-| Search field | `.header-actions .searchbox` | the header's search field with its placeholder, one on every page from 1010px, where it replaces the search button; on one line in every language, nothing spilling out of it | `visible=1 [>=1010px]; visible=0 [<1010px]; one-line; fits` | ruled | `09_chrome.md` (≥ 1010px: the full field) |
-| Search button | `.iconbtn.search-m` | the header's icon-only search button below 1010px, a 34px target; gone from 1010px | `visible=1 [<1010px]; visible=0 [>=1010px]; min-box=34px` | ruled | `09_chrome.md` (phone: the search icon) |
-| Header row | `.header-in` | the header's brand, menu and controls fit its row; the menu stands in the row when it fits there, otherwise the menu button | `fits` | ruled | the narrow-screen fix |
-| Site header brand | `.site-header .brand` | the site header's brand, in the 18-700-ink text style, never broken | `font-size=18px; font-weight=700; color=ink; one-line; fits` | ruled | the component registry |
-| Site header brand iq | `.site-header .iq` | the site header's brand iq, in the 18-700-muted text style, never broken | `font-size=18px; font-weight=700; color=muted; one-line; fits` | ruled | the component registry |
-| Header icon button | `.header-actions .iconbtn` | the header's search, theme and menu buttons: a 44px tap area, narrowing to 34px wide where three 44px buttons do not fit beside the brand | `min-box=34px` | ruled | the narrow-screen fix |
-| Site header parts | `.site-header, .drawer, .hamburger, .ico, .site-header .on` | the site header's other parts: registered, no text of their own |  | ruled | the component registry |
+| Search field | `.header-actions .searchbox` | the header's search field, 248px wide and 38px high, with its placeholder on one line. It stands in the row from 520px, where it replaces the search button | `visible=1 [>=520px]; visible=0 [<520px]; one-line; fits` | ruled | `09_chrome.md` (the search field) |
+| Search button | `.iconbtn.search-m` | the header's icon-only search button below 520px; gone from 520px | `visible=1 [<520px]; visible=0 [>=520px]; min-box=34px` | ruled | `09_chrome.md` (phone: the search icon) |
+| Header row | `.header-in` | the header's logo, menu and controls fit its row; the menu stands in the row when it fits there, otherwise the menu button | `fits` | ruled | the narrow-screen fix |
+| Site header logo | `.site-header .brand` | the header's logo: the mark and "match" in the ink colour, "Pivot" in the logo green. It is one link to the home page of the page's language, with a 44px tap area. On a narrow screen it scales down so the whole logo fits beside the buttons | `color=ink; min-box=44px; fits` | ruled | the logo design |
+| Header icon button | `.header-actions .iconbtn` | the header's search, settings and menu buttons, 38px high like the search field, each with a 44px tap area. Where they do not fit beside the logo they narrow to 34px | `min-box=34px` | ruled | the header design |
+| Site header parts | `.site-header, .logo, .pv, .drawer, .hamburger, .gearbtn, .gwrap, .gpanel, .gset, .sph, .ico, .site-header .on` | the site header's other parts: registered, no text of their own |  | ruled | the component registry |
 | Site footer meta | `.fmeta` | the site footer's meta, in the 13-400-muted text style | `font-size=13px; font-weight=400; color=muted` | ruled | the component registry |
 | Site footer imprint | `.imp` | the site footer's imprint, in the 13-400-muted text style | `font-size=13px; font-weight=400; color=muted` | ruled | the component registry |
-| Site footer brand | `.site-footer .brand` | the site footer's brand, in the 15-700-ink text style, never broken | `font-size=15px; font-weight=700; color=ink; one-line; fits` | ruled | the component registry |
+| Site footer logo | `.site-footer .brand` | the footer's logo: the header's logo at its smaller size, in the same colours. It is one link to the home page of the page's language, with a 44px tap area | `color=ink; min-box=44px; fits` | ruled | the logo design |
 | Site footer parts | `.site-footer, .flinks` | the site footer's other parts: registered, no text of their own |  | ruled | the component registry |
 | Navigation link | `nav.trail a.lnk` | a link known by its place: the logo, the menu, search, the breadcrumb, the tabs, the picker and the filters. A breadcrumb level has a 44px touch area | `min-box=44px` | ruled | the match page review |
 | Breadcrumb current page | `.crumb .here` | the page you are on differs from the links at rest by colour: the current page ink, the links muted, both regular | `color=ink; font-weight=400` | proposed | put to the CPO on the #153 MR; measured, never fails, until ruled |
@@ -82,7 +81,7 @@
 | Block heading gap | `.sechead` | the block owns the space between its parts: 12px between every two of them, the name's rule and the explainer included; no part brings margin of its own, and a list opening the block carries no top padding; the name starts at the block's left edge | `gap(next)=12px; left-edge=section` | ruled | #129 binding rules; #127 correction 3; the design standard |
 | Block explainer | `.bsub` | the one sentence under a block name, 13px muted | `font-size=13px; color=muted` | ruled | #129 Deserved points |
 | Tab explainer | `.bsub.tab-intro` | a tab's opening sentence under the tab bar, in the block explainer's style: 13px muted | `font-size=13px; color=muted` | ruled | the Team page review |
-| Group spacing | `.fxgroup + .fxgroup` | 36px from one group's last row to the next group's heading | `gap(prev)=36px` | ruled | #50; the design standard |
+| Group spacing | `.fxgroup + .fxgroup:not([data-matchday] .fxgroup:not(.fxgroup:not([hidden]) ~ .fxgroup))` | 36px from one group's last row to the next group's heading. A Matches day's first shown group is its first group | `gap(prev)=36px` | ruled | #50; the design standard |
 | Competition group head | `.fxgroup:not(.rkgroup) > .gh` | the level-1 heading over a competition's match rows: crest, name and chevron when it links, name and count on an index page; 18px bold, a 2px line under it, 36px above the group; on Home, inside the Next matches block, it keeps its line | `border-bottom-width=2px; left-edge=section` | ruled | #50; #129; 2026-09-17 ("Home with line"); the design standard |
 | Competition group name | `.fxgroup:not(.rkgroup) > .gh .nm` | 18px bold ink | `font-size=18px; font-weight=700; color=ink` | ruled | #50; the design standard |
 | Group count | `.fxgroup > .gh .cnt` | the team count at the right of a group head: 13px muted | `font-size=13px; font-weight=400; color=muted` | ruled | the Teams page review |
@@ -90,8 +89,8 @@
 | Metric group name | `.rkgroup > .gh .nm` | 18px bold ink, a clear step over the 15px board names | `font-size=18px; font-weight=700; color=ink` | ruled | #129 Rankings; the design standard |
 | Date heading | `.fxgroup .dh` | the date once per day, over its rows, in the block heading's style: 13px bold capitals, muted | `font-size=13px; font-weight=700; text-transform=uppercase; color=muted` | ruled | #127 (2026-09-14); #50; the design standard |
 | Match row name | `.fxrow .side .nm` | a club's name, 15px ink, wraps and never truncates | `font-size=15px; color=ink; white-space=normal` | ruled | #50 |
-| Match row kick-off | `.fxrow .when .t` | the kick-off in the venue's clock, 15px bold ink, on one line inside its column; "TBC" when no time | `font-size=15px; font-weight=700; color=ink; one-line; fits` | ruled | #50; #129 Matchdays; #146; the component registry |
-| Match row zone | `.fxrow .when .rowtz` | the zone label under the kick-off, on every unplayed row, in the small label style: 11px bold muted | `font-size=11px; color=muted` | ruled | #50; #146 |
+| Match row kick-off | `.fxrow .when .t` | the kick-off in the fan's time zone, 15px bold ink, on one line inside its column; "TBC" when no time | `font-size=15px; font-weight=700; color=ink; one-line; fits` | ruled | #50; #129 Matchdays; #146; the component registry |
+| Match row zone | `.fxrow .when .rowtz` | the label of the fan's time zone under the kick-off, on every unplayed row, in the small label style: 11px bold muted | `font-size=11px; color=muted` | ruled | #50; #146 |
 | Match row score | `.fxrow .side .g.winner` | a played row is the row plus the score; the winner by weight, never hue | `font-weight=700; color=ink` | ruled | #50; #129 Matchdays |
 | Match row parts | `.sides, .played` | the match row's other parts: registered, no text of their own |  | ruled | the component registry |
 | Table head | `.ctab-head` | the head row with the column labels (or, on a board, the board's name); its 1px rule is the table's only line; it starts at the block's left edge | `border-bottom-width=1px; left-edge=section` | ruled | #129 Table; 2026-09-17 ("head only") |
@@ -192,6 +191,7 @@
 | Matchday picker | `.mdnav .mdstep` | its own full-width line under the tab bar: ‹ MATCHDAY N › with the Next tag, the arrows pinned to the edges, the title centred, a 2px line under; where the title and the Next tag do not fit on one line, the tag takes its own line under the title; one matchday on screen at a time; no script | `visible=1; border-bottom-width=2px` | ruled | #129 Matchdays |
 | Picker title | `.mdstep .mdtitle .num` | 13px bold capitals ink | `font-size=13px; font-weight=700; text-transform=uppercase; color=ink` | ruled | #129 Matchdays |
 | Picker arrow | `.mdstep .step` | a 34px target at each edge | `min-box=34px` | ruled | #129 Matchdays |
+| Empty day caption | `[data-matchday-empty]` | a Matches day with no match in the fan's time zone says so in one line, 13px muted | `font-size=13px; color=muted` | ruled | the header design |
 | Matchday picker parts | `.md-in, .next` | the matchday picker's other parts: registered, no text of their own |  | ruled | the component registry |
 | Filter row | `.seg` | one segmented control per filter: a sunk ground with 8px corners holding its buttons edge to edge, without inner padding. A long list takes its dropdown | `background-color=sunk` | ruled | the Filter bar design; the design standard |
 | Filter button | `.seg .seg-btn` | 13px bold, each on one line; the chosen one ink on the surface, the others muted | `font-size=13px; font-weight=700; one-line` | ruled | the Filter bar design; the design standard |
@@ -252,7 +252,8 @@ MOCKS only — it says how the check reaches a mock's Finnish (`toggle`: the moc
 `none`: EN only) — while a built page's other locales come from its URL, so `path` on a built row
 means every locale the site publishes, German included;
 `Expect` names elements the page must show;
-an entry ending in a width condition (`Search field [>=1010px]`) is required at those widths only.
+an entry ending in a width condition (`Search field [>=520px]`) is required at those widths only.
+A row named `X (continued)`, repeating row `X`'s other cells up to `FI`, adds its `Expect` to that page.
 The lint reads this table too: a mock generator listed here (and every module it imports) may
 carry no CSS that touches an inventory class; a generator not listed is counted against the
 baseline. A page no row names is still rendered and measured, and counted as a gap. The renders
@@ -260,21 +261,23 @@ of record in `design-mocks/renders/` are not pages; the generators that wrote th
 
 | Page | Kind | Source | URL | FI | Expect |
 |---|---|---|---|---|---|
-| Home | built | `site_v2/dist` | `en/index.html` | path | Block heading, Block explainer, Competition group head, Date heading, Fold, Match row kick-off, Match row zone, Board name, Search field [>=1010px], Search button [<1010px] |
-| Competitions index | built | `site_v2/dist` | `en/competitions/index.html` | path | Filter row, Row link, Search field [>=1010px], Search button [<1010px] |
-| Competition overview | built | `site_v2/dist` | `en/bundesliga/index.html` | path | Block heading, Table head, Table row, Ordered-by number, Tab bar, Search field [>=1010px], Search button [<1010px] |
-| Competition matchdays | built | `site_v2/dist` | `en/bundesliga/matches/index.html` | path | Block heading, Schedule block, Matchday picker, Tag, Date heading, Match row kick-off, Tab bar, Search field [>=1010px], Search button [<1010px] |
-| Competition rankings | built | `site_v2/dist` | `en/bundesliga/stats/index.html` | path | Block heading, Metric group heading, Board name, Table sub-line, Ordered-by number, Tab bar, Search field [>=1010px], Search button [<1010px] |
-| Match page | built | `site_v2/dist` | `en/*/matches/*/index.html` | path | Block heading, Match header competition head, Navigation link, Search field [>=1010px], Search button [<1010px] |
-| Played match page | built | `site_v2/dist` | `en/bundesliga/matches/2026-09-05-tsg-1899-hoffenheim-vs-borussia-dortmund/index.html` | path | Match header winner, Goal row meta, Comparison element, Metric switch, Comparison team name, Column head, Search field [>=1010px], Search button [<1010px] |
-| Team page | built | `site_v2/dist` | `en/teams/*/index.html` | path | Block heading, Tab bar, Competition row, Result row, Match row kick-off, Tag, Fact row value, Player row, Squad grid, Search field [>=1010px], Search button [<1010px] |
-| Teams page | built | `site_v2/dist` | `en/teams/index.html` | path | Page heading, Filter row, Block heading, Competition group head, Group count, Fold, Row link, Search field [>=1010px], Search button [<1010px] |
-| Player page | built | `site_v2/dist` | `en/players/h-kane-184/index.html` | path | Block heading, Tab bar, Strip plot row, Result row, Match row kick-off, Search field [>=1010px], Search button [<1010px] |
-| Player pages | built | `site_v2/dist` | `en/players/*/index.html` | path | Block heading, Search field [>=1010px], Search button [<1010px] |
-| Players page | built | `site_v2/dist` | `en/players/index.html` | path | Page heading, Filter row, Block heading, Competition group head, Group count, Player row, Fold link, Search field [>=1010px], Search button [<1010px] |
-| Nation page | built | `site_v2/dist` | `en/players/spain/index.html` | path | Page heading, Filter row, Block heading, Player row, Search field [>=1010px], Search button [<1010px] |
-| Matches page | built | `site_v2/dist` | `en/matches/index.html` | path | Page heading, Filter row, Matchday picker, Picker title, Picker arrow, Block heading, Competition group head, Competition group name, Fold, Match row kick-off, Match row score, Search field [>=1010px], Search button [<1010px] |
-| Matches day page | built | `site_v2/dist` | `en/matches/*/index.html` | path | Page heading, Matchday picker, Picker title, Picker arrow, Block heading, Competition group head, Competition group name, Fold, Match row score, Search field [>=1010px], Search button [<1010px] |
+| Home | built | `site_v2/dist` | `en/index.html` | path | Block heading, Block explainer, Competition group head, Date heading, Fold, Match row kick-off, Match row zone, Board name, Search field [>=520px], Search button [<520px] |
+| Competitions index | built | `site_v2/dist` | `en/competitions/index.html` | path | Filter row, Row link, Search field [>=520px], Search button [<520px] |
+| Competition overview | built | `site_v2/dist` | `en/bundesliga/index.html` | path | Block heading, Table head, Table row, Ordered-by number, Tab bar, Search field [>=520px], Search button [<520px] |
+| Competition matchdays | built | `site_v2/dist` | `en/bundesliga/matches/index.html` | path | Block heading, Schedule block, Matchday picker, Tag, Date heading, Match row kick-off, Tab bar, Search field [>=520px], Search button [<520px] |
+| Competition rankings | built | `site_v2/dist` | `en/bundesliga/stats/index.html` | path | Block heading, Metric group heading, Board name, Table sub-line, Ordered-by number, Tab bar, Search field [>=520px], Search button [<520px] |
+| Match page | built | `site_v2/dist` | `en/*/matches/*/index.html` | path | Block heading, Match header competition head, Navigation link, Search field [>=520px], Search button [<520px] |
+| Played match page | built | `site_v2/dist` | `en/bundesliga/matches/2026-09-05-tsg-1899-hoffenheim-vs-borussia-dortmund/index.html` | path | Match header winner, Goal row meta, Comparison element, Metric switch, Comparison team name, Column head, Search field [>=520px], Search button [<520px] |
+| Team page | built | `site_v2/dist` | `en/teams/*/index.html` | path | Block heading, Tab bar, Competition row, Result row, Match row kick-off, Tag, Fact row value, Player row, Squad grid, Search field [>=520px], Search button [<520px] |
+| Teams page | built | `site_v2/dist` | `en/teams/index.html` | path | Page heading, Filter row, Block heading, Competition group head, Group count, Fold, Row link, Search field [>=520px], Search button [<520px] |
+| Player page | built | `site_v2/dist` | `en/players/h-kane-184/index.html` | path | Block heading, Tab bar, Strip plot row, Result row, Match row kick-off, Search field [>=520px], Search button [<520px] |
+| Player pages | built | `site_v2/dist` | `en/players/*/index.html` | path | Block heading, Search field [>=520px], Search button [<520px] |
+| Players page | built | `site_v2/dist` | `en/players/index.html` | path | Page heading, Filter row, Block heading, Competition group head, Group count, Player row, Fold link, Search field [>=520px], Search button [<520px] |
+| Nation page | built | `site_v2/dist` | `en/players/spain/index.html` | path | Page heading, Filter row, Block heading, Player row, Search field [>=520px], Search button [<520px] |
+| Matches page | built | `site_v2/dist` | `en/matches/index.html` | path | Page heading, Filter row, Fold, Match row kick-off, Match row score, Search field [>=520px], Search button [<520px] |
+| Matches page (continued) | built | `site_v2/dist` | `en/matches/index.html` | path | Matchday picker, Picker title, Picker arrow, Block heading, Competition group head, Competition group name |
+| Matches day page | built | `site_v2/dist` | `en/matches/*/index.html` | path | Page heading, Fold, Match row score, Search field [>=520px], Search button [<520px] |
+| Matches day page (continued) | built | `site_v2/dist` | `en/matches/*/index.html` | path | Matchday picker, Picker title, Picker arrow, Block heading, Competition group head, Competition group name |
 | competition-overview | mock | `gen_overview_after_teams.py` | `competition_overview_after_teams_v2.html` | toggle | Block heading, Table head, Table row, Ordered-by number, Fact row value, Tab bar |
 | competition-matchdays | mock | `gen_competition_matchdays.py` | `competition_matchdays_mock_v1.html` | toggle | Block heading, Matchday picker, Tag, Date heading, Match row kick-off, Tab bar |
 | competition-rankings | mock | `gen_competition_teams.py` | `competition_teams_mock_v1.html` | toggle | Block heading, Metric group heading, Board name, Table sub-line, Tab bar |

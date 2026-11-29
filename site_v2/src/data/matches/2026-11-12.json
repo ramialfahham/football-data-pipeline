@@ -46,7 +46,53 @@
             "crest": "/crests/teams/101-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
+        }
+      ]
+    },
+    {
+      "league_code": "CNL",
+      "name": "CONCACAF Nations League",
+      "slug": "concacaf-nations-league",
+      "crest": "/crests/leagues/536-104.webp",
+      "entity_type": "national",
+      "confederation": "CONCACAF",
+      "region_rank": 4,
+      "fixtures": [
+        {
+          "fixture_id": 1644690,
+          "slug": "2026-11-13-curacao-vs-panama",
+          "kickoff": "2026-11-13 00:30:00+00:00",
+          "kickoff_local": "2026-11-12 20:30:00",
+          "kickoff_zone_label": "AST",
+          "round": "Quarter-finals",
+          "round_label_i18n_key": "roundQuarterfinalsAm",
+          "round_number": null,
+          "round_letter": null,
+          "round_order": null,
+          "round_sequence": 11,
+          "fixture_order": 99,
+          "status": "FT",
+          "unplayed_state": null,
+          "is_played": true,
+          "goals_home": 0,
+          "goals_away": 0,
+          "home": {
+            "team_id": 5530,
+            "name": "Curaçao",
+            "slug": "curacao",
+            "crest": "/crests/teams/5530-104.webp"
+          },
+          "away": {
+            "team_id": 11,
+            "name": "Panama",
+            "slug": "panama",
+            "crest": "/crests/teams/11-104.webp"
+          },
+          "is_next_round": false,
+          "is_match_that_matters": false,
+          "is_utc_day": false
         }
       ]
     }

@@ -37,13 +37,14 @@ function title(r: CompetitionRound): string {
 }
 
 function days(r: CompetitionRound): [string | null, CompetitionRound["fixtures"]][] {
-  const byDay = new Map<string | null, CompetitionRound["fixtures"]>();
+  const out: [string | null, CompetitionRound["fixtures"]][] = [];
   for (const fx of r.fixtures) {
     const day = kickoffDay(fx);
-    if (!byDay.has(day)) byDay.set(day, []);
-    byDay.get(day)!.push(fx);
+    const last = out[out.length - 1];
+    if (last && last[0] === day) last[1].push(fx);
+    else out.push([day, [fx]]);
   }
-  return [...byDay.entries()];
+  return out;
 }
 
 const idOf = (i: number) => `md-${rounds[i].round_sequence ?? i + 1}`;

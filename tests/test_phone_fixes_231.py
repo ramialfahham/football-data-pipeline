@@ -113,9 +113,10 @@ def test_a_team_competition_row_keeps_the_space_in_goals_and_points():
 
 def test_the_header_buttons_shrink_before_the_header_overflows():
     css = _read("styles/system.css")
-    assert ".iconbtn { width: 44px; height: 44px; flex: 0 1 auto; min-width: 34px; }" in css
-    assert ".header-actions { flex: 0 1 auto; min-width: 0; }" in css
-    assert css.rindex(".header-actions { flex: 0 1 auto") > css.index(".header-actions { margin-left: auto")
+    assert ".iconbtn, .gwrap { flex: 0 1 auto; min-width: 34px; }" in css
+    assert ".header-actions { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: 0 1 auto; }" in css
+    assert ".header-in:not(.fit-one) .brand { flex: 0 5 auto; }" in css
+    assert ".header-actions, .header-in:not(.fit-one) .brand { min-width: 0; }" in css
 
 
 def test_the_team_page_explainer_does_not_name_the_team():

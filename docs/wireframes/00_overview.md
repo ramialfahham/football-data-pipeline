@@ -101,12 +101,15 @@ Every screen file follows this structure:
 - **W/D/L**: letter + color, never color alone (brief §4).
 - **Tabular numerals** on every stat column.
 - **Text expansion**: design with DE (~+30% vs EN); labels are i18n keys.
-- **Timezones**: a match row prints its kick-off on the venue's clock with a zone label
-  (`20:30 CET`, `20:00 BST`, `20:00 EDT`), both served by the warehouse (`kickoff_local`,
-  `kickoff_zone_label`); the site converts nothing, and a day heading shows the date of that
-  clock. The payload still carries the UTC kick-off as `kickoff`. A fixture with no venue takes
-  its competition country's zone, and a fixture with neither shows `UTC`. The Matches page is
-  the exception: its day is the UTC date, so its rows print the UTC clock with the label `UTC`.
+- **Timezones**: every kick-off shows in the fan's time zone with that zone's label (`20:30 CET`,
+  `14:30 EST`). The fan picks the zone in the header's settings; Automatic takes the browser's
+  zone. A day heading shows the date in that zone, and a list's days run in date order. A Matches page day holds the matches that kick
+  off on that date in that zone. The label is the warehouse's zone label where it has one
+  (`dbt_project/seeds/time_zones.csv`), otherwise the offset (`UTC+9`). The payload carries the
+  UTC kick-off as `kickoff`; the browser prints it in the fan's zone (`lib/kickoffZone.mjs`).
+  Without the script a page keeps the warehouse's venue clock (`kickoff_local`,
+  `kickoff_zone_label`), and the Matches page the UTC clock. A fixture whose time is not set keeps
+  its served date, with the fan's zone label.
 
 ## Layout system
 

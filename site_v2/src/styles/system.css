@@ -38,6 +38,7 @@
   --page: #0d0f13; --surface: #161920; --sunk: #1c1f27; --line: #272b33; --div: #333844;
   --ink: #f1f3f7; --ink-2: #c1c6ce; --muted: #8b9099;                 /* cool-neutral gray ramp */
   --accent: #3bb072;                 /* one green: better value / links */
+  --logo-green: #3bb072;             /* the logo's second word, and nothing else */
   --win: #1a854a; --draw: #6b7079; --loss: #b53b3b; --pill-ink: #fff; /* reserved status */
   --track: #22262e;                                                   /* faint bar track */
   --sp: 8px;
@@ -51,6 +52,7 @@
   --page: #f3f3f0; --surface: #fbfbf9; --sunk: #edece7; --line: #e2e1da; --div: #cfcec5;
   --ink: #141410; --ink-2: #4c4c45; --muted: #77776e;
   --accent: #0a6e3a;
+  --logo-green: #008135;
   --win: #157f43; --draw: #6f756d; --loss: #b23b3b; --pill-ink: #fff;
   --track: #e7e6e0;
 }
@@ -254,8 +256,9 @@ section { margin-top: 36px; }
  *  new colours, no new type scale. THE SHELL'S three breakpoints are    *
  *  all viewport (@media) and min-width, distinct from the component-    *
  *  level @container queries above: nav goes inline + hamburger/drawer   *
- *  hide >=700px; the page grid below goes two-column >=900px; the       *
- *  search field replaces its icon-only button >=1010px. There is also  *
+ *  hide where fitBlocks.mjs finds room (>=800px without the script);   *
+ *  the page grid below goes two-column >=900px; the search field       *
+ *  replaces its icon-only button >=520px. There is also                *
  *  one max-width query, at .heronums above, outside this shell set.     *
  *  Nav/drawer items render as <a> OR <span>                             *
  *  — `.mainnav a, .mainnav span` styles both identically, because most *
@@ -275,21 +278,26 @@ section { margin-top: 36px; }
   max-width: 960px; margin: 0 auto; padding: 0 16px;
   height: 58px; display: flex; align-items: center; gap: 12px;
 }
-.brand { font-size: 18px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); flex: none; }
-.brand .iq { color: var(--muted); font-weight: 700; }
+.brand { display: flex; align-items: center; font-size: 18px; color: var(--ink); flex: none; }
+.brand .logo { display: block; }
+.brand .logo .pv { fill: var(--logo-green); }
 .mainnav { display: none; align-items: center; gap: 2px; margin-left: 4px; }
 .mainnav a, .mainnav span { font-size: 13px; font-weight: 700; color: var(--muted); padding: 8px; border-radius: 8px; }
 .mainnav a:hover { color: var(--ink); background: var(--surface); }
-.header-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
-.searchbox {
-  display: none; align-items: center; gap: 8px; background: var(--sunk); border: 1px solid var(--line);
-  border-radius: 8px; padding: 8px 12px; color: var(--muted); font-size: 13px; min-width: 180px;
-}
-.searchbox .ico { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; flex: none; }
-.iconbtn {
-  width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--line);
-  border-radius: 8px; background: var(--sunk); color: var(--muted); cursor: pointer;
-}
+.header-actions { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: 0 1 auto; }
+.iconbtn, .searchbox, .gpanel { border: 1px solid var(--line); border-radius: 8px; }
+.iconbtn, .searchbox { height: 38px; background: var(--sunk); color: var(--muted); }
+.searchbox { display: none; align-items: center; gap: 8px; padding: 0 12px; font-size: 13px; width: 248px; }
+.searchbox .ico { stroke: currentColor; fill: none; stroke-width: 2; flex: none; }
+.sph { min-width: 0; white-space: nowrap; }
+.iconbtn { width: 38px; display: grid; place-items: center; position: relative; cursor: pointer; }
+/* The settings panel hangs from the header's bottom edge, its right edge on the row's: the actions
+   end there and leave no free space, so flex-end moves no button and only places the panel. 48px is
+   the gear's 38px and the 10px under it. It stays 16px inside the screen on both sides. */
+.gwrap { display: contents; }
+.gpanel { position: absolute; z-index: 1; align-self: flex-start; margin-top: 48px; width: min(320px, 100cqw - 32px); padding: 12px; background: var(--surface); box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
+.gset + .gset { margin-top: 16px; }
+.gset > .sechead { margin-bottom: 12px; }
 .iconbtn:hover { color: var(--ink); border-color: var(--muted); }
 .iconbtn svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 2; }
 .iconbtn.search-m { display: grid; }
@@ -325,7 +333,7 @@ section { margin-top: 36px; }
 /* A page whose new design is not yet approved keeps the earlier widths. */
 .fx.legacy-width .inner { max-width: 680px; }
 .fx.legacy-width .header-in, .fx.legacy-width .footer-in { max-width: 1100px; }
-.site-footer .brand { font-size: 15px; }
+.site-footer .brand { font-size: 15px; align-self: center; }
 .flinks { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .flinks a, .flinks span { font-size: 13px; color: var(--muted); }
 .flinks a:hover { color: var(--ink); }
@@ -347,12 +355,12 @@ section { margin-top: 36px; }
   .page-grid { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); }
   .rail { border-left: 1px solid var(--line); padding-left: 36px; }
 }
-/* widest: search becomes a full field instead of an icon. `.iconbtn.search-m`
+/* From 520px the search field stands in the row instead of the search button. `.iconbtn.search-m`
  * (not the bare class) matches the base rule's specificity (0,0,2) so this
  * override actually wins — a bare `.search-m` here loses to `.iconbtn.search-m`
  * regardless of source order, which is a real bug the reference mock also had
  * (the icon button silently never hid at its own widest breakpoint). */
-@media (min-width: 1010px) {
+@media (min-width: 520px) {
   .searchbox { display: flex; }
   .iconbtn.search-m { display: none; }
 }
@@ -375,6 +383,8 @@ section { margin-top: 36px; }
 .fxgroup { margin-top: 36px; }
 .fxgroup:first-of-type { margin-top: 12px; }
 .fx section > .fxgroup ~ .fxgroup { margin-top: 36px; }
+/* On the Matches page the first group the day shows takes the first group's air. */
+.fx [data-matchday] .fxgroup:not([hidden]):not(.fxgroup:not([hidden]) ~ .fxgroup) { margin-top: 12px; }
 .fxgroup > .gh, .mcomp > .gh {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
   padding-bottom: 8px; border-bottom: 2px solid var(--div);
@@ -488,6 +498,7 @@ a.cnm .nm { text-decoration: none; }
 .fold-in { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .fold-rest { display: contents; }
 .fold-in:not(:checked) ~ .fold-rest { display: none; }
+.fxrow[hidden], .fold-ctl[hidden] { display: none; }
 .fold-ctl {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 12px 0; cursor: pointer; grid-column: 1 / -1;
@@ -629,16 +640,19 @@ a.brow:focus-visible { outline-offset: -2px; }
 .seg.sel .sel-in {
   appearance: none; -webkit-appearance: none; width: 100%; border: 0; background: transparent;
   font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); padding: 12px 36px 12px 12px;
-  border-radius: 8px; cursor: pointer; white-space: nowrap;
+  border-radius: 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .seg.sel .sel-in:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .seg.sel .sel-in option { color: var(--ink); background: var(--surface); }
-.seg.sel .chev { position: absolute; right: 12px; top: 50%; width: 15px; height: 15px; color: var(--muted);
+.searchbox .ico, .seg.sel .chev { width: 15px; height: 15px; }
+.seg.sel .chev { position: absolute; right: 12px; top: 50%; color: var(--muted);
   transform: translateY(-50%) rotate(90deg); pointer-events: none; }
 /* The open list in the site's design where the browser draws a customisable select. */
 @supports (appearance: base-select) {
   .seg.sel .sel-in, .seg.sel .sel-in::picker(select) { appearance: base-select; }
   .seg.sel .sel-in::picker-icon { display: none; }
+  .seg.sel .sel-in > button { display: block; overflow: hidden; }
+  .seg.sel .sel-in selectedcontent { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .seg.sel .sel-in::picker(select) {
     background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; padding: 4px; margin-top: 8px;
     box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
@@ -742,7 +756,17 @@ a.comp-row:focus-visible { outline-offset: -2px; }
 #filter-region-caf:checked ~ .fbar .seg-btn[for="filter-region-caf"],
 #filter-region-afc:checked ~ .fbar .seg-btn[for="filter-region-afc"],
 #filter-region-ofc:checked ~ .fbar .seg-btn[for="filter-region-ofc"],
-#filter-region-fifa:checked ~ .fbar .seg-btn[for="filter-region-fifa"] {
+#filter-region-fifa:checked ~ .fbar .seg-btn[for="filter-region-fifa"],
+.seg-in[data-cmp="1"]:checked ~ .fbar .seg-btn[data-cmp="1"],
+.seg-in[data-cmp="2"]:checked ~ .fbar .seg-btn[data-cmp="2"],
+.seg-in[data-cmp="3"]:checked ~ .fbar .seg-btn[data-cmp="3"],
+.seg-in[data-cmp="4"]:checked ~ .fbar .seg-btn[data-cmp="4"],
+.seg-in[data-cmp="5"]:checked ~ .fbar .seg-btn[data-cmp="5"],
+.seg-in[data-cmp="6"]:checked ~ .fbar .seg-btn[data-cmp="6"],
+.seg-in[data-cmp="7"]:checked ~ .fbar .seg-btn[data-cmp="7"],
+.seg-in[data-cmp="8"]:checked ~ .fbar .seg-btn[data-cmp="8"],
+#g-theme-light:checked ~ .fbar .seg-btn[for="g-theme-light"],
+#g-theme-dark:checked ~ .fbar .seg-btn[for="g-theme-dark"] {
   background: var(--surface); color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
 }
 
@@ -1190,16 +1214,6 @@ a.lrow.tc, div.lrow.tc { padding-block: 12px; }
 .seg-in[data-cmp="6"]:checked ~ .cmp-panels .cmp-p[data-cmp="6"],
 .seg-in[data-cmp="7"]:checked ~ .cmp-panels .cmp-p[data-cmp="7"],
 .seg-in[data-cmp="8"]:checked ~ .cmp-panels .cmp-p[data-cmp="8"] { display: block; }
-.seg-in[data-cmp="1"]:checked ~ .fbar .seg-btn[data-cmp="1"],
-.seg-in[data-cmp="2"]:checked ~ .fbar .seg-btn[data-cmp="2"],
-.seg-in[data-cmp="3"]:checked ~ .fbar .seg-btn[data-cmp="3"],
-.seg-in[data-cmp="4"]:checked ~ .fbar .seg-btn[data-cmp="4"],
-.seg-in[data-cmp="5"]:checked ~ .fbar .seg-btn[data-cmp="5"],
-.seg-in[data-cmp="6"]:checked ~ .fbar .seg-btn[data-cmp="6"],
-.seg-in[data-cmp="7"]:checked ~ .fbar .seg-btn[data-cmp="7"],
-.seg-in[data-cmp="8"]:checked ~ .fbar .seg-btn[data-cmp="8"] {
-  background: var(--surface); color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
-}
 .rs-plot { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .rs-peers circle { cy: 50%; r: calc(var(--chart-dot-other) / 2); fill: var(--chart-other); }
 .rs-tick { stroke: var(--chart-line); stroke-width: 1px; }
@@ -1219,7 +1233,7 @@ a.lrow.tc, div.lrow.tc { padding-block: 12px; }
 
 /* TAP AREAS: every link and button is at least 44px high and wide; the text and look stay.
    A box that is too small grows by padding it gives back as negative margin, or by room it takes. The
-   header's icon buttons are 44px wide only where the header holds three of them. */
+   header's 38px icon buttons each hold a 44px tap layer. */
 a.fxrow, a.ctab-row, a.frow, a.lrow, a.brow { min-height: 44px; }
 a.comp-row { position: relative; }
 a.comp-row::after { content: ""; position: absolute; inset: -2px 0; }
@@ -1234,8 +1248,19 @@ a.cnm::after { content: ""; position: absolute; inset: -14px 0; }
 .site-footer .brand, .footer-in .brand { padding-block: 12px; }
 b.nb > a.lnk, .tid a.lnk, .colhead a.lnk { padding-block: 16px; }
 .colhead a.lnk { padding-inline: 4px; margin-inline: -4px; }
-.iconbtn { width: 44px; height: 44px; flex: 0 1 auto; min-width: 34px; }
-.header-actions { flex: 0 1 auto; min-width: 0; }
-.mdstep .step { width: 44px; height: 44px; }
+.iconbtn, .gwrap { flex: 0 1 auto; min-width: 34px; }
+.iconbtn::after { content: ""; position: absolute; justify-self: center; align-self: center; }
+.site-header .brand { align-self: stretch; }
+/* The logo gives way five times as fast as the buttons, so down to 240px no button falls below its
+   34px floor and leaves the row. */
+.header-in:not(.fit-one) .brand { flex: 0 5 auto; }
+/* Only once the menu has left the row: a row that holds the menu keeps the field whole, so a row too
+   narrow for both overflows and fitBlocks.mjs moves the menu behind its button. */
+.header-in:not(.fit-one) .header-actions, .header-in:not(.fit-one) .brand { min-width: 0; }
+/* The row's end padding is no overflow to fitBlocks.mjs; on the buttons it is, so the menu stands in
+   the row only while the buttons keep their 16px from the edge. */
+.header-in.fit-one { padding-right: 0; }
+.header-in.fit-one .header-actions { padding-right: 16px; }
+.mdstep .step, .iconbtn::after { width: 44px; height: 44px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -1,8 +1,9 @@
 ---
 // Next matches on the future match page: each team's next match, under its competition's group head
 // (a heading link when the competition page is built), a date heading per day, every row THE match
-// row. Two next matches of one competition share its head; the competitions follow kick-off. A team
-// whose next match is this one, or who has none, adds no row; with no row the block is absent.
+// row. Two next matches of one competition share its head; the matches and so the competitions
+// follow the warehouse's kickoff_order. A team whose next match is this one, or who has none, adds
+// no row; with no row the block is absent.
 import SectionHead from "../ui/SectionHead.astro";
 import MatchRow from "../ui/MatchRow.astro";
 import DateHeading from "../ui/DateHeading.astro";
@@ -29,7 +30,7 @@ const indexed = (competitionIndex as unknown as CompetitionIndex).competitions;
 const matches = [home.next_match, away.next_match]
   .filter((m): m is Next => Boolean(m))
   .filter((m, i, all) => all.findIndex((o) => o.fixture_id === m.fixture_id) === i)
-  .sort((a, b) => (kickoffClock(a).at ?? "").localeCompare(kickoffClock(b).at ?? ""));
+  .sort((a, b) => a.kickoff_order - b.kickoff_order);
 
 const groups = new Map<string, Next[]>();
 for (const m of matches) {
@@ -38,13 +39,15 @@ for (const m of matches) {
 }
 
 function days(fixtures: Next[]): Next[][] {
-  const byDay = new Map<string, Next[]>();
+  const out: Next[][] = [];
+  let prev: string | null = null;
   for (const fx of fixtures) {
     const day = kickoffDay(fx) ?? "";
-    if (!byDay.has(day)) byDay.set(day, []);
-    byDay.get(day)!.push(fx);
+    if (out.length && day === prev) out[out.length - 1].push(fx);
+    else out.push([fx]);
+    prev = day;
   }
-  return [...byDay.values()];
+  return out;
 }
 
 const head = (code: string) => {

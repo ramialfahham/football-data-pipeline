@@ -1,4 +1,4 @@
-# Chrome — global header, footer, search, theme toggle, mobile nav (#391 / #825)
+# Chrome — global header, footer, search, settings, mobile nav (#391 / #825)
 
 ## 1. Purpose
 
@@ -24,29 +24,40 @@ fields that exist in today's exported JSON") does not apply here; there is no pa
 ## 4. Layout
 
 ```
-┌────────────────────────────────────────────┐
-│ MatchdayPilot         [search] [🌓] [☰]     │  (1) header, sticky
-├────────────────────────────────────────────┤
-│  ▾ drawer (phone only, hidden by default)  │  (2) drawer — opens on ☰
-│    Competitions                            │
-│    Matches                                 │
-│    Teams / Players / Statistics            │
-├────────────────────────────────────────────┤
-│              (page content)                │
-├────────────────────────────────────────────┤
-│ MatchdayPilot                              │  (3) footer
-│ Competitions · Matches · Teams · Players · │
-│ Statistics ·                               │
-│ About · Imprint (pending)                  │
-│ EN · DE · FI · Data: API-Football          │
-└────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│ (p) matchPivot  Competitions … Statistics  [search…]  [gear] │  (1) header, sticky, one row
+├──────────────────────────────────────────────────────────────┤
+│ (p) matchPivot                        [search] [gear] [menu] │  (1) phone, below 520px
+├──────────────────────────────────────────────────────────────┤
+│ settings, under the gear (opens on [gear])                   │  (2) settings
+│   Language    [English ▾]                                    │
+│   Theme       [Light | Dark]                                 │
+│   Time zone   [Automatic, Berlin ▾]                          │
+├──────────────────────────────────────────────────────────────┤
+│ drawer (opens on [menu] where the sections do not fit)       │  (3) drawer
+│   Competitions                                               │
+│   Matches                                                    │
+│   Teams / Players / Statistics                               │
+├──────────────────────────────────────────────────────────────┤
+│                        (page content)                        │
+├──────────────────────────────────────────────────────────────┤
+│ (p) matchPivot                                               │  (4) footer; the logo
+│ Competitions · Matches · Teams · Players · Statistics ·      │
+│ About · Imprint (pending)                                    │
+│ EN · DE · FI · Data: API-Football                            │
+└──────────────────────────────────────────────────────────────┘
 ```
 
-**Phone (< 700px)**: brand + search icon + theme toggle + hamburger in the header; the 5-item nav
-lives in the drawer (`#menuBtn` toggles `.drawer.open`), closed by default.
+**The row**: the logo, the sections (`.mainnav`), the 248px search field and the settings button
+(the gear). The row keeps room for a sixth section. The buttons are 38px, the search field's
+height, and each keeps a 44px tap area.
 
-**≥ 700px**: the 5-item nav (`.mainnav`) goes inline in the header; the hamburger and drawer are
-hidden — there is no drawer state to open on a laptop-width screen.
+**Where the sections do not fit**: they move to the drawer behind the menu button
+(`#menuBtn` toggles `.drawer.open`). `fitBlocks.mjs` measures the row in the page's language;
+without the script the sections stand in the row from 800px.
+
+**Phone (below 520px)**: the logo, the search button (`.search-m`), the gear and the menu button
+in one row. Where they do not fit beside the logo, the buttons narrow to 34px.
 
 **≥ 900px**: a generic two-column page grid (`.shell > .page-grid { main | aside.rail }`, max
 width 960px, rail border-left) becomes available for any page that needs a context rail
@@ -56,8 +67,7 @@ trending/top-scorers), but per-page rail contents is a reserved CPO call (`.clau
 Every page renders one column, `.inner`, 960px wide like the header and the footer. A page whose
 new design is not yet approved keeps the earlier widths, 680px and 1100px (`legacyWidth`).
 
-**≥ 1010px**: the search box becomes a full field with placeholder text (`.searchbox`); the
-icon-only mobile search button (`.search-m`) hides.
+**From 520px**: the search field (`.searchbox`) stands in the row instead of the search button.
 
 ## 5. Module bindings
 
@@ -66,11 +76,14 @@ All chrome text is chrome-string i18n (`t(lang, key)`), not catalogue-bound (§3
 
 | Element | Key(s) |
 |---|---|
-| Brand | hardcoded "MatchdayPilot" (proper noun, not translated), links to `localeHref(lang)`. Rendered as SPLIT markup — `Matchday<span class="iq">Pilot</span>` — so no source file contains the joined string; verify any future rename against rendered text, never a grep (#862) |
+| Brand | the logo (`components/chrome/Logo.astro`): the mark and the outlined wordmark "matchPivot" as one inline SVG. The mark and "match" take the ink colour, "Pivot" the logo green (`--logo-green`: #3bb072 dark, #008135 light). It links to `localeHref(lang)`, accessible name `BRAND` ("MatchPivot", a proper noun, not translated). The wordmark is paths, so no webfont and no text node carries the name |
 | Main nav (5 items) | `navCompetitions`, `navMatches`, `navTeams`, `navPlayers`, `navStatistics` |
 | Main nav aria-label | `mainNavAria` |
 | Search placeholder / icon-button aria | `searchPlaceholder`, `searchAria` |
-| Theme toggle aria | `themeToggleAria` |
+| Settings button aria | `settingsAria` |
+| Settings headings | `settingsLanguage`, `settingsTheme`, `settingsTimeZone` |
+| Theme choices | `themeLight`, `themeDark` |
+| Time zone list | `timeZoneAuto`, then UTC and the cities from `lib/timeZones.json`, each with its UTC offset |
 | Hamburger aria | `menuAria` |
 | Footer link row (the main nav's 5 items, from `lib/menu.ts`, then About) | the main nav's keys, `footerAbout` |
 | Footer Imprint slot | `footerImprintPending` |
@@ -94,9 +107,16 @@ All chrome text is chrome-string i18n (`t(lang, key)`), not catalogue-bound (§3
   question (#799); not a data state, a publication gate.
 - **Search**: visually present, functionally inert — no input element wired, no keystroke
   behaviour, no results. Search mechanism/style is a reserved CPO call.
-- **Theme**: two states, `data-theme="dark"` (default) / `"light"`, toggled by `#themeBtn` and
-  persisted to `localStorage` (`mdp-theme`) so the choice survives navigating to a different
-  static page. A blocking inline script (`Layout.astro`, `<script is:inline>`, first thing inside
+- **Settings**: closed by default. The panel opens under the gear, its right edge on the gear's,
+  and keeps 16px from the screen's left edge. Every part is a site component: the section head,
+  and the filter bar as buttons or as a dropdown.
+- **Language**: a dropdown of the three languages; a choice opens the same page in that language.
+- **Theme**: two states, `data-theme="dark"` (default) / `"light"`, chosen in the settings. The
+  choice is persisted to `localStorage` (`mdp-theme`) so it survives navigating to a different
+  static page.
+- **Time zone**: a dropdown of Automatic (the browser's zone), UTC, then the cities A to Z. The
+  choice is persisted to `localStorage` (`mdp-tz`); every kick-off on the page follows it, per the
+  timezone convention in `00_overview.md`. A blocking inline script (`Layout.astro`, `<script is:inline>`, first thing inside
   `<body>`) applies a saved choice before the header renders, avoiding a flash of the hard-coded
   default for a returning light-theme reader. No-preference default is fixed dark; whether the
   site should ever read `prefers-color-scheme` instead is a separate, reserved question.
@@ -105,13 +125,17 @@ All chrome text is chrome-string i18n (`t(lang, key)`), not catalogue-bound (§3
 ## 7. Interactions
 
 - Hamburger (`#menuBtn`) toggles `.drawer.open` and its own `aria-expanded`; no outside-click or
-  Escape-key close (matches the approved mock exactly — nothing more was shown or asked for).
-- Theme toggle (`#themeBtn`) flips `data-theme` on `<body>` and writes the choice to
-  `localStorage`; both handlers live in `SiteHeader.astro`'s own `<script>` (module, not
-  blocking — only the FOUC-prevention read in `Layout.astro` needs to block).
-- Both are vanilla JS, not the site's existing JS-free radio-toggle CSS pattern (tabs, segments):
-  that pattern only shows/hides a sibling panel within one component tree, but these two mutate
-  an attribute across the whole shell (theme) or toggle a landmark nav's visibility (drawer).
+  Escape-key close.
+- The gear (`#gearBtn`) opens and closes the settings and sets its own `aria-expanded`. Opening
+  one of the settings and the drawer closes the other. Escape, a tap outside and focus leaving the
+  panel close the settings.
+- A theme choice sets `data-theme` on `<body>` and writes it to `localStorage`. A time zone choice
+  writes it and reprints the page's kick-offs (`lib/kickoffZone.mjs`). The handlers live in
+  `SiteHeader.astro`'s own `<script>` (module, not blocking — only the FOUC-prevention read in
+  `Layout.astro` needs to block).
+- These are vanilla JS, not the site's existing JS-free radio-toggle CSS pattern (tabs, segments):
+  that pattern only shows/hides a sibling panel within one component tree, but these mutate
+  the whole shell (theme, kick-offs) or toggle a landmark nav's visibility (drawer).
 
 ## 8. SEO
 
@@ -125,7 +149,7 @@ New this task, added to the aggregate census in `00_overview.md`:
 
 | Component | File | Brief §7? |
 |---|---|---|
-| Site header (brand, nav, search, theme toggle, hamburger) | `components/chrome/SiteHeader.astro` | ✓ ("nav … desktop header") |
+| Site header (brand, nav, search, settings, hamburger) | `components/chrome/SiteHeader.astro` | ✓ ("nav … desktop header") |
 | Mobile nav drawer | `components/chrome/SiteHeader.astro` (same file — one component, two rendered regions) | ✓ ("nav … mobile bottom-bar or burger") |
 | Site footer (brand, link row, locale/data-source meta) | `components/chrome/SiteFooter.astro` | ✓ ("footer (legal links)") |
 | Generic page grid (`.shell`/`.page-grid`/`.rail`) | `styles/system.css` (no dedicated component — a layout primitive, not a visual component) | ➕ (system-level, not in the brief's component list) |

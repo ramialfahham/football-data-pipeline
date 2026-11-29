@@ -7,6 +7,51 @@
   "next_day": "2026-11-08",
   "competitions": [
     {
+      "league_code": "CDF",
+      "name": "Coupe de France",
+      "slug": "coupe-de-france",
+      "crest": "/crests/leagues/66-104.webp",
+      "entity_type": "club",
+      "confederation": "UEFA",
+      "region_rank": 1,
+      "fixtures": [
+        {
+          "fixture_id": 1648409,
+          "slug": "2026-11-06-olympique-cayenne-vs-etoile-matoury",
+          "kickoff": "2026-11-06 23:00:00+00:00",
+          "kickoff_local": "2026-11-07 00:00:00",
+          "kickoff_zone_label": "CET",
+          "round": "1/128-finals",
+          "round_label_i18n_key": "roundSeventhRound",
+          "round_number": null,
+          "round_letter": null,
+          "round_order": null,
+          "round_sequence": 1,
+          "fixture_order": 3,
+          "status": "FT",
+          "unplayed_state": null,
+          "is_played": true,
+          "goals_home": 1,
+          "goals_away": 3,
+          "home": {
+            "team_id": 16591,
+            "name": "Olympique Cayenne",
+            "slug": "olympique-cayenne",
+            "crest": "/crests/teams/16591-104.webp"
+          },
+          "away": {
+            "team_id": 3048,
+            "name": "Etoile Matoury",
+            "slug": "etoile-matoury",
+            "crest": "/crests/teams/3048-104.webp"
+          },
+          "is_next_round": false,
+          "is_match_that_matters": false,
+          "is_utc_day": false
+        }
+      ]
+    },
+    {
       "league_code": "FAC",
       "name": "FA Cup",
       "slug": "fa-cup",
@@ -15,6 +60,74 @@
       "confederation": "UEFA",
       "region_rank": 1,
       "fixtures": [
+        {
+          "fixture_id": 1646794,
+          "slug": "2026-11-06-bristol-rovers-vs-cambridge-united",
+          "kickoff": "2026-11-06 19:30:00+00:00",
+          "kickoff_local": "2026-11-06 19:30:00",
+          "kickoff_zone_label": "GMT",
+          "round": "1/128-finals",
+          "round_label_i18n_key": "roundFaFirstRoundProper",
+          "round_number": null,
+          "round_letter": null,
+          "round_order": null,
+          "round_sequence": 8,
+          "fixture_order": 327,
+          "status": "FT",
+          "unplayed_state": null,
+          "is_played": true,
+          "goals_home": 2,
+          "goals_away": 0,
+          "home": {
+            "team_id": 1334,
+            "name": "Bristol Rovers",
+            "slug": "bristol-rovers",
+            "crest": "/crests/teams/1334-104.webp"
+          },
+          "away": {
+            "team_id": 1370,
+            "name": "Cambridge United",
+            "slug": "cambridge-united",
+            "crest": "/crests/teams/1370-104.webp"
+          },
+          "is_next_round": false,
+          "is_match_that_matters": false,
+          "is_utc_day": false
+        },
+        {
+          "fixture_id": 1646811,
+          "slug": "2026-11-06-oxford-city-vs-leicester",
+          "kickoff": "2026-11-06 19:45:00+00:00",
+          "kickoff_local": "2026-11-06 19:45:00",
+          "kickoff_zone_label": "GMT",
+          "round": "1/128-finals",
+          "round_label_i18n_key": "roundFaFirstRoundProper",
+          "round_number": null,
+          "round_letter": null,
+          "round_order": null,
+          "round_sequence": 8,
+          "fixture_order": 328,
+          "status": "FT",
+          "unplayed_state": null,
+          "is_played": true,
+          "goals_home": 2,
+          "goals_away": 4,
+          "home": {
+            "team_id": 4684,
+            "name": "Oxford City",
+            "slug": "oxford-city",
+            "crest": "/crests/teams/4684-104.webp"
+          },
+          "away": {
+            "team_id": 46,
+            "name": "Leicester",
+            "slug": "leicester",
+            "crest": "/crests/teams/46-104.webp"
+          },
+          "is_next_round": false,
+          "is_match_that_matters": false,
+          "is_utc_day": false
+        },
         {
           "fixture_id": 1646790,
           "slug": "2026-11-07-accrington-st-vs-wycombe",
@@ -46,7 +159,8 @@
             "crest": "/crests/teams/1358-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646791,
@@ -79,7 +193,8 @@
             "crest": "/crests/teams/1381-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646792,
@@ -112,7 +227,8 @@
             "crest": "/crests/teams/61-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646793,
@@ -145,7 +261,8 @@
             "crest": "/crests/teams/7656-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646795,
@@ -178,7 +295,8 @@
             "crest": "/crests/teams/73-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646796,
@@ -211,7 +329,8 @@
             "crest": "/crests/teams/7691-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646797,
@@ -244,7 +363,8 @@
             "crest": "/crests/teams/1844-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646798,
@@ -277,7 +397,8 @@
             "crest": "/crests/teams/1841-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646799,
@@ -310,7 +431,8 @@
             "crest": "/crests/teams/1333-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646800,
@@ -343,7 +465,8 @@
             "crest": "/crests/teams/8663-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646801,
@@ -376,7 +499,8 @@
             "crest": "/crests/teams/1352-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646802,
@@ -409,7 +533,8 @@
             "crest": "/crests/teams/1339-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646803,
@@ -442,7 +567,8 @@
             "crest": "/crests/teams/1835-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646804,
@@ -475,7 +601,8 @@
             "crest": "/crests/teams/1356-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646805,
@@ -508,7 +635,8 @@
             "crest": "/crests/teams/1364-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646806,
@@ -541,7 +669,8 @@
             "crest": "/crests/teams/1354-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646807,
@@ -574,7 +703,8 @@
             "crest": "/crests/teams/8812-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646808,
@@ -607,7 +737,8 @@
             "crest": "/crests/teams/1353-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646809,
@@ -640,7 +771,8 @@
             "crest": "/crests/teams/1342-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646812,
@@ -673,7 +805,8 @@
             "crest": "/crests/teams/1368-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646815,
@@ -706,7 +839,8 @@
             "crest": "/crests/teams/1340-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646816,
@@ -739,7 +873,8 @@
             "crest": "/crests/teams/7668-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646818,
@@ -772,7 +907,8 @@
             "crest": "/crests/teams/1337-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646906,
@@ -805,7 +941,8 @@
             "crest": "/crests/teams/1818-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646907,
@@ -838,7 +975,8 @@
             "crest": "/crests/teams/1377-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646908,
@@ -871,7 +1009,8 @@
             "crest": "/crests/teams/9010-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646910,
@@ -904,7 +1043,8 @@
             "crest": "/crests/teams/1819-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646911,
@@ -937,7 +1077,8 @@
             "crest": "/crests/teams/1839-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646912,
@@ -970,7 +1111,8 @@
             "crest": "/crests/teams/1378-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646913,
@@ -1003,7 +1145,8 @@
             "crest": "/crests/teams/1380-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646914,
@@ -1036,7 +1179,8 @@
             "crest": "/crests/teams/7692-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646905,
@@ -1069,7 +1213,8 @@
             "crest": "/crests/teams/1376-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1646813,
@@ -1102,7 +1247,8 @@
             "crest": "/crests/teams/53-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         }
       ]
     },
@@ -1115,6 +1261,40 @@
       "confederation": "UEFA",
       "region_rank": 1,
       "fixtures": [
+        {
+          "fixture_id": 1575539,
+          "slug": "2026-11-06-fc-famalicao-vs-fc-arouca",
+          "kickoff": "2026-11-06 20:45:00+00:00",
+          "kickoff_local": "2026-11-06 20:45:00",
+          "kickoff_zone_label": "WET",
+          "round": "Regular Season - 11",
+          "round_label_i18n_key": "compFactMatchday",
+          "round_number": 11,
+          "round_letter": null,
+          "round_order": 11,
+          "round_sequence": 11,
+          "fixture_order": 91,
+          "status": "FT",
+          "unplayed_state": null,
+          "is_played": true,
+          "goals_home": 1,
+          "goals_away": 0,
+          "home": {
+            "team_id": 242,
+            "name": "FC Famalicão",
+            "slug": "fc-famalicao",
+            "crest": "/crests/teams/242-104.webp"
+          },
+          "away": {
+            "team_id": 240,
+            "name": "FC Arouca",
+            "slug": "fc-arouca",
+            "crest": "/crests/teams/240-104.webp"
+          },
+          "is_next_round": false,
+          "is_match_that_matters": false,
+          "is_utc_day": false
+        },
         {
           "fixture_id": 1575536,
           "slug": "2026-11-07-fc-alverca-vs-casa-pia-ac",
@@ -1146,7 +1326,8 @@
             "crest": "/crests/teams/4716-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         },
         {
           "fixture_id": 1575543,
@@ -1179,7 +1360,8 @@
             "crest": "/crests/teams/215-104.webp"
           },
           "is_next_round": false,
-          "is_match_that_matters": false
+          "is_match_that_matters": false,
+          "is_utc_day": true
         }
       ]
     }

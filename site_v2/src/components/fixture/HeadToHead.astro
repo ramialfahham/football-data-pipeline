@@ -28,7 +28,7 @@ const rows = meetings.map((m) => {
     clubs: homeFirst ? [home, away] : [away, home],
     score: homeFirst ? `${m.goals_for}–${m.goals_against}` : `${m.goals_against}–${m.goals_for}`,
     comp: names[m.league_code ?? ""]?.name,
-    date: formatDayYear(m.kickoff_datetime, lang),
+    date: m.kickoff_datetime ? { text: formatDayYear(m.kickoff_datetime, lang), ko: m.kickoff_datetime, kof: "dayYear" } : formatDayYear(m.kickoff_datetime, lang),
     fixture: m.fixture_api_id,
   };
 });

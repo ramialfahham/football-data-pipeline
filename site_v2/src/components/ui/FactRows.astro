@@ -1,8 +1,9 @@
 ---
 // THE fact rows of a block: label / value over its context. The block decides the form: side by
 // side while its longest row fits, otherwise every row stacks. A piece marked `nb` never breaks
-// inside itself.
-type Piece = { text: string; nb?: boolean };
+// inside itself; a piece carrying a kick-off (`ko`, and its printed form `kof`) is reprinted in the
+// fan's time zone by lib/kickoffZone.mjs.
+type Piece = { text: string; nb?: boolean; ko?: string; kof?: string };
 type Text = string | Piece[];
 interface Props {
   rows: { label: string; value: Text; context: Text }[];
@@ -16,8 +17,8 @@ const list = (x: Text): Piece[] => (typeof x === "string" ? [{ text: x }] : x);
     <div class="frow">
       <span class="fl">{row.label}</span>
       <span class="fv">
-        <span class="fvv"><b>{list(row.value).map((p) => (p.nb ? <span class="nb">{p.text}</span> : p.text))}</b></span>
-        <span class="sub">{list(row.context).map((p) => (p.nb ? <span class="nb">{p.text}</span> : p.text))}</span>
+        <span class="fvv"><b>{list(row.value).map((p) => (p.ko ? <span data-ko={p.ko} data-kof={p.kof}>{p.text}</span> : p.nb ? <span class="nb">{p.text}</span> : p.text))}</b></span>
+        <span class="sub">{list(row.context).map((p) => (p.ko ? <span data-ko={p.ko} data-kof={p.kof}>{p.text}</span> : p.nb ? <span class="nb">{p.text}</span> : p.text))}</span>
       </span>
     </div>
   ))}
