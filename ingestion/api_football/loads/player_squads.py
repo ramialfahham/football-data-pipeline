@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 
 from .. import quota as errors_quota
-from ..bigquery import load_json_to_bq
+from ..bigquery import key_columns_complete, load_json_to_bq
 from ..settings import DATASET_ID, GCP_PROJECT_ID, raw_table
 from ..fixture_scheduling import squads_response_for_team
 from .context import PipelineContext
@@ -103,7 +103,12 @@ def captured_team_seasons(ctx: PipelineContext) -> set[tuple[int, int]]:
     """
     # raw_table() returns the bare name, but a raw client query needs project.dataset.
     table = f"{GCP_PROJECT_ID}.{DATASET_ID}.{raw_table('SQUADS')}"
-    sql = f"""
+    typed_sql = f"""
+        SELECT DISTINCT team_id, season
+        FROM `{table}`, UNNEST(team_ids) AS team_id
+        WHERE season IS NOT NULL
+    """
+    payload_sql = f"""
         SELECT DISTINCT
             SAFE_CAST(JSON_VALUE(team_block, '$.team_id') AS INT64) AS team_id,
             SAFE_CAST(JSON_VALUE(payload, '$.season') AS INT64) AS season
@@ -113,7 +118,8 @@ def captured_team_seasons(ctx: PipelineContext) -> set[tuple[int, int]]:
     """
     pairs: set[tuple[int, int]] = set()
     try:
-        for row in ctx.client.query(sql).result():
+        typed = key_columns_complete(ctx.client, raw_table("SQUADS"))
+        for row in ctx.client.query(typed_sql if typed else payload_sql).result():
             if row.team_id is not None and row.season is not None:
                 pairs.add((int(row.team_id), int(row.season)))
     except Exception as e:

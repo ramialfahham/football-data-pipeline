@@ -6,7 +6,7 @@ import os
 
 from google.cloud import bigquery
 
-from .bigquery import ensure_api_football_dataset
+from .bigquery import ensure_api_football_dataset, read_latest_payloads_by_league
 from .completeness import (
     completeness_markdown_summary,
     completeness_summary_line,
@@ -141,13 +141,33 @@ def _load_api_football(request):
         # tables before the loops, so hoisting it for the whole run is safe.
         coaches_last_ingest = latest_ingest_per_league(ctx.client, raw_table("COACHES"))
         transfers_last_ingest = latest_ingest_per_league(ctx.client, raw_table("TRANSFERS"))
+        # Latest fixtures and league payloads, one read per table for every competition.
+        selected_codes = [comp.league_code for comp in selected]
+        try:
+            ctx.latest_fixtures = read_latest_payloads_by_league(
+                ctx.client, raw_table("FIXTURES_NEXT"), selected_codes
+            )
+        except Exception as e:
+            ctx.errors.append(f"latest fixtures read: {e}")
+        try:
+            latest_leagues = read_latest_payloads_by_league(
+                ctx.client, raw_table("LEAGUES"), selected_codes
+            )
+        except Exception as e:
+            ctx.errors.append(f"latest leagues read: {e}")
+            latest_leagues = {}
         results = []
         # Poll-mode comps: their fixtures go to Phase 2 only, never to the per-team phases.
         idle_results = []
         # Finished (poll-mode) comps + their teams, for the squad catch-up (Phase 3c).
         finished_comps: list[tuple[str, int, set[int]]] = []
         for comp in selected:
-            ingest_mode, ingest_reason = resolve_ingest_mode(ctx.client, comp, phase1_covered)
+            ingest_mode, ingest_reason = resolve_ingest_mode(
+                comp,
+                phase1_covered,
+                (ctx.latest_fixtures or {}).get(comp.league_code),
+                latest_leagues.get(comp.league_code),
+            )
             print(
                 f"[api-football] league={comp.league_code} ingest_mode={ingest_mode} "
                 f"reason={ingest_reason}",
@@ -180,6 +200,8 @@ def _load_api_football(request):
             )
             if result is not None:
                 results.append(result)
+        # The loop has written FIXTURES_NEXT, so a later read must not see the pre-loop payloads.
+        ctx.latest_fixtures = None
 
         # Phase 2: batch fixture sub-data fetch across all competitions, idle ones included.
         if results or idle_results:

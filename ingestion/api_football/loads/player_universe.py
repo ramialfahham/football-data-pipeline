@@ -10,6 +10,7 @@ import os
 from google.cloud import bigquery
 from google.api_core.exceptions import NotFound
 
+from ..bigquery import key_columns_complete
 from ..settings import DATASET_ID, GCP_PROJECT_ID, raw_table
 
 
@@ -28,7 +29,13 @@ def _fq(entity: str) -> str:
 
 
 def _query_universe(client: bigquery.Client, min_season: int) -> list[tuple[int, str]]:
-    sql = f"""
+    typed_sql = f"""
+    select player_id, min(league_code) as provenance_league_code
+    from {_fq('PLAYERS')}, unnest(team_seasons) as ts, unnest(ts.player_ids) as player_id
+    where ts.season >= @min_season
+    group by player_id
+    """
+    payload_sql = f"""
     with all_snapshots as (
         -- RAW_APIF_PLAYERS stores one row per (team, season); read ALL rows faithfully (no
         -- latest-snapshot qualify) — the universe is a player_id SET, deduped by the group by
@@ -53,6 +60,7 @@ def _query_universe(client: bigquery.Client, min_season: int) -> list[tuple[int,
     job_config = bigquery.QueryJobConfig(
         query_parameters=[bigquery.ScalarQueryParameter("min_season", "INT64", min_season)]
     )
+    sql = typed_sql if key_columns_complete(client, raw_table("PLAYERS")) else payload_sql
     return [
         (int(row["player_id"]), str(row["provenance_league_code"]))
         for row in client.query(sql, job_config=job_config).result()

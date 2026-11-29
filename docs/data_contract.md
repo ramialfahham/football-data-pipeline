@@ -19,6 +19,11 @@ Each API-Football endpoint returns a JSON envelope: `get`, `parameters`, `errors
 | `payload` | `JSON` | API-Football response data — merged into the envelope across calls, or reshaped to `{league_code, response: [...]}` for players/squads + coaches (squads also carries a `season` stamp; see the Landing-zone note above) |
 | `ingested_at` | `TIMESTAMP` | UTC timestamp of the ingest run |
 | `fixture_id` | `INT64` | Present only in `RAW_APIF_FIXTURE_DETAILS` — a top-level key for per-fixture lookups, extracted from `payload` `$.fixture.id`. It is NOT a uniqueness key: the table is append-only, so a retried fixture has one row per fetch |
+| `keys_written` | `BOOL` | Present only in `RAW_APIF_PLAYERS` and `RAW_APIF_SQUADS`: TRUE on every row whose key columns below were copied from `payload`, also when the payload holds no key |
+| `team_seasons` | `ARRAY<STRUCT<team_id INT64, season INT64, player_ids ARRAY<INT64>>>` | Present only in `RAW_APIF_PLAYERS`: one entry per `response` block, with its team, season and player ids |
+| `season`, `team_ids` | `INT64`, `ARRAY<INT64>` | Present only in `RAW_APIF_SQUADS`: the payload's `season` and the `team_id` of every `response` block |
+
+The ingest's skip lookups read these key columns instead of `payload`. While any row of the table has no `keys_written`, the lookup on that table reads `payload`.
 
 No `response` data is discarded at ingest, so new fields surface in modelling without refetching; the reshape loaders above drop only the per-call envelope metadata (`get`/`parameters`/`errors`/`results`/`paging`), not the response items.
 

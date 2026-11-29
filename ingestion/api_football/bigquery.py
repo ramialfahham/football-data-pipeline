@@ -15,6 +15,118 @@ from .settings import DATASET_ID, GCP_PROJECT_ID
 # Per-process cache so create_table() runs once per table.
 _partitioned_tables_ensured: set[str] = set()
 
+# Typed copies of payload keys, so the skip lookups read these columns and not the payload.
+# `keys_written` is TRUE on every row whose keys were copied, whatever the payload held.
+KEY_COLUMNS: dict[str, list[bigquery.SchemaField]] = {
+    "RAW_APIF_PLAYERS": [
+        bigquery.SchemaField("keys_written", "BOOL"),
+        bigquery.SchemaField(
+            "team_seasons",
+            "RECORD",
+            mode="REPEATED",
+            fields=[
+                bigquery.SchemaField("team_id", "INT64"),
+                bigquery.SchemaField("season", "INT64"),
+                bigquery.SchemaField("player_ids", "INT64", mode="REPEATED"),
+            ],
+        ),
+    ],
+    "RAW_APIF_SQUADS": [
+        bigquery.SchemaField("keys_written", "BOOL"),
+        bigquery.SchemaField("season", "INT64"),
+        bigquery.SchemaField("team_ids", "INT64", mode="REPEATED"),
+    ],
+}
+
+
+def _int_or_none(value) -> int | None:
+    """Python form of SAFE_CAST(JSON_VALUE(...) AS INT64)."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        try:
+            return int(value)
+        except ValueError:
+            return None
+    return None
+
+
+def key_values(table_name: str, payload: dict) -> dict:
+    """The key columns of one row, read from the same payload paths as the payload lookups."""
+    blocks = payload.get("response") or []
+    if table_name == "RAW_APIF_PLAYERS":
+        team_seasons = [
+            {
+                "team_id": _int_or_none(block.get("team_id")),
+                "season": _int_or_none(block.get("season")),
+                "player_ids": [
+                    pid
+                    for item in (block.get("players_payload") or [])
+                    if (pid := _int_or_none((item.get("player") or {}).get("id"))) is not None
+                ],
+            }
+            for block in blocks
+        ]
+        return {"keys_written": True, "team_seasons": team_seasons}
+    if table_name == "RAW_APIF_SQUADS":
+        team_ids = [
+            tid for block in blocks if (tid := _int_or_none(block.get("team_id"))) is not None
+        ]
+        return {
+            "keys_written": True,
+            "season": _int_or_none(payload.get("season")),
+            "team_ids": team_ids,
+        }
+    return {}
+
+
+def key_columns_complete(client: bigquery.Client, table_name: str) -> bool:
+    """Whether every row carries its key columns, so a lookup may skip the payload.
+
+    False while the columns are absent or any older row is unmarked: the caller then reads the
+    payload, which every row carries. A partial read is no saving, since any payload read bills
+    the whole payload column.
+    """
+    table_id = f"{GCP_PROJECT_ID}.{DATASET_ID}.{table_name}"
+    try:
+        names = {f.name for f in client.get_table(table_id).schema}
+    except NotFound:
+        return False
+    if not all(f.name in names for f in KEY_COLUMNS[table_name]):
+        return False
+    missing = _scalar(
+        client, f"SELECT COUNTIF(keys_written IS NULL) FROM `{table_id}`", []
+    )
+    return missing == 0
+
+
+def _unified_load_config(
+    table_name: str, rows: list[dict], *, append: bool
+) -> bigquery.LoadJobConfig:
+    """Load config for unified raw rows; adds the table's key columns to each row and the schema.
+
+    ALLOW_FIELD_ADDITION lets the first load after the key columns were introduced add them.
+    """
+    schema = [
+        bigquery.SchemaField("league_code", "STRING"),
+        bigquery.SchemaField("payload", "JSON"),
+        bigquery.SchemaField("ingested_at", "TIMESTAMP"),
+    ]
+    job_config = bigquery.LoadJobConfig(
+        source_format=bigquery.SourceFormat.NEWLINE_DELIMITED_JSON,
+        write_disposition="WRITE_APPEND" if append else "WRITE_TRUNCATE",
+    )
+    fields = KEY_COLUMNS.get(table_name)
+    if fields and append:
+        schema.extend(fields)
+        for row in rows:
+            row.update(key_values(table_name, row["payload"]))
+        job_config.schema_update_options = [bigquery.SchemaUpdateOption.ALLOW_FIELD_ADDITION]
+    job_config.schema = schema
+    return job_config
+
 
 def _api_football_dataset_location() -> str:
     """Must match dbt `location` in profiles.yml (default EU)."""
@@ -113,23 +225,18 @@ def load_json_to_bq(
         ingested_at = ingested_at or datetime.now(timezone.utc).isoformat()
         if league_code is not None:
             row = {"league_code": league_code, "payload": payload, "ingested_at": ingested_at}
-            schema = [
-                bigquery.SchemaField("league_code", "STRING"),
-                bigquery.SchemaField("payload", "JSON"),
-                bigquery.SchemaField("ingested_at", "TIMESTAMP"),
-            ]
+            job_config = _unified_load_config(table_name, [row], append=append)
         else:
             row = {"payload": payload, "ingested_at": ingested_at}
-            schema = [
-                bigquery.SchemaField("payload", "JSON"),
-                bigquery.SchemaField("ingested_at", "TIMESTAMP"),
-            ]
+            job_config = bigquery.LoadJobConfig(
+                schema=[
+                    bigquery.SchemaField("payload", "JSON"),
+                    bigquery.SchemaField("ingested_at", "TIMESTAMP"),
+                ],
+                source_format=bigquery.SourceFormat.NEWLINE_DELIMITED_JSON,
+                write_disposition="WRITE_APPEND" if append else "WRITE_TRUNCATE",
+            )
         line = json.dumps(row, ensure_ascii=True) + "\n"
-        job_config = bigquery.LoadJobConfig(
-            schema=schema,
-            source_format=bigquery.SourceFormat.NEWLINE_DELIMITED_JSON,
-            write_disposition="WRITE_APPEND" if append else "WRITE_TRUNCATE",
-        )
     else:
         line = json.dumps(payload, ensure_ascii=True) + "\n"
         job_config = bigquery.LoadJobConfig(
@@ -160,24 +267,11 @@ def load_json_payload_rows_to_bq(
     if append:
         ensure_unified_raw_table(client, table_name)
     ingested_at = ingested_at or datetime.now(timezone.utc).isoformat()
-    schema = [
-        bigquery.SchemaField("league_code", "STRING"),
-        bigquery.SchemaField("payload", "JSON"),
-        bigquery.SchemaField("ingested_at", "TIMESTAMP"),
+    rows = [
+        {"league_code": league_code, "payload": p, "ingested_at": ingested_at} for p in payloads
     ]
-    lines = "".join(
-        json.dumps(
-            {"league_code": league_code, "payload": p, "ingested_at": ingested_at},
-            ensure_ascii=True,
-        )
-        + "\n"
-        for p in payloads
-    )
-    job_config = bigquery.LoadJobConfig(
-        schema=schema,
-        source_format=bigquery.SourceFormat.NEWLINE_DELIMITED_JSON,
-        write_disposition="WRITE_APPEND" if append else "WRITE_TRUNCATE",
-    )
+    job_config = _unified_load_config(table_name, rows, append=append)
+    lines = "".join(json.dumps(row, ensure_ascii=True) + "\n" for row in rows)
     job = client.load_table_from_file(
         io.BytesIO(lines.encode("utf-8")), table_id, job_config=job_config
     )
@@ -258,8 +352,65 @@ def read_latest_payload_json(
     arrow_table = job.result().to_arrow(create_bqstorage_client=True)
     if arrow_table.num_rows == 0:
         return None
+    return _as_dict(arrow_table.column("payload")[0].as_py())
 
-    pl = arrow_table.column("payload")[0].as_py()
+
+def read_latest_payloads_by_league(
+    client: bigquery.Client,
+    table_name: str,
+    league_codes,
+) -> dict[str, dict]:
+    """Each league's latest payload from two queries for all leagues, not two per league.
+
+    The timestamps go in as a literal parameter, so the payload read prunes to their partitions.
+    A league with no row is absent from the result.
+    """
+    table_id = f"{GCP_PROJECT_ID}.{DATASET_ID}.{table_name}"
+    codes = sorted(set(league_codes))
+    if not codes:
+        return {}
+    try:
+        client.get_table(table_id)
+    except NotFound:
+        return {}
+    codes_param = bigquery.ArrayQueryParameter("league_codes", "STRING", codes)
+    stamps = {
+        row.league_code: row.ts
+        for row in client.query(
+            f"SELECT league_code, MAX(ingested_at) AS ts FROM `{table_id}` "
+            "WHERE league_code IN UNNEST(@league_codes) GROUP BY league_code",
+            job_config=bigquery.QueryJobConfig(query_parameters=[codes_param]),
+        ).result()
+        if row.ts is not None
+    }
+    if not stamps:
+        return {}
+    stamps_param = bigquery.ArrayQueryParameter(
+        "stamps", "TIMESTAMP", sorted(set(stamps.values()))
+    )
+    job = client.query(
+        f"SELECT league_code, ingested_at, payload FROM `{table_id}` "
+        "WHERE league_code IN UNNEST(@league_codes) AND ingested_at IN UNNEST(@stamps)",
+        job_config=bigquery.QueryJobConfig(query_parameters=[codes_param, stamps_param]),
+    )
+    arrow_table = job.result().to_arrow(create_bqstorage_client=True)
+    out: dict[str, dict] = {}
+    for league_code, ingested_at, pl in zip(
+        arrow_table.column("league_code").to_pylist(),
+        arrow_table.column("ingested_at").to_pylist(),
+        arrow_table.column("payload").to_pylist(),
+    ):
+        # A timestamp in the list can belong to another league's latest row.
+        if league_code in out or stamps.get(league_code) != ingested_at:
+            continue
+        payload = _as_dict(pl)
+        if payload is not None:
+            out[league_code] = payload
+    return out
+
+
+def _as_dict(pl) -> dict | None:
+    """A JSON column value as a dict; the Storage Read API returns it as text."""
     if pl is None:
         return None
     if isinstance(pl, dict):

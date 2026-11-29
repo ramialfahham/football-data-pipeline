@@ -81,9 +81,12 @@ def fetch_merge_and_persist_fixtures(
     skip_eligible = _is_full_season_fixture_mode()
     cached_response: list = []
     if skip_eligible:
-        cached_payload = read_latest_payload_json(
-            ctx.client, raw_table("FIXTURES_NEXT"), league_code=league_code
-        )
+        if ctx.latest_fixtures is not None:
+            cached_payload = ctx.latest_fixtures.get(league_code)
+        else:
+            cached_payload = read_latest_payload_json(
+                ctx.client, raw_table("FIXTURES_NEXT"), league_code=league_code
+            )
         cached_response = (cached_payload or {}).get("response") or []
 
     fixtures_merged: dict | None = None

@@ -42,31 +42,24 @@ def _ctx(client):
 # --- Phase 1: fanout coverage is read once for the run, not once per competition ---
 
 
-def test_resolve_ingest_mode_issues_no_coverage_query():
-    """`resolve_ingest_mode` runs per competition, so a FIXTURE_DETAILS scan in it is quadratic."""
-    client = _CountingClient()
-    comp = types.SimpleNamespace(
-        league_code="BL1", provider_league_id=78, current_season=2025, status="active"
-    )
+def test_resolve_ingest_mode_takes_no_client():
+    """`resolve_ingest_mode` runs per competition, so any read in it is one query per league."""
+    import inspect
 
-    ingest_plan.resolve_ingest_mode(client, comp, {})
-
-    coverage_queries = client.count_matching("FIXTURE_DETAILS", "JSON_QUERY_ARRAY")
-    assert coverage_queries == 0, (
-        "resolve_ingest_mode issued a RAW_APIF_FIXTURE_DETAILS scan. It is called once per "
-        "competition, so that read is O(competitions^2) — the exact defect #33 item 1 removed. "
-        f"Queries issued: {client.queries}"
+    params = list(inspect.signature(ingest_plan.resolve_ingest_mode).parameters)
+    assert params == ["comp", "all_covered", "fx_payload", "leagues_payload"], (
+        "resolve_ingest_mode's arguments changed. It must be handed coverage and both latest "
+        f"payloads, read once for every competition, never a client to read them with: {params}"
     )
 
 
-def test_resolve_ingest_mode_requires_coverage_to_be_passed_in():
-    """A default would let the scan creep back with every test still green."""
-    client = _CountingClient()
+def test_resolve_ingest_mode_requires_its_reads_to_be_passed_in():
+    """A default would let the per-competition reads creep back with every test still green."""
     comp = types.SimpleNamespace(
         league_code="BL1", provider_league_id=78, current_season=2025, status="active"
     )
     with pytest.raises(TypeError):
-        ingest_plan.resolve_ingest_mode(client, comp)
+        ingest_plan.resolve_ingest_mode(comp, {})
 
 
 def test_completeness_keeps_its_own_coverage_read(monkeypatch):
@@ -252,7 +245,13 @@ def _calls_inside_any_loop(func) -> set[str]:
 
 @pytest.mark.parametrize(
     "reader",
-    ["read_coverage", "captured_player_team_seasons", "query_player_universe"],
+    [
+        "read_coverage",
+        "captured_player_team_seasons",
+        "query_player_universe",
+        "read_latest_payloads_by_league",
+        "read_latest_payload_json",
+    ],
 )
 def test_the_hoisted_reads_are_not_issued_inside_a_loop(reader):
     """Matches calls by name, so an aliased reader called inside the loop evades it."""
@@ -283,4 +282,13 @@ def test_prior_snapshot_readers_still_read_when_not_given_a_payload(monkeypatch)
         "load_prior_dropped_calls no longer fetches for itself when given no payload. The "
         "shared-payload argument is an optimisation for the orchestrator, not a new "
         f"requirement on every caller. Fetches: {calls}"
+    )
+
+
+def test_completeness_reads_the_latest_fixtures_once_not_per_competition():
+    inside = _calls_inside_any_loop(completeness.run_ingest_completeness_checks)
+
+    assert not inside & {"read_latest_payload_json", "read_latest_payloads_by_league"}, (
+        "run_ingest_completeness_checks reads a latest payload inside its competition loop: one "
+        "query pair per league, each billed at BigQuery's 10 MB minimum."
     )
