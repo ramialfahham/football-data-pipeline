@@ -134,6 +134,16 @@ def _model_tests(model):
     return _tests(model.get("tests") or model.get("data_tests"))
 
 
+def _not_null_columns(model):
+    bodies = [body for name, body in _model_tests(model) if name == "not_null_columns"]
+    return bodies[0] if bodies else {"columns": []}
+
+
+def _not_null_entries(model, column):
+    entries = _not_null_columns(model)["columns"]
+    return [e for e in entries if (e["name"] if isinstance(e, dict) else e) == column]
+
+
 def _stays_at_error(body):
     config = body.get("config") or {}
     return (
@@ -159,9 +169,11 @@ def test_a_null_provider_key_is_proven_dropped_by_base_not_tested_in_staging(
     staging, base, stg, column, base_model, base_column
 ):
     assert "not_null" not in [name for name, _ in _column_tests(staging[stg], column)]
-    proofs = [body for name, body in _column_tests(base[base_model], base_column) if name == "not_null"]
-    assert len(proofs) == 1
-    assert _stays_at_error(proofs[0]), (base_model, base_column, proofs[0])
+    assert _not_null_entries(staging[stg], column) == []
+    assert "not_null" not in [name for name, _ in _column_tests(base[base_model], base_column)]
+    assert _not_null_entries(base[base_model], base_column) == [base_column]
+    proof = _not_null_columns(base[base_model])
+    assert _stays_at_error(proof), (base_model, base_column, proof)
 
 
 @pytest.mark.parametrize("stg, test", UNIQUE_STAYS)
@@ -353,8 +365,7 @@ def test_the_policy_is_stated_where_the_rule_lives_and_names_the_one_model_it_ex
         "`stg_apif__fixture_players` keeps its own)"
     ) in layering
     assert "except in # stg_apif__fixture_players, which keeps its own tests." in header
-    kept = [name for name, _ in _column_tests(staging["stg_apif__fixture_players"], "fixture_id")]
-    assert "not_null" in kept
+    assert _not_null_entries(staging["stg_apif__fixture_players"], "fixture_id") == ["fixture_id"]
 
 
 def test_the_read_guard_sees_a_multi_line_and_a_double_quoted_read():

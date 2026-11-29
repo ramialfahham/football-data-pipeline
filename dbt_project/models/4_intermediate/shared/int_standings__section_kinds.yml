@@ -11,23 +11,26 @@ models:
       int_team_season__standings_primary read it. Grain: (league_code, season_api_year,
       group_name).
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_standings__section_kinds
+          columns:
+            - league_code
+            - season_api_year
+            - table_kind
+            - kind_needs_research
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season_api_year, group_name]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: group_name
         description: "The standings section's name as the provider gives it: the league's name, a group, a conference or a round of a split season."
       - name: table_kind
         description: "The section's kind: league, group, conference, split_round or ranking."
         tests:
-          - not_null
           - accepted_values:
               values: ["league", "group", "conference", "split_round", "ranking"]
       - name: kind_needs_research
         description: "True where the section is a league table beside a group or conference table of its league-season: no pattern names it, so mart_standings withholds it until a standings_table_kinds row does."
-        tests: [not_null]

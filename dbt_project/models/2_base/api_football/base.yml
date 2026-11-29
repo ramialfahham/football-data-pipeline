@@ -17,15 +17,18 @@ models:
     config:
       tags: ["base", "api_football", "team_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__teams
+          columns:
+            - league_code
+            - team_api_id
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, team_api_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: team_api_id
         description: "{{ doc('team_api_id') }}"
-        tests: [not_null]
 
   - name: base_apif__teams_global
     description: >
@@ -45,18 +48,21 @@ models:
     config:
       tags: ["base", "api_football", "team_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__teams_global
+          columns:
+            - team_api_id
+            - league_code
+            - country_needs_research
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [team_api_id]
     columns:
       - name: team_api_id
         description: "{{ doc('team_api_id') }}"
-        tests: [not_null]
       - name: league_code
         description: "{{ doc('league_code_ingest_provenance') }}"
-        tests: [not_null]
       - name: country_needs_research
         description: "{{ doc('country_needs_research') }}"
-        tests: [not_null]
 
   - name: base_apif__fixture_fetches
     description: >
@@ -64,17 +70,20 @@ models:
       events and statistics staging models, and whether its player stats wait for their second
       fetch (latest fetch under 72 hours after kickoff). Grain: fixture_id.
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__fixture_fetches
+          columns:
+            - fixture_id
+            - is_awaiting_second_fetch
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [fixture_id]
     columns:
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: latest_fetch_at
         description: "The newest raw_ingested_at of the fixture in any of the four staging models."
       - name: is_awaiting_second_fetch
         description: "True where the latest fetch came under 72 hours after kickoff, so the player stats are not final; false where the kickoff is unknown."
-        tests: [not_null]
 
   - name: base_apif__leagues
     description: >
@@ -89,12 +98,18 @@ models:
     config:
       tags: ["base", "api_football", "league_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__leagues
+          columns:
+            - league_code
+            - league_name
+            - league_api_id
+            - season_api_year
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, league_api_id, season_api_year]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: league_name
         description: >
           The competition's DISPLAY NAME, already corrected. Provider value where no override
@@ -102,13 +117,10 @@ models:
           unique (`Serie A` arrives for both Italy's SA and Brazil's BSA) nor current (Primeira
           Liga, CONCACAF Champions League are renames it never took up). dim_league publishes this
           value unchanged; there is no coalesce in the dim.
-        tests: [not_null]
       - name: league_api_id
         description: "{{ doc('league_api_id') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
 
   - name: base_apif__league_entity
     description: >
@@ -117,15 +129,18 @@ models:
     config:
       tags: ["base", "api_football", "league_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__league_entity
+          columns:
+            - league_api_id
+            - league_code
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_api_id]
     columns:
       - name: league_api_id
         description: "{{ doc('league_api_id') }}"
-        tests: [not_null]
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
 
   - name: base_apif__venues
     description: >
@@ -138,10 +153,15 @@ models:
       one.
     config:
       tags: ["base", "api_football", "venue_context"]
+    tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__venues
+          columns:
+            - venue_api_id
     columns:
       - name: venue_api_id
         description: "The provider's venue id, as the fixtures carry it."
-        tests: [not_null, unique]
+        tests: [unique]
       - name: venue_name
         description: "The venue's name as its latest fixture row spells it."
       - name: venue_city
@@ -157,18 +177,21 @@ models:
     config:
       tags: ["base", "api_football", "league_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__competition_seasons
+          columns:
+            - league_api_id
+            - season_api_year
+            - league_code
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_api_id, season_api_year]
     columns:
       - name: league_api_id
         description: "{{ doc('league_api_id') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
 
   - name: base_apif__fixtures_next
     description: >
@@ -185,15 +208,23 @@ models:
     config:
       tags: ["base", "api_football", "fixture_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__fixtures_next
+          columns:
+            - fixture_id
+            - league_code
+            - result_needs_research
+            - is_finished
+            - is_played
+            - is_awarded_result
+            - is_shootout
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [fixture_id]
     columns:
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: awarded_to_team_id
         description: "The team the league awarded the match to where it set no score, so the score does not show the winner; NULL elsewhere."
       - name: shootout_home
@@ -218,7 +249,6 @@ models:
         description: "The provider's away goals; differs from goals_away only where the official result was corrected or the result is withheld."
       - name: result_needs_research
         description: "{{ doc('result_needs_research') }}"
-        tests: [not_null]
       - name: provider_status_short
         description: "The provider's status code; differs from status_short only where the league awarded a match the provider files as played."
       - name: result_correction_source
@@ -231,16 +261,12 @@ models:
         description: "Where the round was corrected, the source of the organiser's round: its published draw or results, or two independent match reports. NULL elsewhere."
       - name: is_finished
         description: "True when the provider closed the match: played to full time, extra time or a shoot-out, or decided off the pitch as a technical loss or walkover. A finished match whose result is withheld stays finished and keeps blank goals."
-        tests: [not_null]
       - name: is_played
         description: "True when the match was played to the end on the pitch: full time, extra time or a shoot-out. False for a match decided off the pitch."
-        tests: [not_null]
       - name: is_awarded_result
         description: "True where the match was decided off the pitch, a technical loss or a walkover. It counts for points and goals and never has a stat line."
-        tests: [not_null]
       - name: is_shootout
         description: "True where the match went to a penalty shoot-out."
-        tests: [not_null]
       - name: round_order
         description: "{{ doc('round_order') }}"
 
@@ -255,6 +281,12 @@ models:
     config:
       tags: ["base", "api_football", "fixture_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__fixtures_checked
+          columns:
+            - fixture_id
+            - result_needs_research
+            - score_stops_at_90
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [fixture_id]
       - dbt_utils.equal_rowcount:
@@ -262,13 +294,10 @@ models:
     columns:
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: result_needs_research
         description: "{{ doc('result_needs_research') }}"
-        tests: [not_null]
       - name: score_stops_at_90
         description: "True where the match was decided after extra time and its score equals its goal events of the first 90 minutes while an open-play goal or an own goal comes after minute 90. Its goals, shoot-out and winner are then blank."
-        tests: [not_null]
 
   - name: base_apif__fixture_rounds
     description: >
@@ -279,18 +308,21 @@ models:
     config:
       tags: ["base", "api_football", "fixture_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__fixture_rounds
+          columns:
+            - league_code
+            - season_api_year
+            - round_name
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season_api_year, round_name]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: round_name
         description: "{{ doc('round_name') }}"
-        tests: [not_null]
       - name: round_label_i18n_key
         description: The copy key a page names the round by. NULL when no round_names pattern covers the text.
       - name: round_stage_kind
@@ -322,24 +354,27 @@ models:
     config:
       tags: ["base", "api_football", "standings_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__standings
+          columns:
+            - league_code
+            - season
+            - team_id
+            - standing_section_order
+            - standing_rank
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season, team_id, group_name]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: team_id
         description: "{{ doc('team_api_id') }}"
-        tests: [not_null]
       - name: standing_section_order
         description: "The section's position in the provider's standings list for the season, 1 for the first."
-        tests: [not_null]
       - name: standing_rank
         description: "The team's position in this standings table (1 = leader), from the official standings row ($.rank)."
-        tests: [not_null]
       - name: goals_for_all
         description: Goals scored across all matches of the section, from the official standings row.
       - name: goals_against_all
@@ -382,21 +417,25 @@ models:
     config:
       tags: ["base", "api_football", "fixture_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__fixture_statistics
+          columns:
+            - league_code
+            - fixture_id
+            - team_id
+            - has_stat_line
+            - team_needs_research
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, fixture_id, team_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: team_id
         description: "The provider's numeric team id for this row, after applying the known-defect corrections in the fixture_team_id_overrides seed (the same alias, reattribute-if-cohabiting and reattribute-in-fixture logic as base_apif__fixture_players.team_id). Corrected before the (league_code, fixture_id, team_id) dedup, so a corrected row cannot collide with one the correct team already has."
-        tests: [not_null]
       - name: has_stat_line
         description: "{{ doc('has_stat_line') }}"
-        tests: [not_null]
       - name: goals_penalty
         description: "{{ doc('goals_penalty') }}"
       - name: goals_own
@@ -405,7 +444,6 @@ models:
         description: "{{ doc('raw_ingested_at') }} Here, the newest fetch among the inputs the row rests on: the team's and the other team's statistics lines, the match events and the fixture."
       - name: team_needs_research
         description: "{{ doc('team_needs_research') }}"
-        tests: [not_null]
       - name: stat_corrections
         description: "Every value the cleaning changed on this row because a stat contradicted a result, a stat vouched for by its own check or its own total: one entry per changed stat. Empty on a row nothing changed. The blank rule's zeros are not listed."
       - name: stat_corrections.stat
@@ -431,21 +469,24 @@ models:
     config:
       tags: ["base", "api_football", "fixture_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__fixture_player_lines
+          columns:
+            - league_code
+            - fixture_id
+            - team_id
+            - player_id
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, fixture_id, team_id, player_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: team_id
         description: "The player's team id, as base_apif__fixture_players keeps it."
-        tests: [not_null]
       - name: player_id
         description: "{{ doc('player_api_id') }}"
-        tests: [not_null]
 
   - name: base_apif__fixture_players
     description: >
@@ -468,21 +509,24 @@ models:
     config:
       tags: ["base", "api_football", "fixture_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__fixture_players
+          columns:
+            - league_code
+            - fixture_id
+            - team_id
+            - player_id
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, fixture_id, team_id, player_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: team_id
         description: "The provider's numeric team id for this player's side, after applying the known-defect corrections in the fixture_team_id_overrides seed: an unconditional alias swap for a duplicate id, a reattribution when the correct id is a fixture participant and the wrong id is not, or a replacement inside the one fixture a row names; and the team the player's-team rule above decides, where his events name the other team of the match. Corrected before this model's own (league_code, fixture_id, team_id, player_id) dedup."
-        tests: [not_null]
       - name: player_id
         description: "{{ doc('player_api_id') }}"
-        tests: [not_null]
       - name: stat_corrections
         description: "Every value the cleaning changed on this row because two sources disagreed or a stat contradicted a result or its own total: one entry per changed stat. Empty on a row nothing changed. The blank rule's zeros and the conversion of a pass percentage to a count are not listed."
       - name: stat_corrections.stat
@@ -505,30 +549,33 @@ models:
       provider's.
       Grain: (league_code, fixture_id, team_id, player_id).
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__fixture_players_from_lineups
+          columns:
+            - league_code
+            - fixture_id
+            - team_id
+            - player_id
+            - goals_need_research
+            - team_needs_research
+            - player_team_needs_research
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, fixture_id, team_id, player_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: team_id
         description: "The provider's numeric team id for this player's side, as base_apif__lineups carries it."
-        tests: [not_null]
       - name: player_id
         description: "{{ doc('player_api_id') }}"
-        tests: [not_null]
       - name: goals_need_research
         description: "True where the team scored and its goal events do not add up to its score. Its players' goals are then withheld, blank until sourced research stands in fixture_goal_corrections."
-        tests: [not_null]
       - name: team_needs_research
         description: "{{ doc('team_needs_research') }}"
-        tests: [not_null]
       - name: player_team_needs_research
         description: "{{ doc('player_team_needs_research') }}"
-        tests: [not_null]
 
   - name: base_apif__lineup_fetches
     description: >
@@ -538,22 +585,26 @@ models:
       read it. Grain: (league_code, fixture_id, provider_team_id, raw_ingested_at).
     config:
       tags: ["base", "api_football", "fixture_context"]
+    tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__lineup_fetches
+          columns:
+            - league_code
+            - fixture_id
+            - provider_team_id
+            - team_id
+            - raw_ingested_at
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: provider_team_id
         description: "The team id the provider filed the sheet under."
-        tests: [not_null]
       - name: team_id
         description: "{{ doc('team_api_id') }}"
-        tests: [not_null]
       - name: raw_ingested_at
         description: "{{ doc('raw_ingested_at') }}"
-        tests: [not_null]
 
   - name: base_apif__lineup_fetch_ties
     description: >
@@ -566,27 +617,30 @@ models:
     config:
       tags: ["base", "api_football", "fixture_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__lineup_fetch_ties
+          columns:
+            - league_code
+            - fixture_id
+            - team_id
+            - raw_ingested_at
+            - tied_rows
+            - rows_differ
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, fixture_id, team_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: team_id
         description: "{{ doc('team_api_id') }}"
-        tests: [not_null]
       - name: raw_ingested_at
         description: "{{ doc('raw_ingested_at') }}"
-        tests: [not_null]
       - name: tied_rows
         description: "How many sheets of the team carry that ingest time: 1 when the provider stored the sheet once."
-        tests: [not_null]
       - name: rows_differ
         description: "True when the tied sheets are not all identical, so none can be picked."
-        tests: [not_null]
 
   - name: base_apif__fixture_lines_without_key
     description: >
@@ -598,22 +652,25 @@ models:
     config:
       tags: ["base", "api_football", "fixture_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__fixture_lines_without_key
+          columns:
+            - fixture_id
+            - line_table
+            - missing_key
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [fixture_id, line_table, missing_key]
     columns:
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: line_table
         description: "The staging model the line is in: stg_apif__fixture_statistics or stg_apif__lineups."
         tests:
-          - not_null
           - accepted_values:
               values: ["stg_apif__fixture_statistics", "stg_apif__lineups"]
       - name: missing_key
         description: "The key the provider left NULL: team_id."
         tests:
-          - not_null
           - accepted_values:
               values: ["team_id"]
 
@@ -637,29 +694,32 @@ models:
     config:
       tags: ["base", "api_football", "fixture_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__lineup_sheets
+          columns:
+            - league_code
+            - fixture_id
+            - team_id
+            - raw_ingested_at
+            - is_starter
+            - sheet_index
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, fixture_id, team_id, is_starter, sheet_index]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: team_id
         description: "The provider's numeric team id for this sheet, after the known-defect corrections in the fixture_team_id_overrides seed."
-        tests: [not_null]
       - name: formation
         description: "The team's formation as the provider writes it, such as 4-2-3-1: the latest fetch's, or the lending fetch's when the latest has none."
       - name: raw_ingested_at
         description: "{{ doc('raw_ingested_at') }} Here, the chosen fetch's."
-        tests: [not_null]
       - name: is_starter
         description: "{{ doc('is_starter__lineup') }}"
-        tests: [not_null]
       - name: sheet_index
         description: "The player's place in the provider's list: the starting eleven and the bench are each counted from 0."
-        tests: [not_null]
       - name: player_name
         description: "{{ doc('player_name') }}"
       - name: shirt_number
@@ -697,6 +757,16 @@ models:
     config:
       tags: ["base", "api_football", "fixture_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__lineups
+          columns:
+            - league_code
+            - fixture_id
+            - team_id
+            - player_id
+            - is_starter
+            - lineup_order
+            - lineup_state
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, fixture_id, team_id, player_id]
       - dbt_utils.unique_combination_of_columns:
@@ -704,19 +774,14 @@ models:
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: team_id
         description: "The provider's numeric team id for this player's side, after the known-defect corrections in the fixture_team_id_overrides seed, as base_apif__fixture_statistics.team_id."
-        tests: [not_null]
       - name: player_id
         description: "{{ doc('player_api_id') }} Here it is the stats-line player's id where the sheet files him under another id in that match."
-        tests: [not_null]
       - name: is_starter
         description: "{{ doc('is_starter__lineup') }}"
-        tests: [not_null]
       - name: shirt_number
         description: "{{ doc('shirt_number__lineup') }}"
       - name: position_code
@@ -745,11 +810,9 @@ models:
         description: "{{ doc('minute_off_extra') }}"
       - name: lineup_order
         description: "{{ doc('lineup_order') }}"
-        tests: [not_null]
       - name: lineup_state
         description: "{{ doc('lineup_state__sheet') }}"
         tests:
-          - not_null
           - accepted_values:
               values: ["confirmed", "researched", "not_available"]
       - name: failed_checks
@@ -772,18 +835,21 @@ models:
     config:
       tags: ["base", "api_football", "player_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__players
+          columns:
+            - player_api_id
+            - birth_date_needs_research
+            - nationality_needs_research
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [player_api_id]
     columns:
       - name: player_api_id
         description: "{{ doc('player_api_id') }}"
-        tests: [not_null]
       - name: birth_date_needs_research
         description: "True when the player's rows from the delivery that gave his birth date hold two real birth dates and player_bio_corrections has no row for it. His birth date is then blank."
-        tests: [not_null]
       - name: nationality_needs_research
         description: "True when the player's rows from the delivery that gave his nationality hold two real nationalities and player_bio_corrections has no row for it. His nationality is then blank."
-        tests: [not_null]
 
   - name: base_apif__player_profiles
     description: >
@@ -794,12 +860,15 @@ models:
     config:
       tags: ["base", "api_football", "player_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__player_profiles
+          columns:
+            - player_api_id
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [player_api_id]
     columns:
       - name: player_api_id
         description: "{{ doc('player_api_id') }}"
-        tests: [not_null]
 
   - name: base_apif__fixture_events
     description: >
@@ -825,6 +894,17 @@ models:
     config:
       tags: ["base", "api_football", "fixture_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__fixture_events
+          columns:
+            - fixture_id
+            - league_code
+            - is_shootout_kick
+            - is_goal
+            - is_own_goal
+            - is_missed_penalty
+            - has_full_events
+            - is_provider_goal
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - league_code
@@ -833,10 +913,8 @@ models:
     columns:
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: resolved_player_team_id
         description: >
           On the events of a player on a researched line-up, his team on that line-up; on the events
@@ -847,7 +925,6 @@ models:
         description: "The assisting player's provider id. NULL where the goal has no assist or the provider names the assist without an id."
       - name: is_shootout_kick
         description: "TRUE for a penalty shoot-out kick, scored or missed: a Goal event the provider labels as a shoot-out, or files at a negative minute."
-        tests: [not_null]
       - name: is_goal
         description: >
           TRUE for a goal that counts: a Goal event that is a normal goal, a penalty or an own goal,
@@ -855,16 +932,12 @@ models:
           in a match whose goal events add up to its score only without such events: there it is a
           goal that did not count. The score is the one on the pitch where a played or abandoned
           match was awarded afterwards. team_id is the side the goal counts for, own goals included.
-        tests: [not_null]
       - name: is_own_goal
         description: "TRUE where the Goal event is an own goal. Its team_id is the side the goal counts for, not the scorer's team."
-        tests: [not_null]
       - name: is_missed_penalty
         description: "TRUE for a penalty missed or saved during the match; a missed shoot-out kick is not one."
-        tests: [not_null]
       - name: has_full_events
         description: "TRUE on every event of a match whose events include a substitution or a card, which every played match has: only then do its events show that a team or player had none of something."
-        tests: [not_null]
       - name: goal_correction_source
         description: "On a goal from fixture_goal_corrections, the source's https URLs; NULL on every event the provider sent. Such a goal stands at event_index 10000 plus its place in the match."
       - name: card_correction_source
@@ -873,7 +946,6 @@ models:
         description: "On every event of a match in fixture_card_corrections, TRUE where the provider's own events of the match include a substitution or a card, and its card events, cleaned, equal the seed's cards one for one by player id, card, minute and added minute, with no card the seed lacks; NULL on every other match."
       - name: is_provider_goal
         description: "TRUE where the provider files the event as a goal that counts: a normal goal, a penalty or an own goal, not a shoot-out kick. On a match whose goals come from fixture_goal_corrections, is_goal is FALSE on these events and TRUE on the corrections."
-        tests: [not_null]
 
   - name: base_apif__fixture_players_checked
     description: >
@@ -885,15 +957,20 @@ models:
     config:
       tags: ["base", "api_football", "fixture_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__fixture_players_checked
+          columns:
+            - league_code
+            - fixture_id
+            - team_needs_research
+            - player_team_needs_research
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, fixture_id, team_id, player_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: goals
         description: "The player's goals in the match, as in base_apif__fixture_players. NULL where it is NULL there, and where he is the withheld scorer of a goal that counts."
       - name: goals_penalty
@@ -904,10 +981,8 @@ models:
         description: "The player's assists in the match, as in base_apif__fixture_players. NULL where it is NULL there, and where he is the withheld assister of a goal that counts."
       - name: team_needs_research
         description: "{{ doc('team_needs_research') }}"
-        tests: [not_null]
       - name: player_team_needs_research
         description: "{{ doc('player_team_needs_research') }}"
-        tests: [not_null]
 
   - name: base_apif__fixture_events_checked
     description: >
@@ -923,6 +998,15 @@ models:
     config:
       tags: ["base", "api_football", "fixture_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__fixture_events_checked
+          columns:
+            - league_code
+            - fixture_id
+            - scorer_needs_research
+            - assist_needs_research
+            - team_needs_research
+            - player_team_needs_research
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - league_code
@@ -931,26 +1015,20 @@ models:
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: player_id
         description: "The event player's provider id, as in base_apif__fixture_events. NULL where the provider gives none, and on a goal whose scorer is withheld."
       - name: assist_player_id
         description: "The assisting player's provider id. NULL where the goal has no assist, the provider names the assist without an id, or the assister is withheld."
       - name: scorer_needs_research
         description: "{{ doc('scorer_needs_research') }}"
-        tests: [not_null]
       - name: assist_needs_research
         description: "{{ doc('assist_needs_research') }}"
-        tests: [not_null]
       - name: team_needs_research
         description: "{{ doc('team_needs_research') }}"
-        tests: [not_null]
       - name: player_team_needs_research
         description: "{{ doc('player_team_needs_research') }}"
-        tests: [not_null]
 
   - name: base_apif__player_team_season
     description: >
@@ -960,6 +1038,13 @@ models:
     config:
       tags: ["base", "api_football", "player_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__player_team_season
+          columns:
+            - league_code
+            - player_id
+            - team_id
+            - season_year
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - league_code
@@ -969,16 +1054,12 @@ models:
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: player_id
         description: "{{ doc('player_api_id') }}"
-        tests: [not_null]
       - name: team_id
         description: "{{ doc('team_api_id') }}"
-        tests: [not_null]
       - name: season_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
 
   - name: base_apif__squads
     description: >
@@ -988,21 +1069,24 @@ models:
     config:
       tags: ["base", "api_football", "squads"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__squads
+          columns:
+            - league_code
+            - team_api_id
+            - player_api_id
+            - raw_ingested_at
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [team_api_id, player_api_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code_ingest_provenance') }}"
-        tests: [not_null]
       - name: team_api_id
         description: "{{ doc('team_api_id') }}"
-        tests: [not_null]
       - name: player_api_id
         description: "{{ doc('player_api_id') }}"
-        tests: [not_null]
       - name: raw_ingested_at
         description: "{{ doc('raw_ingested_at') }}"
-        tests: [not_null]
 
   - name: base_apif__transfers
     description: >
@@ -1014,6 +1098,12 @@ models:
     config:
       tags: ["base", "api_football", "transfers"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__transfers
+          columns:
+            - player_id
+            - transfer_date
+            - league_code
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - player_id
@@ -1023,13 +1113,10 @@ models:
     columns:
       - name: player_id
         description: "{{ doc('player_api_id') }}"
-        tests: [not_null]
       - name: transfer_date
         description: "The date the provider records the move on. It is the date the transfer was reported, not necessarily the date the player was first registered or first played."
-        tests: [not_null]
       - name: league_code
         description: "{{ doc('league_code_ingest_provenance') }}"
-        tests: [not_null]
 
   - name: base_apif__coaches
     description: >
@@ -1040,12 +1127,15 @@ models:
     config:
       tags: ["base", "api_football", "coach_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__coaches
+          columns:
+            - coach_api_id
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [coach_api_id]
     columns:
       - name: coach_api_id
         description: "{{ doc('coach_api_id') }}"
-        tests: [not_null]
 
   - name: base_apif__coach_career
     description: >
@@ -1057,18 +1147,21 @@ models:
     config:
       tags: ["base", "api_football", "coach_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__coach_career
+          columns:
+            - coach_api_id
+            - team_api_id
+            - start_date
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [coach_api_id, team_api_id, start_date]
     columns:
       - name: coach_api_id
         description: "{{ doc('coach_api_id') }}"
-        tests: [not_null]
       - name: team_api_id
         description: "{{ doc('team_api_id') }}"
-        tests: [not_null]
       - name: start_date
         description: "The date this coaching stint began, as the provider's career record gives it. Never NULL: a stint with no known start date is dropped before this model is built."
-        tests: [not_null]
 
   - name: base_apif__crest_objects
     description: >
@@ -1079,21 +1172,24 @@ models:
     config:
       tags: ["base", "api_football", "crest_context"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__crest_objects
+          columns:
+            - crest_kind
+            - provider_id
+            - source_sha256
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [crest_kind, provider_id]
     columns:
       - name: crest_kind
         description: "What the image shows: teams for a team crest, leagues for a league logo."
         tests:
-          - not_null
           - accepted_values:
               values: ["teams", "leagues"]
       - name: provider_id
         description: "The provider's id of the team or league the image belongs to."
-        tests: [not_null]
       - name: source_sha256
         description: "The SHA-256 of the provider's image as last fetched."
-        tests: [not_null]
       - name: fetched_at
         description: "When the stored files were last written."
       - name: checked_at

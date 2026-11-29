@@ -13,24 +13,27 @@ models:
     config:
       tags: ["intermediate", "football", "benchmark"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_team_competition_benchmarks
+          columns:
+            - league_code
+            - season_api_year
+            - metric_key
+            - team_count
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season_api_year, metric_key]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: metric_key
         description: "The benchmarked metric — a metric_catalogue team metric_id (the benchmark metric set)."
         tests:
-          - not_null
           - accepted_values:
               values: ["goals_per_match", "goals_against_per_match", "clean_sheets", "clean_sheets_pct", "shots_per_match", "shots_on_goal_pct", "shots_inside_box_pct", "shots_inside_box_per_match", "shots_on_goal_per_match", "shots_on_goal_against_per_match", "shots_on_goal_difference_per_match", "finishing_efficiency_pct", "duels_per_match", "duels_won_per_match", "duels_won_pct", "defensive_actions_per_match", "tackles_per_match", "interceptions_per_match", "blocks_per_match", "passes_per_match", "passes_accurate_per_match", "passes_accuracy_pct", "passes_share_pct", "passes_key_per_match", "dribbles_attempts_per_match", "dribbles_success_per_match", "dribbles_success_pct", "corners_per_match", "corners_against_per_match", "free_kicks_per_match", "fouls_per_match", "offsides_per_match", "saves_per_match", "saves_pct", "cards_yellow", "cards_red"]
       - name: team_count
         description: "Teams with a non-null value for this metric this league-season — the N for rank-of-N."
-        tests: [not_null]
       - name: league_median
         description: "Median team value (robust central tendency; the headline 'typical team')."
       - name: league_mean
@@ -56,26 +59,31 @@ models:
     config:
       tags: ["intermediate", "football", "benchmark"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_team_competition_benchmark_metrics_long
+          columns:
+            - team_sk
+            - season_sk
+            - league_code
+            - metric_key
+            - metric_value
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [team_sk, season_sk, metric_key]
     columns:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: round_stage_kind
         description: "{{ doc('benchmark_round_stage_kind') }}"
         tests:
@@ -84,12 +92,10 @@ models:
       - name: metric_key
         description: "The benchmarked metric — a metric_catalogue team metric_id (the benchmark metric set)."
         tests:
-          - not_null
           - accepted_values:
               values: ["goals_per_match", "goals_against_per_match", "clean_sheets", "clean_sheets_pct", "shots_per_match", "shots_on_goal_pct", "shots_inside_box_pct", "shots_inside_box_per_match", "shots_on_goal_per_match", "shots_on_goal_against_per_match", "shots_on_goal_difference_per_match", "finishing_efficiency_pct", "duels_per_match", "duels_won_per_match", "duels_won_pct", "defensive_actions_per_match", "tackles_per_match", "interceptions_per_match", "blocks_per_match", "passes_per_match", "passes_accurate_per_match", "passes_accuracy_pct", "passes_share_pct", "passes_key_per_match", "dribbles_attempts_per_match", "dribbles_success_per_match", "dribbles_success_pct", "corners_per_match", "corners_against_per_match", "free_kicks_per_match", "fouls_per_match", "offsides_per_match", "saves_per_match", "saves_pct", "cards_yellow", "cards_red"]
       - name: metric_value
         description: "The team's season-to-date value for this metric. UNPIVOT excludes nulls, so this is never null."
-        tests: [not_null]
       - name: league_sk
         description: "{{ doc('league_sk') }}"
         tests:
@@ -113,20 +119,29 @@ models:
     config:
       tags: ["intermediate", "football", "benchmark"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_player_competition_benchmark_metrics_long
+          columns:
+            - player_sk
+            - season_sk
+            - league_code
+            - season_api_year
+            - position_group
+            - minutes
+            - metric_key
+            - metric_value
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [player_sk, season_sk, position_group, metric_key]
     columns:
       - name: player_sk
         description: "{{ doc('player_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_player')
               field: player_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
@@ -138,30 +153,24 @@ models:
               field: league_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: position_group
         description: "The peer pool the player is benchmarked in: GK, DEF or ATT, a midfielder's season role DM, CM or AM, or MID for a midfielder without one."
         tests:
-          - not_null
           - accepted_values:
               values: ["GK", "DEF", "DM", "CM", "AM", "MID", "ATT"]
       - name: minutes
         description: "The player's minutes in this position this competition-season, carried so the sample is visible."
-        tests: [not_null]
       - name: appearances
         description: "The player's appearances in this position this competition-season."
       - name: metric_key
         description: "The benchmarked metric — a metric_catalogue player metric_id."
         tests:
-          - not_null
           - accepted_values:
               values: ["shots_per90", "shots_on_goal_player_pct", "fouls_per90", "offsides_per90", "goals_against_per90", "goals_per90", "assists_per90", "scorer_points_per90", "shots_on_goal_per90", "passes_key_per90", "dribbles_success_per90", "passes_per90", "ball_actions_per90", "tackles_per90", "interceptions_per90", "blocks_per90", "defensive_actions_per90", "duels_won_per90", "saves_per90", "passes_accuracy_player_pct", "duels_won_player_pct", "dribbles_success_player_pct", "finishing_efficiency_player_pct", "saves_player_pct"]
       - name: metric_value
         description: "The player's in-position value for this metric. Rows without a value are left out, so this is never null."
-        tests: [not_null]
       - name: metric_numerator
         description: "The numerator behind a ratio metric's value (e.g. saves for save %). NULL for a per-90 metric, which has none."
       - name: metric_denominator
@@ -179,42 +188,45 @@ models:
     config:
       tags: ["intermediate", "football", "benchmark"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_player_competition_benchmarks
+          columns:
+            - league_code
+            - season_api_year
+            - position_group
+            - metric_key
+            - player_count
+            - peer_median
+            - peer_mean
+            - peer_p25
+            - peer_p75
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season_api_year, position_group, metric_key]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: position_group
         description: "The peer pool — GK, DEF, ATT, a midfielder's season role DM, CM or AM, or MID for a midfielder without one."
         tests:
-          - not_null
           - accepted_values:
               values: ["GK", "DEF", "DM", "CM", "AM", "MID", "ATT"]
       - name: metric_key
         description: "The benchmarked metric — a metric_catalogue player metric_id."
         tests:
-          - not_null
           - accepted_values:
               values: ["shots_per90", "shots_on_goal_player_pct", "fouls_per90", "offsides_per90", "goals_against_per90", "goals_per90", "assists_per90", "scorer_points_per90", "shots_on_goal_per90", "passes_key_per90", "dribbles_success_per90", "passes_per90", "ball_actions_per90", "tackles_per90", "interceptions_per90", "blocks_per90", "defensive_actions_per90", "duels_won_per90", "saves_per90", "passes_accuracy_player_pct", "duels_won_player_pct", "dribbles_success_player_pct", "finishing_efficiency_player_pct", "saves_player_pct"]
       - name: player_count
         description: "Players with a non-null value for this metric in this league-season-position — the N for rank-of-N / percentile."
-        tests: [not_null]
       - name: peer_median
         description: "Median peer value (robust central tendency — the typical player in this position)."
-        tests: [not_null]
       - name: peer_mean
         description: "Mean peer value (skew-sensitive)."
-        tests: [not_null]
       - name: peer_p25
         description: "25th-percentile peer value (distribution spread)."
-        tests: [not_null]
       - name: peer_p75
         description: "75th-percentile peer value (distribution spread)."
-        tests: [not_null]
   - name: int_team_competition_phase__metrics
     description: >
       An international club competition's season over its league or group phase only: every team
@@ -225,6 +237,15 @@ models:
     config:
       tags: ["intermediate", "football", "benchmark"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_team_competition_phase__metrics
+          columns:
+            - team_sk
+            - season_sk
+            - league_sk
+            - league_code
+            - season_api_year
+            - season_games_played
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [team_sk, season_sk]
       - dbt_utils.expression_is_true:
@@ -237,33 +258,27 @@ models:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
       - name: league_sk
         description: "{{ doc('league_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_league')
               field: league_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: season_games_played
         description: "The team's finished matches in the league or group phase, a forfeit included."
-        tests: [not_null]
       - name: points_won
         description: "{{ doc('points_won') }}"
       - name: goals

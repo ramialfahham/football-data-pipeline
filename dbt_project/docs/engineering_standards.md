@@ -279,6 +279,11 @@ A `not_null` is added because the description says the column is never NULL, not
 reviewer would like it to be. A column listed without a description is a defect: the listing
 says the column matters, the missing sentence says nobody wrote down what it is or when it is NULL.
 
+A column's `not_null` is an entry in its model's one `not_null_columns` test, declared under the
+model's `tests:` and named `not_null_columns_<model>`. A column required only on some rows is a
+`name` and `where` pair. One scan checks every entry and returns one row per column with NULLs,
+with the count. No column carries dbt's own `not_null`.
+
 **The declared soft link.** A foreign key into a universe wider than the warehouse's dimensions
 — transfers and coaching careers name clubs and players the tracked competitions never include —
 cannot carry `relationships`: the test would be red on correct data, and a permanently red

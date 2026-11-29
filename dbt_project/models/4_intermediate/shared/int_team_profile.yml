@@ -9,6 +9,12 @@ models:
       A run counts the most-recent consecutive matches satisfying the condition, stopping at the
       first that breaks it — so it is a trailing streak, not the season's longest.
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_team_profile__streaks
+          columns:
+            - team_sk
+            - season_sk
+            - matches_in_season
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [team_sk, season_sk]
       - dbt_utils.expression_is_true:
@@ -21,20 +27,17 @@ models:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
       - name: matches_in_season
         description: "Count of the team's finished matches this season (one row per match in int_legs__team_match) — the ceiling every run length is capped at when nothing has broken it yet."
-        tests: [not_null]
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
@@ -55,11 +58,18 @@ models:
       with no league season, its most recent season of any type. Grain: (team_sk).
     config:
       tags: ["intermediate", "football", "team"]
+    tests:
+      - not_null_columns:
+          name: not_null_columns_int_team__featured_season
+          columns:
+            - team_sk
+            - featured_season_sk
+            - featured_league_code
+            - featured_season_api_year
     columns:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - unique
           - relationships:
               to: ref('dim_team')
@@ -67,16 +77,13 @@ models:
       - name: featured_season_sk
         description: "The competition-season the team's page opens on."
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
       - name: featured_league_code
         description: "The competition of the featured season."
-        tests: [not_null]
       - name: featured_season_api_year
         description: "The provider's season year of the featured season."
-        tests: [not_null]
   - name: int_team_window__metrics
     description: >
       A team's metrics over each season window of its page, each by its metric_catalogue formula
@@ -86,6 +93,14 @@ models:
     config:
       tags: ["intermediate", "football", "team"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_team_window__metrics
+          columns:
+            - team_sk
+            - anchor_season_sk
+            - window_type
+            - matches
+            - wins
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [team_sk, window_type]
       - dbt_utils.expression_is_true:
@@ -101,29 +116,24 @@ models:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: anchor_season_sk
         description: "The team's featured season, the competition-season both windows are counted from."
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
       - name: window_type
         description: "this_season or last_season."
         tests:
-          - not_null
           - accepted_values:
               values: ["this_season", "last_season"]
       - name: matches
         description: "The team's finished matches in the window, a forfeit included."
-        tests: [not_null]
       - name: wins
         description: "{{ doc('wins') }} In the window, a forfeit included."
-        tests: [not_null]
       - name: league_codes
         description: "The competitions the team played in during the window, by league_code."
       - name: points_won

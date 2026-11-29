@@ -12,6 +12,16 @@ models:
     config:
       tags: ["intermediate", "football", "knockout"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_knockout_ties
+          columns:
+            - league_code
+            - season_api_year
+            - round_name
+            - team_sk
+            - opponent_team_sk
+            - legs
+            - legs_played
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season_api_year, round_name, team_sk, opponent_team_sk]
       - dbt_utils.unique_combination_of_columns:
@@ -26,33 +36,26 @@ models:
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: round_name
         description: "{{ doc('round_name') }}"
-        tests: [not_null]
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: opponent_team_sk
         description: "{{ doc('opponent_team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: legs
         description: "The tie's fixtures in this round, played or not."
-        tests: [not_null]
       - name: legs_played
         description: "The tie's fixtures already played (FT, AET, PEN, AWD, WO)."
-        tests: [not_null]
       - name: goals_for
         description: "The team's goals over the played legs, extra time included; NULL before a leg is played."
       - name: goals_against

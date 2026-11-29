@@ -10,6 +10,14 @@ models:
     config:
       tags: ["intermediate", "football", "team_season"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_team_season__longest_runs
+          columns:
+            - league_code
+            - season_api_year
+            - team_sk
+            - longest_unbeaten
+            - longest_winless
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season_api_year, team_sk]
       - dbt_utils.expression_is_true:
@@ -18,23 +26,18 @@ models:
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: longest_unbeaten
         description: "The longest run of finished matches without a defeat, raw (zero when every match was lost)."
-        tests: [not_null]
       - name: longest_winless
         description: "The longest run of finished matches without a win, raw (zero when every match was won)."
-        tests: [not_null]
       - name: longest_unbeaten_run
         description: "The longest unbeaten run, NULL below two matches."
       - name: longest_winless_run
@@ -49,6 +52,11 @@ models:
     config:
       tags: ["intermediate", "football", "team_season"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_team_season__biggest_results
+          columns:
+            - team_sk
+            - season_api_year
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [team_sk, season_api_year]
       - dbt_utils.expression_is_true:
@@ -61,13 +69,11 @@ models:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: biggest_win_fixture_sk
         description: "The biggest win's fixture; NULL without a win this season."
         tests:

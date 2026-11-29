@@ -9,53 +9,56 @@ models:
       Grain: (upcoming_fixture_sk, team_sk). A played fixture's sides carry its window of one
       (window_type match), the same formulas over that match alone.
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_team_momentum__metrics
+          columns:
+            - upcoming_fixture_sk
+            - team_sk
+            - season_api_year
+            - entity_type
+            - window_type
+            - games_in_window
+            - games_expecting_team_stats
+            - games_with_team_stats
+            - games_with_player_stats
+            - contributing_competitions
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [upcoming_fixture_sk, team_sk]
     columns:
       - name: upcoming_fixture_sk
         description: "{{ doc('upcoming_fixture_sk') }} On a match window (window_type match) it holds the played fixture itself."
         tests:
-          - not_null
           - relationships:
               to: ref('fct_fixture')
               field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: entity_type
         description: "{{ doc('entity_type') }}"
         tests:
-          - not_null
           - accepted_values:
               values: ["club", "national"]
       - name: window_type
         description: "{{ doc('window_type__form') }}"
         tests:
-          - not_null
           - accepted_values:
               values: ["last_5", "tournament_to_date", "qualifiers", "match"]
       - name: games_in_window
         description: "Finished matches in the window: 1–5 for last_5, the cumulative count for tournament windows, 1 for a match window."
-        tests: [not_null]
       - name: games_expecting_team_stats
         description: "Games in this form window that COULD carry a team stat line — games in the window minus any awarded result (technical loss, walkover), which is decided off the pitch and never has one."
-        tests: [not_null]
       - name: games_with_team_stats
         description: "Count of window legs with shots present. Never NULL."
-        tests: [not_null]
       - name: games_with_player_stats
         description: "Count of the window legs that have a matching row in int_legs__team_from_players. Never NULL."
-        tests: [not_null]
       - name: contributing_competitions
         description: "{{ doc('contributing_competitions') }}"
-        tests: [not_null]
       - name: points_won
         description: "{{ doc('points_won') }}"
       - name: clean_sheets
@@ -147,43 +150,46 @@ models:
       player who missed some legs contributes only for the matches they actually appeared in, so
       their totals are over a shorter window than the side's.
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_player_momentum__metrics
+          columns:
+            - upcoming_fixture_sk
+            - team_sk
+            - player_sk
+            - season_api_year
+            - entity_type
+            - window_type
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [upcoming_fixture_sk, team_sk, player_sk]
     columns:
       - name: upcoming_fixture_sk
         description: "{{ doc('upcoming_fixture_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('fct_fixture')
               field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: player_sk
         description: "{{ doc('player_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_player')
               field: player_sk
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: entity_type
         description: "{{ doc('entity_type') }}"
         tests:
-          - not_null
           - accepted_values:
               values: ["club", "national"]
       - name: window_type
         description: "{{ doc('window_type__form') }}"
         tests:
-          - not_null
           - accepted_values:
               values: ["last_5", "tournament_to_date", "qualifiers"]
       - name: games_in_window

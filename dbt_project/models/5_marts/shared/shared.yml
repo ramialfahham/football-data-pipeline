@@ -23,13 +23,24 @@ models:
       region_rank — and deliberately does not pre-bake an ORDER BY: sorting is arrangement, not a
       fact about a competition.
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_competition_index
+          columns:
+            - league_code
+            - competition_type
+            - entity_type
+            - slug
+            - category_label_en
+            - category_label_i18n_key
+            - confederation
+            - region_rank
+            - region_label_en
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
         tests:
-          - not_null
           - unique
           - relationships:
               to: ref('dim_league')
@@ -37,29 +48,23 @@ models:
       - name: competition_type
         description: "{{ doc('competition_type') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('competition_types')
               field: competition_type
       - name: entity_type
         description: "{{ doc('entity_type') }}"
         tests:
-          - not_null
           - accepted_values:
               values: ["club", "national"]
       - name: slug
         description: "From dim_league.slug — the row's link target."
-        tests: [not_null]
       - name: category_label_en
         description: "From competition_types.label_en — the category heading text."
-        tests: [not_null]
       - name: category_label_i18n_key
         description: "From competition_types.label_i18n_key — the category heading's i18n key."
-        tests: [not_null]
       - name: confederation
         description: "From dim_league.confederation — also a page filter axis."
         tests:
-          - not_null
           - relationships:
               to: ref('confederations')
               field: confederation
@@ -67,7 +72,6 @@ models:
         description: "The league's level in its country in its latest season, from dim_competition_season: 1 for the top flight. NULL for every competition that is not a domestic league."
       - name: region_rank
         description: "From confederations.region_rank — the one hand-set ordering input."
-        tests: [not_null]
       - name: competition_name
         description: >
           From dim_league.league_name. NULL when the competition has never been ingested.
@@ -81,7 +85,6 @@ models:
           label (the confederation's label_en). Never both and never neither: every competition's
           confederation is foreign-key guaranteed to resolve, so exactly one of the two is always
           available.
-        tests: [not_null]
       - name: region_label_i18n_key
         description: >
           The region's i18n key, or NULL when region_label_en is a country name. A country name is
@@ -109,6 +112,20 @@ models:
       league_rank is deliberately absent — a table position comes from the standings surface, not
       from a form window.
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_team_window_metrics
+          columns:
+            - fixture_sk
+            - team_sk
+            - league_code
+            - entity_type
+            - window_type
+            - games_in_window
+            - games_expecting_team_stats
+            - games_with_team_stats
+            - is_home
+            - is_form_window
+            - games_with_player_stats
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [fixture_sk, team_sk]
       # Ratio bounds [0,1] — guards the same-window contract at the source.
@@ -185,54 +202,43 @@ models:
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }} The match whose page shows these figures: an upcoming fixture for a form window, the played fixture itself for a match window."
         tests:
-          - not_null
           - relationships:
               to: ref('fct_fixture')
               field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: entity_type
         description: "{{ doc('entity_type') }}"
         tests:
-          - not_null
           - accepted_values:
               values: ["club", "national"]
       - name: window_type
         description: "{{ doc('window_type__form') }}"
         tests:
-          - not_null
           - accepted_values:
               values: ["last_5", "tournament_to_date", "qualifiers", "match"]
       - name: games_in_window
         description: "How many played matches make up this side's window: 5 for a last_5 window (fewer only before a team has 5 finished matches to draw on), the full cumulative count of tournament matches so far on a tournament_to_date or qualifiers window, or 1 on a match window. The denominator every per-match rate on this row divides by."
-        tests: [not_null]
       - name: games_expecting_team_stats
         description: "Window legs that COULD carry a team stat line — the window size minus any awarded result (technical loss, walkover), which is decided off the pitch and never has one."
-        tests: [not_null]
       - name: games_with_team_stats
         description: "Window legs with shots present. Never NULL."
-        tests: [not_null]
       - name: is_home
         description: "True when team_sk is the home side of the fixture."
-        tests: [not_null]
       - name: is_form_window
         description: "True when this row is the form window the match page shows for this side: every side of an upcoming fixture except, in a domestic league, a team that has no finished match in that league this season; that side shows its previous-season record from mart_team_season_record instead (docs/metrics_context_model.md section 4). False on every match window."
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: contributing_competitions
         description: "{{ doc('contributing_competitions') }}"
       - name: games_with_player_stats
         description: "Window legs with a row in int_legs__team_from_players. Never NULL."
-        tests: [not_null]
       - name: points_won
         description: "{{ doc('points_won') }}"
       - name: clean_sheets
@@ -324,6 +330,16 @@ models:
 
       saves_player_pct is only meaningful for goalkeepers (position_code = 'G').
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_player_momentum
+          columns:
+            - upcoming_fixture_sk
+            - team_sk
+            - player_sk
+            - league_code
+            - entity_type
+            - window_type
+            - is_home
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [upcoming_fixture_sk, team_sk, player_sk]
       # top_player_rank (GAP-19.2): strict per-side pick order, starts at 1 and is
@@ -352,37 +368,31 @@ models:
       - name: upcoming_fixture_sk
         description: "{{ doc('upcoming_fixture_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('fct_fixture')
               field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: player_sk
         description: "{{ doc('player_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_player')
               field: player_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: entity_type
         description: "{{ doc('entity_type') }}"
         tests:
-          - not_null
           - accepted_values:
               values: ["club", "national"]
       - name: window_type
         description: "{{ doc('window_type__form') }}"
         tests:
-          - not_null
           - accepted_values:
               values: ["last_5", "tournament_to_date", "qualifiers"]
       - name: games_in_window
@@ -391,7 +401,6 @@ models:
         description: "Player position code (e.g. G, D, M, F)."
       - name: is_home
         description: "True when team_sk is the home side of the upcoming fixture."
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: goals_total
@@ -463,6 +472,21 @@ models:
       assert_momentum_window_matches_momentum guards that these rows and the aggregate stay
       consistent.
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_team_momentum_window
+          columns:
+            - team_sk
+            - name: league_code
+              where: "upcoming_fixture_sk is not null"
+            - window_type
+            - recency_rank
+            - played_fixture_sk
+            - result
+            - opponent_team_sk
+            - has_team_stats
+            - has_player_stats
+            - name: is_home
+              where: "upcoming_fixture_sk is not null"
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [upcoming_fixture_sk, team_sk, played_fixture_sk]
       - dbt_utils.unique_combination_of_columns:
@@ -480,57 +504,41 @@ models:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: league_code
         description: "{{ doc('league_code') }} Here it is the UPCOMING fixture's competition, empty on the team window; the past match's own competition is played_league_code."
-        tests:
-          - not_null:
-              config:
-                where: "upcoming_fixture_sk is not null"
       - name: window_type
         description: "{{ doc('window_type__form') }} A tournament window is not capped, so a side can have more than five rows here."
         tests:
-          - not_null
           - accepted_values:
               values: ["last_5", "tournament_to_date", "qualifiers"]
       - name: recency_rank
         description: "1 = most recent past match in the window."
-        tests: [not_null]
       - name: played_fixture_sk
         description: "The past match this row is about; joins to the per-fixture stat marts."
         tests:
-          - not_null
           - relationships:
               to: ref('fct_fixture')
               field: fixture_sk
       - name: result
         description: "{{ doc('result') }}"
         tests:
-          - not_null
           - accepted_values:
               values: ["W", "D", "L"]
       - name: opponent_team_sk
         description: "{{ doc('opponent_team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: has_team_stats
         description: "True when the played fixture's window of one for this team in mart_team_window_metrics (window_type match) holds a team stat line (games_with_team_stats above 0)."
-        tests: [not_null]
       - name: has_player_stats
         description: "True when mart_player_fixture_stats has a player stat line (has_stat_line) for this played fixture + team. False is the common case — many competitions lack player stats."
-        tests: [not_null]
       - name: is_home
         description: "True when team_sk is the home side of the upcoming fixture; empty on the team window."
-        tests:
-          - not_null:
-              config:
-                where: "upcoming_fixture_sk is not null"
       - name: entity_type
         description: "{{ doc('entity_type') }}"
       - name: season_api_year
@@ -570,6 +578,18 @@ models:
       events give. One player's matches over time are the rows where has_stat_line is true or
       minutes_played has a value, ordered by kickoff_datetime.
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_player_fixture_stats
+          columns:
+            - fixture_sk
+            - team_sk
+            - player_sk
+            - opponent_team_sk
+            - league_code
+            - name: result
+              where: "team_goals_for is not null and team_goals_against is not null"
+            - is_home
+            - has_stat_line
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [fixture_sk, team_sk, player_sk]
       - dbt_utils.unique_combination_of_columns:
@@ -578,44 +598,36 @@ models:
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('fct_fixture')
               field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: player_sk
         description: "{{ doc('player_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_player')
               field: player_sk
       - name: opponent_team_sk
         description: "{{ doc('opponent_team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: league_code
         description: "{{ doc('league_code') }} Here it is the PLAYED fixture's competition."
-        tests: [not_null]
       - name: result
         description: "{{ doc('result') }} NULL where the match's result is withheld."
         tests:
-          - not_null:
-              where: "team_goals_for is not null and team_goals_against is not null"
           - accepted_values:
               values: ["W", "D", "L"]
       - name: is_home
         description: "{{ doc('is_home__own_fixture') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: kickoff_datetime
@@ -640,7 +652,6 @@ models:
         description: "{{ doc('player_photo_url') }}"
       - name: has_stat_line
         description: "{{ doc('has_stat_line__player') }}"
-        tests: [not_null]
       - name: position_code
         description: "{{ doc('position_code__leg') }} The stat line's where it has one, otherwise the line-ups'."
       - name: shirt_number
@@ -751,6 +762,13 @@ models:
       DOMESTIC LEAGUES ONLY for the deserved-versus-actual columns: every tournament row is NULL
       there, a within-group standing not being a comparable league position.
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_team_profile
+          columns:
+            - is_featured_season
+            - team_sk
+            - season_sk
+            - league_code
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [team_sk, season_sk]
       - dbt_utils.expression_is_true:
@@ -825,24 +843,20 @@ models:
 
           Exactly one row per team is true, by construction. Both that and the no-row-true case
           are asserted by tests/assert_one_featured_season_per_entity.sql.
-        tests: [not_null]
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: competition_type
         description: "{{ doc('competition_type') }}"
       - name: deserved_rank
@@ -1025,6 +1039,16 @@ models:
       Uses the same metric ids, formulas and same-window coverage rule as mart_team_window_metrics, so
       the two are directly comparable — a season figure beside a form figure.
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_team_season_record
+          columns:
+            - upcoming_fixture_sk
+            - team_sk
+            - league_code
+            - season_api_year
+            - window_type
+            - is_home
+            - is_form_window
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [upcoming_fixture_sk, team_sk]
       - dbt_utils.expression_is_true:
@@ -1098,20 +1122,17 @@ models:
       - name: upcoming_fixture_sk
         description: "{{ doc('upcoming_fixture_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('fct_fixture')
               field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: entity_type
         description: "{{ doc('entity_type') }}"
         tests:
@@ -1119,21 +1140,17 @@ models:
               values: ["club", "national"]
       - name: season_api_year
         description: "{{ doc('season_api_year') }} Here it is the season the W2 value is drawn from: the current one, or the previous one when window_type is 'prev_season'."
-        tests: [not_null]
       - name: window_type
         description: "{{ doc('window_type__season_record') }}"
         tests:
-          - not_null
           - accepted_values:
               values: ["season_to_date", "prev_season"]
       - name: games_played
         description: "Cumulative matches in the season-to-date window. Blank where the team-season is withheld."
       - name: is_home
         description: "True when team_sk is the home side of the upcoming fixture."
-        tests: [not_null]
       - name: is_form_window
         description: "True when this row is the form window the match page shows for this side: a domestic league's previous-season record (window_type prev_season), shown before the team's first match in that league this season (docs/metrics_context_model.md section 4)."
-        tests: [not_null]
       - name: games_with_team_stats
         description: "Cumulative matches in the season-to-date window with a team statistics line present — the coverage count that gates shots_per_match and the other team-stat rates on this row. The provider's stat line arrives in pieces, so this says nothing about passes, corners or shots inside the box on its own; those inputs carry their own counts upstream."
       - name: points_won
@@ -1198,6 +1215,15 @@ models:
       minutes. scorer_points_rank and ball_actions_per90_rank place a side's outfield players on the
       two Players to watch boards.
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_player_season_record
+          columns:
+            - upcoming_fixture_sk
+            - team_sk
+            - player_sk
+            - league_code
+            - window_type
+            - is_home
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [upcoming_fixture_sk, team_sk, player_sk]
       - dbt_utils.expression_is_true:
@@ -1216,21 +1242,18 @@ models:
       - name: upcoming_fixture_sk
         description: "{{ doc('upcoming_fixture_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('fct_fixture')
               field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: player_sk
         description: "{{ doc('player_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_player')
               field: player_sk
@@ -1240,18 +1263,15 @@ models:
         description: "{{ doc('player_photo_url') }}"
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: window_type
         description: "{{ doc('window_type__season_record') }}"
         tests:
-          - not_null
           - accepted_values:
               values: ["season_to_date", "prev_season"]
       - name: position_code
         description: "Player position code; used to scope saves_player_pct to goalkeepers."
       - name: is_home
         description: "True when team_sk is the home side of the upcoming fixture."
-        tests: [not_null]
       - name: entity_type
         description: "{{ doc('entity_type') }}"
       - name: season_api_year
@@ -1353,6 +1373,16 @@ models:
     config:
       tags: ["marts", "football", "standings"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_standings
+          columns:
+            - standing_sk
+            - league_code
+            - season_sk
+            - season_api_year
+            - table_kind
+            - team_sk
+            - standing_rank
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - league_code
@@ -1372,29 +1402,24 @@ models:
       - name: standing_sk
         description: "FK to fct_standings; surrogate from (league_code, season, team, group_name)."
         tests:
-          - not_null
           - relationships:
               to: ref('fct_standings')
               field: standing_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: group_name
         description: "Standings section: league name (single-table), group ('Group A'), or phase. Distinguishes group tables and split-season sections."
       - name: table_kind
         description: "What kind of table the section is: league (the competition's own ladder), group, conference, split_round (a split season's championship, relegation, qualifying or play-off round, an Apertura or Clausura), or ranking (the provider's cross-group ranking of second- or third-placed teams). Resolved from the section name through the standings_table_kinds seed, and a section holding one team from each of the league-season's other tables is a ranking; a name no pattern matches is otherwise league."
         tests:
-          - not_null
           - accepted_values:
               values: ["league", "group", "conference", "split_round", "ranking"]
       - name: competition_type
@@ -1407,7 +1432,6 @@ models:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
@@ -1419,7 +1443,6 @@ models:
         description: "{{ doc('team_logo_url') }}"
       - name: standing_rank
         description: "{{ doc('league_rank') }} Here, within its standings section."
-        tests: [not_null]
       - name: points
         description: "Accumulated points in the section."
       - name: goals_scored
@@ -1452,6 +1475,16 @@ models:
     config:
       tags: ["marts", "football"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_team_season
+          columns:
+            - team_season_sk
+            - team_sk
+            - season_sk
+            - league_sk
+            - league_code
+            - season_api_year
+            - team_name
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - team_sk
@@ -1461,37 +1494,31 @@ models:
     columns:
       - name: team_season_sk
         description: "{{ doc('team_season_sk') }}"
-        tests: [not_null, unique]
+        tests: [unique]
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
       - name: league_sk
         description: "{{ doc('league_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_league')
               field: league_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: team_name
         description: "{{ doc('team_name') }}"
-        tests: [not_null]
       - name: team_code
         description: "{{ doc('team_code') }}"
       - name: team_country
@@ -1543,6 +1570,18 @@ models:
       shots_on_goal_against_player carry its numerator and denominator, so it can be shown with its
       volume.
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_player_profile
+          columns:
+            - is_featured_season
+            - has_player_page
+            - shares_name_at_club
+            - entity_type
+            - player_season_sk
+            - player_sk
+            - season_sk
+            - league_code
+            - is_current_team
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [player_sk, season_sk]
       - dbt_utils.expression_is_true:
@@ -1574,16 +1613,13 @@ models:
 
           Exactly one row per player is true, by construction. Both that and the no-row-true case
           are asserted by tests/assert_one_featured_season_per_entity.sql.
-        tests: [not_null]
       - name: has_player_page
         description: "{{ doc('has_player_page') }}"
-        tests: [not_null]
       - name: shares_name_at_club
         description: >
           True when the player has a page and another player with a page has the same full name and
           the same current club; the page title then names the player's position. The same on every
           row of a player. Checked by tests/assert_player_shares_name_at_club.sql.
-        tests: [not_null]
       - name: season_label
         description: "The season's name as the site shows it, from dim_competition_season."
       - name: player_full_name
@@ -1645,29 +1681,25 @@ models:
           The not_null test is here because a NULL would not fail loudly on its own: it reads as
           non-club, so the player would quietly open on the wrong season.
         tests:
-          - not_null
           - accepted_values:
               values: ["club", "national"]
       - name: player_season_sk
         description: "Identity key for one player in one competition-season: a surrogate built from player_sk and season_sk. It is this row's own key, and the handle to use when a player-season needs referring to as a single thing."
-        tests: [unique, not_null]
+        tests: [unique]
       - name: player_sk
         description: "{{ doc('player_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_player')
               field: player_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: appearances
         description: "{{ doc('appearances__season_to_date') }}"
       - name: position_code
@@ -1693,7 +1725,6 @@ models:
         description: >
           True on the player's current-club row — the season holding their most recent finished
           match anywhere. Exactly one row per player is true, by construction.
-        tests: [not_null]
       - name: team_name
         description: "Affiliated club display name, from dim_team."
       - name: team_logo_url
@@ -1798,6 +1829,12 @@ models:
       sitting in more than one table section that season, where no single position would be the
       right one. group_name is kept either way.
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_fixture_standing_context
+          columns:
+            - fixture_sk
+            - team_sk
+            - is_knockout
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [fixture_sk, team_sk]
       - dbt_utils.expression_is_true:
@@ -1807,20 +1844,17 @@ models:
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('fct_fixture')
               field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: is_knockout
         description: "True when the fixture's round looks like a knockout tie rather than table play. It is a heuristic over the provider's free-text round label, matching the common shapes (round of 16, quarter-final, final, play-off), and it is false when the label is missing or unrecognised - so a false is not a promise the round has a table."
-        tests: [not_null]
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
@@ -1860,6 +1894,13 @@ models:
     config:
       tags: ["marts", "football", "competition"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_competition_season_summary
+          columns:
+            - league_code
+            - season_api_year
+            - matches_played
+            - total_goals
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season_api_year]
       - dbt_utils.expression_is_true:
@@ -1883,10 +1924,8 @@ models:
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: competition_type
         description: "{{ doc('competition_type') }}"
       - name: entity_type
@@ -1896,10 +1935,8 @@ models:
               values: ["club", "national"]
       - name: matches_played
         description: "Finished matches of the season, both scores known."
-        tests: [not_null]
       - name: total_goals
         description: "Goals scored in those matches, both sides."
-        tests: [not_null]
       - name: goals_per_match_played
         description: "Total goals divided by matches played, two decimals. A tally of the season, not the team metric of the same idea."
       - name: home_wins
@@ -1983,6 +2020,12 @@ models:
 
       A pair that has never met has no row at all.
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_head_to_head
+          columns:
+            - team_sk
+            - opponent_team_sk
+            - total_meetings
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [team_sk, opponent_team_sk]
       - dbt_utils.expression_is_true:
@@ -2006,20 +2049,17 @@ models:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: opponent_team_sk
         description: "{{ doc('opponent_team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: total_meetings
         description: "Count of finished meetings between this team and this opponent that the warehouse holds, across every competition — the number of legs behind this row. Each competition contributes the seasons its registry history window covers. Never NULL: a row exists only once the pair has met."
-        tests: [not_null]
       - name: last_meeting_result
         description: "The result of the most recent meeting between this team and this opponent, from this team's side: W, D or L."
         tests:
@@ -2109,6 +2149,29 @@ models:
     config:
       tags: ["marts", "football", "leaderboards"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_leaderboards
+          columns:
+            - player_leaderboard_sk
+            - metric_key
+            - window_type
+            - name: fixture_sk
+              where: "window_type = 'match'"
+            - name: match_leader_order
+              where: "window_type = 'match'"
+            - rank
+            - rank_order
+            - display_value
+            - name: league_leader_order
+              where: "window_type = 'season_to_date'"
+            - sort_value
+            - name: is_current_season
+              where: "window_type = 'season_to_date'"
+            - player_sk
+            - season_sk
+            - league_sk
+            - league_code
+            - season_api_year
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [player_sk, season_sk, metric_key]
           config:
@@ -2148,46 +2211,34 @@ models:
     columns:
       - name: player_leaderboard_sk
         description: "Surrogate from (player_sk, season_sk, metric_key) on season rows; from ('match', fixture_sk, player_sk, metric_key) on match rows."
-        tests: [not_null, unique]
+        tests: [unique]
       - name: metric_key
         description: "The board, a metric_catalogue metric_id: on season rows every Statistics and Rankings tab board (counts, per-90 values and percentages); on match rows the 8 count boards of the played match page's Match leaders."
         tests:
-          - not_null
           - accepted_values:
               values: ["goals_player", "assists_player", "scorer_points_player", "goals_penalty_player", "shots_on_goal_player", "passes_player", "passes_key_player", "ball_actions_player", "dribbles_attempts_player", "duels_player", "defensive_actions_player", "saves_player", "cards_yellow_player", "cards_red_player", "penalty_committed_player", "goals_per90", "assists_per90", "scorer_points_per90", "shots_per90", "shots_on_goal_per90", "passes_per90", "passes_accurate_per90", "passes_key_per90", "ball_actions_per90", "dribbles_attempts_per90", "dribbles_success_per90", "duels_per90", "duels_won_per90", "defensive_actions_per90", "tackles_per90", "interceptions_per90", "blocks_per90", "saves_per90", "fouls_per90", "offsides_per90", "goals_against_per90", "dribbles_past_per90", "passes_accuracy_player_pct", "finishing_efficiency_player_pct", "shots_on_goal_player_pct", "dribbles_success_player_pct", "duels_won_player_pct", "saves_player_pct", "contribution_player_pct", "shots_player", "duels_won_player", "fouls_player"]
       - name: window_type
         description: "Which matches the boards rank: `season_to_date`, the competition-season the row belongs to; `match`, one played match."
         tests:
-          - not_null
           - accepted_values:
               values: ["season_to_date", "match"]
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }} The played match a match row ranks; NULL on season rows."
         tests:
-          - not_null:
-              config:
-                where: "window_type = 'match'"
           - relationships:
               to: ref('fct_fixture')
               field: fixture_sk
       - name: match_leader_order
         description: "The tie-broken position on one match's board: best value, then fewer minutes, then player_sk. A board keeps positions 1 to 3. NULL on season rows."
-        tests:
-          - not_null:
-              config:
-                where: "window_type = 'match'"
       - name: rank
         description: "The player's place on the board: RANK over display_value in the board's direction, so players whose shown values are equal share a place and the next place is skipped (1, 2, 2, 4). Every ranked player on season rows; the first three positions on match rows."
-        tests: [not_null]
       - name: rank_order
         description: "The board's direction: desc ranks the most first, asc the fewest. The catalogue's direction, except the discipline boards, which rank most first by ruling."
         tests:
-          - not_null
           - accepted_values:
               values: ["asc", "desc"]
       - name: display_value
         description: "The board's value as the page shows it: a percentage to whole percent, kept as a share; a count as it is; any other number whole from 10 up and to one decimal below 10. rank ties on it."
-        tests: [not_null]
       - name: league_leader_order
         description: >
           The tie-broken position within (league_code, season_api_year) on this board. 1 is the
@@ -2197,10 +2248,6 @@ models:
           player_sk. Fewer minutes wins because the same tally in less time is the better
           performance; player_sk is a stable last resort and means nothing on its own. NULL on
           match rows.
-        tests:
-          - not_null:
-              config:
-                where: "window_type = 'season_to_date'"
       - name: board_leader_order
         description: >
           The order the league leaders appear in on this board, across every league, by the same
@@ -2215,7 +2262,6 @@ models:
           side by side can sit in different season years.
       - name: sort_value
         description: "The board's own exact value, which orders the players. FLOAT64: it holds the counts, the per-90 values and the 0-1 rates. Above zero on a most-first board."
-        tests: [not_null]
       - name: is_current_season
         description: >
           True on every row of a competition's latest season with a finished match, false on earlier
@@ -2225,37 +2271,28 @@ models:
           Per LEAGUE, not per player, so all rows of a league's latest season agree. A latest
           season whose boards are withheld has no rows, so the league then has no current season
           and the flag never moves to the season before it. NULL on match rows.
-        tests:
-          - not_null:
-              config:
-                where: "window_type = 'season_to_date'"
       - name: player_sk
         description: "{{ doc('player_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_player')
               field: player_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
       - name: league_sk
         description: "{{ doc('league_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_league')
               field: league_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: competition_group
         description: "The row's league's group in this season, from dim_competition_season: the set of leagues it is ranked alongside, such as elite. It selects the leagues on the home page's Top players board. NULL for a competition that is not a domestic league."
         tests:
@@ -2364,6 +2401,23 @@ models:
     config:
       tags: ["marts", "football", "leaderboards"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_team_leaderboards
+          columns:
+            - team_leaderboard_sk
+            - metric_key
+            - rank_order
+            - rank
+            - sort_value
+            - display_value
+            - league_leader_order
+            - is_current_season
+            - team_sk
+            - season_sk
+            - league_sk
+            - league_code
+            - season_api_year
+            - season_games_played
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [team_sk, season_sk, metric_key]
       - dbt_utils.unique_combination_of_columns:
@@ -2383,7 +2437,7 @@ models:
     columns:
       - name: team_leaderboard_sk
         description: "Surrogate from (team_sk, season_sk, metric_key)."
-        tests: [not_null, unique]
+        tests: [unique]
       - name: metric_key
         description: >
           The board, a metric_catalogue team metric_id (38 boards).
@@ -2391,7 +2445,6 @@ models:
           a smaller set is still a subset. assert_mart_team_leaderboards_all_boards_present covers
           that direction.
         tests:
-          - not_null
           - accepted_values:
               values: ["goals", "goals_per_match", "goals_against", "goals_against_per_match", "clean_sheets", "clean_sheets_pct", "goals_penalty", "shots_per_match", "shots_on_goal_per_match", "shots_inside_box_per_match", "shots_inside_box_pct", "shots_on_goal_pct", "finishing_efficiency_pct", "shots_on_goal_against_per_match", "shots_on_goal_difference_per_match", "passes_per_match", "passes_accurate_per_match", "passes_accuracy_pct", "passes_key_per_match", "passes_share_pct", "dribbles_attempts_per_match", "dribbles_success_per_match", "dribbles_success_pct", "duels_per_match", "duels_won_per_match", "duels_won_pct", "defensive_actions_per_match", "tackles_per_match", "interceptions_per_match", "blocks_per_match", "saves_per_match", "saves_pct", "corners_per_match", "corners_against_per_match", "cards_yellow", "cards_red", "fouls_per_match", "offsides_per_match"]
       - name: rank_order
@@ -2401,18 +2454,14 @@ models:
           asc — except the discipline boards, most first by ruling. A page says "fewest first"
           beside an asc board from this column and computes nothing.
         tests:
-          - not_null
           - accepted_values:
               values: ["asc", "desc"]
       - name: rank
         description: "The team's place on the board: RANK over display_value in its rank_order, so teams whose shown values are equal share a place and the next place is skipped (1, 2, 2, 4). Every ranked team."
-        tests: [not_null]
       - name: sort_value
         description: "The board's own exact value, which orders the teams, in the metric's own unit: a per-match rate, a share in 0-1, or a season total. Above 0 on a desc board; 0 is a valid top row on an asc board."
-        tests: [not_null]
       - name: display_value
         description: "The board's value as the page shows it: a percentage to whole percent, kept as a share; a count as it is; any other number whole from 10 up and to one decimal below 10. rank ties on it."
-        tests: [not_null]
       - name: league_leader_order
         description: >
           The tie-broken position within (league_code, season_api_year) on this board. 1 is the
@@ -2421,7 +2470,6 @@ models:
           leaders share it and a league can hold several 1s. Ties break on team_sk, which carries no
           sporting meaning and exists only to make the order stable; there is no criterion that
           separates two teams on an equal per-match rate.
-        tests: [not_null]
       - name: board_leader_order
         description: >
           The order the league leaders appear in on this board, across every league, by the same
@@ -2440,34 +2488,28 @@ models:
           "is this the season the site is currently showing for this competition" as a served fact,
           so a consumer filters on it instead of choosing a season itself. Per LEAGUE, not per team,
           so every row of a league agrees.
-        tests: [not_null]
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
       - name: league_sk
         description: "{{ doc('league_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_league')
               field: league_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: competition_group
         description: "The row's league's group in this season, from dim_competition_season: the set of leagues it is ranked alongside, such as elite. It selects the leagues on the home page's Top teams board. NULL for a competition that is not a domestic league."
         tests:
@@ -2481,7 +2523,6 @@ models:
         description: "{{ doc('team_logo_url') }}"
       - name: season_games_played
         description: "Finished games behind the ranked value this competition-season. Always >= 1: a team ranks from its first finished game; there is no games floor."
-        tests: [not_null]
 
   - name: mart_team_market_value
     description: >
@@ -2493,11 +2534,17 @@ models:
       criticality: "medium"
     config:
       tags: ["marts", "football", "market_value", "wc"]
+    tests:
+      - not_null_columns:
+          name: not_null_columns_mart_team_market_value
+          columns:
+            - team_sk
+            - league_code
+            - team_name
     columns:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - unique
           - relationships:
               to: ref('dim_team')
@@ -2505,12 +2552,10 @@ models:
       - name: league_code
         description: "{{ doc('league_code') }} Always WC here: the mart is the World Cup squad-value view."
         tests:
-          - not_null
           - accepted_values:
               values: ["WC"]
       - name: team_name
         description: "{{ doc('team_name') }}"
-        tests: [not_null]
       - name: as_of_date
         description: "{{ doc('as_of_date') }}"
       - name: market_value_eur
@@ -2545,6 +2590,18 @@ models:
     config:
       tags: ["marts", "football", "fixtures"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_next_matchday
+          columns:
+            - fixture_sk
+            - league_code
+            - season_api_year
+            - round_name
+            - kickoff_local
+            - kickoff_zone_label
+            - fixture_date
+            - is_match_that_matters
+            - competition_order
       - dbt_utils.expression_is_true:
           expression: "status_short in ('NS', 'TBD')"
           name: next_matchday_is_scheduled
@@ -2555,20 +2612,16 @@ models:
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
         tests:
-          - not_null
           - unique
           - relationships:
               to: ref('fct_fixture')
               field: fixture_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: round_name
         description: "{{ doc('round_name') }} One value per competition in this table: the round that is the competition's next matchday."
-        tests: [not_null]
       - name: round_label_i18n_key
         description: "The copy key that names the round the way its competition does (int_round_names). NULL for a round of an earlier season no name covers."
       - name: round_number
@@ -2579,13 +2632,10 @@ models:
         description: "{{ doc('kickoff_datetime') }}"
       - name: kickoff_local
         description: "The kick-off on the clock of the venue's time zone, as a date and time with no offset; the zone of the competition's country when the fixture has no venue, UTC when neither has a zone."
-        tests: [not_null]
       - name: kickoff_zone_label
         description: "The label printed beside kickoff_local: the zone's abbreviation on that date (CET in winter, CEST in summer), `UTC+N` where the zone has none, `UTC` for a fixture with no zone."
-        tests: [not_null]
       - name: fixture_date
         description: "{{ doc('fixture_date') }}"
-        tests: [not_null]
       - name: status_short
         description: "{{ doc('status_short') }}"
       - name: home_team_sk
@@ -2603,13 +2653,11 @@ models:
       - name: is_match_that_matters
         description: "True on at most one fixture per competition: the one of the matchday whose two teams have the lowest sum of table positions, ties to the earlier kickoff then fixture_sk. A position is a team's rank in the one standings section it belongs to that season; where either side has none (a knockout round, a split season) no fixture of that competition is flagged."
         tests:
-          - not_null
           - accepted_values:
               values: [true, false]
               quote: false
       - name: competition_order
         description: "The place of this fixture's competition in the order the competitions are shown, 1 first; the same on every row of a competition. Ordered by the day the competition's matchday starts, then its region rank (Europe first), then its earliest kick-off, then league_code."
-        tests: [not_null]
 
   - name: mart_home_rotation
     description: >
@@ -2630,6 +2678,18 @@ models:
     config:
       tags: ["marts", "football", "home"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_home_rotation
+          columns:
+            - league_code
+            - board_role
+            - slot
+            - competition_group
+            - slot_weight
+            - is_fallback_slot
+            - season_api_year
+            - season_label
+            - finished_matches
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, board_role]
       - dbt_utils.expression_is_true:
@@ -2639,37 +2699,28 @@ models:
       - name: league_code
         description: "{{ doc('league_code') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_league')
               field: league_code
       - name: board_role
         description: "'current' for the league's latest season with a finished match, 'fallback' for its latest completed season."
         tests:
-          - not_null
           - accepted_values:
               values: ["current", "fallback"]
       - name: slot
         description: "The slot the league belongs to in this row's season, from the home_rotation_slots seed."
-        tests: [not_null]
       - name: competition_group
         description: "The league's competition group in this row's season."
-        tests: [not_null]
       - name: slot_weight
         description: "The slot's weight in the draw; the same on every row of a slot."
-        tests: [not_null]
       - name: is_fallback_slot
         description: "True on the rows of the slot shown, in its last completed season, when no slot is in season."
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: season_label
         description: "The season as the site names it, such as 2025/26 or 2026, which a board shown from a completed season says in its intro."
-        tests: [not_null]
       - name: finished_matches
         description: "Finished matches of that season, both scores known."
-        tests: [not_null]
       - name: is_in_season
         description: "On a 'current' row, whether the season has at least three finished matches; NULL on a 'fallback' row."
       - name: slot_is_in_season
@@ -2702,6 +2753,33 @@ models:
     config:
       tags: ["marts", "football", "fixtures"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_competition_fixtures
+          columns:
+            - fixture_sk
+            - league_code
+            - season_api_year
+            - round_name
+            - round_sequence
+            - kickoff_datetime
+            - kickoff_local
+            - kickoff_zone_label
+            - fixture_date
+            - status_short
+            - is_played
+            - result_needs_research
+            - home_team_sk
+            - home_team_name
+            - away_team_sk
+            - away_team_name
+            - fixture_slug
+            - is_next_round
+            - is_last_round
+            - is_match_that_matters
+            - fixture_order
+            - kickoff_order
+            - is_home_team_next_match
+            - is_away_team_next_match
       - dbt_utils.expression_is_true:
           expression: "not is_played or (goals_home is not null and goals_away is not null)"
           name: competition_fixtures_played_has_a_score
@@ -2742,22 +2820,18 @@ models:
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
         tests:
-          - not_null
           - unique
           - relationships:
               to: ref('fct_fixture')
               field: fixture_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: season_label
         description: "The season's name as the site shows it, from dim_competition_season."
       - name: round_name
         description: "{{ doc('round_name') }}"
-        tests: [not_null]
       - name: round_label_i18n_key
         description: "The copy key that names the round the way its competition does (int_round_names). NULL for a round of an earlier season no name covers."
       - name: round_number
@@ -2768,26 +2842,19 @@ models:
         description: "{{ doc('round_order') }}"
       - name: round_sequence
         description: "The round's rank among the competition-season's rounds, ordered by each round's first kick-off, 1 first. A postponed match keeps its round, so a match played late does not move its round."
-        tests: [not_null]
       - name: kickoff_datetime
         description: "{{ doc('kickoff_datetime') }}"
-        tests: [not_null]
       - name: kickoff_local
         description: "The kick-off on the clock of the venue's time zone, as a date and time with no offset; the zone of the competition's country when the fixture has no venue, UTC when neither has a zone."
-        tests: [not_null]
       - name: kickoff_zone_label
         description: "The label printed beside kickoff_local: the zone's abbreviation on that date (CET in winter, CEST in summer), `UTC+N` where the zone has none, `UTC` for a fixture with no zone."
-        tests: [not_null]
       - name: fixture_date
         description: "{{ doc('fixture_date') }}"
-        tests: [not_null]
       - name: status_short
         description: "{{ doc('status_short') }}"
-        tests: [not_null]
       - name: is_played
         description: "True when the fixture has a result: a finished leg in int_legs__team_match, which counts full time, extra time, penalties and an awarded result. A played fixture carries both scores."
         tests:
-          - not_null
           - accepted_values:
               values: [true, false]
               quote: false
@@ -2812,17 +2879,14 @@ models:
               field: team_sk
       - name: result_needs_research
         description: "{{ doc('result_needs_research') }}"
-        tests: [not_null]
       - name: home_team_sk
         description: "{{ doc('home_team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: home_team_name
         description: "The home team's display name from dim_team. Never NULL."
-        tests: [not_null]
       - name: home_team_slug
         description: "The home team's permanent URL segment from dim_team."
       - name: home_team_logo_url
@@ -2834,13 +2898,11 @@ models:
       - name: away_team_sk
         description: "{{ doc('away_team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: away_team_name
         description: "The away team's display name from dim_team. Never NULL."
-        tests: [not_null]
       - name: away_team_slug
         description: "The away team's permanent URL segment from dim_team."
       - name: away_team_logo_url
@@ -2851,47 +2913,40 @@ models:
         description: "{{ doc('team_country') }} Here, the away team's."
       - name: fixture_slug
         description: "The match's permanent URL segment: the kick-off date, the home team's slug, -vs-, the away team's slug, e.g. YYYY-MM-DD-bayern-munchen-vs-1-fc-union-berlin. Present on every row: both teams resolve on dim_team, whose slug is never null."
-        tests: [not_null]
       - name: is_next_round
         description: "True on every fixture, played or not, of the round mart_next_matchday serves as the competition's next matchday; false on every other row, including every row of a competition with no upcoming fixture."
         tests:
-          - not_null
           - accepted_values:
               values: [true, false]
               quote: false
       - name: is_last_round
         description: "True on every played fixture of the competition's last matchday: the latest round, by round_sequence, with a played fixture in the season of the competition's next matchday. A round still in progress carries this flag on its played fixtures and is_next_round on all of them; an unplayed fixture is never flagged; a competition with no upcoming fixture has no current season and no flagged row."
         tests:
-          - not_null
           - accepted_values:
               values: [true, false]
               quote: false
       - name: is_match_that_matters
         description: "mart_next_matchday's flag on the one fixture of the next round whose two teams have the lowest sum of table positions; false on every other row."
         tests:
-          - not_null
           - accepted_values:
               values: [true, false]
               quote: false
       - name: fixture_order
         description: "The reading order of the competition-season's fixtures, 1 first: rounds in their sequence, and within a round by the kick-off instant. Consumers render rows in this order and sort nothing."
-        tests: [not_null]
       - name: kickoff_order
         description: "The match's place among all matches of every competition by kick-off instant, 1 first. A list holding matches of several competitions renders them in this order."
-        tests: [not_null, unique]
+        tests: [unique]
       - name: venue_name
         description: "The stadium the match is played in, as the provider names it; empty when the provider names none."
       - name: is_home_team_next_match
         description: "True when this is the home team's next match: its earliest match not yet started (status NS or TBD, kick-off after the build), in any competition. A team has at most one."
         tests:
-          - not_null
           - accepted_values:
               values: [true, false]
               quote: false
       - name: is_away_team_next_match
         description: "True when this is the away team's next match: its earliest match not yet started (status NS or TBD, kick-off after the build), in any competition. A team has at most one."
         tests:
-          - not_null
           - accepted_values:
               values: [true, false]
               quote: false
@@ -2969,6 +3024,15 @@ models:
     config:
       tags: ["marts", "football", "fixtures"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_match_days
+          columns:
+            - fixture_sk
+            - league_code
+            - match_day
+            - is_utc_day
+            - day_row_order
+            - is_opening_day
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [match_day, league_code, day_row_order]
           name: match_days_row_order_unique_per_day_and_competition
@@ -2979,30 +3043,24 @@ models:
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('mart_competition_fixtures')
               field: fixture_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: match_day
         description: "A day the match falls on in one of the site's time zones, one of the Matches page's days: its UTC kick-off date, or the date of its kick-off 12 hours earlier or 14 hours later."
-        tests: [not_null]
       - name: is_utc_day
         description: "True on the row of the match's UTC kick-off date, the day the page shows it on without a time zone; false on the neighbouring days only some zones put it on."
         tests:
-          - not_null
           - accepted_values:
               values: [true, false]
               quote: false
       - name: day_row_order
         description: "The match's place among its competition's matches that day, 1 first, by kick-off, the neighbouring days' matches included. Consumers render a competition's rows in this order and sort nothing."
-        tests: [not_null]
       - name: is_opening_day
         description: "True on every row of the day the Matches page opens on: the build day when a match falls on it by UTC, else the next day one does. False on every other row."
         tests:
-          - not_null
           - accepted_values:
               values: [true, false]
               quote: false
@@ -3024,6 +3082,14 @@ models:
       ranks, having no honest place in either. upcoming_order and result_order give the same
       order across all of the team's competitions, for a list that mixes them.
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_team_fixtures
+          columns:
+            - team_sk
+            - fixture_sk
+            - league_code
+            - kickoff_local
+            - kickoff_zone_label
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [team_sk, fixture_sk]
       # a result-leg row always carries its perspective result, and the ranked
@@ -3057,20 +3123,17 @@ models:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('fct_fixture')
               field: fixture_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: opponent_team_sk
         description: "{{ doc('opponent_team_sk') }}"
         tests:
@@ -3088,10 +3151,8 @@ models:
         description: "{{ doc('kickoff_datetime') }}"
       - name: kickoff_local
         description: "The kick-off on the clock of the venue's time zone, as a date and time with no offset; the zone of the competition's country when the fixture has no venue, UTC when neither has a zone."
-        tests: [not_null]
       - name: kickoff_zone_label
         description: "The label printed beside kickoff_local: the zone's abbreviation on that date (CET in winter, CEST in summer), `UTC+N` where the zone has none, `UTC` for a fixture with no zone."
-        tests: [not_null]
       - name: round_name
         description: "{{ doc('round_name') }}"
       - name: status_short
@@ -3134,13 +3195,21 @@ models:
     config:
       tags: ["marts", "football", "roster"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_roster
+          columns:
+            - player_team_season_sk
+            - team_sk
+            - player_sk
+            - league_code
+            - season_api_year
+            - entity_type
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [team_sk, league_code, season_api_year, player_sk]
     columns:
       - name: player_team_season_sk
         description: "Surrogate carried from dim_player_team_season_mapping (player, team, league_code, season)."
         tests:
-          - not_null
           - unique
           - relationships:
               to: ref('dim_player_team_season_mapping')
@@ -3148,23 +3217,19 @@ models:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: player_sk
         description: "{{ doc('player_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_player')
               field: player_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }} Here it is the roster season, always present: it anchors the grain even when season_sk is null."
-        tests: [not_null]
       - name: season_sk
         description: "{{ doc('season_sk') }} Nullable here: a roster season with no competition-season row."
         tests:
@@ -3176,7 +3241,6 @@ models:
       - name: entity_type
         description: "{{ doc('entity_type') }} Always club here: the mart is filtered to club competitions."
         tests:
-          - not_null
           - accepted_values:
               values: ["club"]
       - name: player_name
@@ -3214,6 +3278,19 @@ models:
     config:
       tags: ["marts", "football", "benchmark"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_team_competition_benchmarks
+          columns:
+            - team_benchmark_sk
+            - team_sk
+            - season_sk
+            - league_sk
+            - league_code
+            - season_api_year
+            - metric_key
+            - metric_value
+            - team_count
+            - rank
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [team_sk, season_sk, metric_key]
       - dbt_utils.expression_is_true:
@@ -3222,34 +3299,29 @@ models:
     columns:
       - name: team_benchmark_sk
         description: "Surrogate from (team_sk, season_sk, metric_key)."
-        tests: [not_null, unique]
+        tests: [unique]
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
       - name: league_sk
         description: "{{ doc('league_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_league')
               field: league_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: round_stage_kind
         description: "{{ doc('benchmark_round_stage_kind') }}"
         tests:
@@ -3258,12 +3330,10 @@ models:
       - name: metric_key
         description: "The benchmarked metric — a metric_catalogue team metric_id (the benchmark metric set)."
         tests:
-          - not_null
           - accepted_values:
               values: ["goals_per_match", "goals_against_per_match", "clean_sheets", "clean_sheets_pct", "shots_per_match", "shots_on_goal_pct", "shots_inside_box_pct", "shots_inside_box_per_match", "shots_on_goal_per_match", "shots_on_goal_against_per_match", "shots_on_goal_difference_per_match", "finishing_efficiency_pct", "duels_per_match", "duels_won_per_match", "duels_won_pct", "defensive_actions_per_match", "tackles_per_match", "interceptions_per_match", "blocks_per_match", "passes_per_match", "passes_accurate_per_match", "passes_accuracy_pct", "passes_share_pct", "passes_key_per_match", "dribbles_attempts_per_match", "dribbles_success_per_match", "dribbles_success_pct", "corners_per_match", "corners_against_per_match", "free_kicks_per_match", "fouls_per_match", "offsides_per_match", "saves_per_match", "saves_pct", "cards_yellow", "cards_red"]
       - name: metric_value
         description: "The team's season-to-date value for this metric (always present — null values are not ranked)."
-        tests: [not_null]
       - name: league_mean
         description: "Mean team value this league-season (the 'league average'; skew-sensitive)."
       - name: league_median
@@ -3274,10 +3344,8 @@ models:
         description: "75th-percentile team value (distribution spread)."
       - name: team_count
         description: "N — teams ranked for this metric this league-season."
-        tests: [not_null]
       - name: rank
         description: "Rank by the metric's catalogue direction (lower_better: 1 = lowest value, otherwise 1 = highest), k of team_count; tied values share a rank."
-        tests: [not_null]
       - name: vs_median_delta
         description: "value - league_median."
       - name: team_name
@@ -3306,6 +3374,24 @@ models:
     config:
       tags: ["marts", "football", "benchmark"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_player_competition_benchmarks
+          columns:
+            - player_benchmark_sk
+            - player_sk
+            - season_sk
+            - league_sk
+            - league_code
+            - season_api_year
+            - position_group
+            - metric_key
+            - metric_value
+            - peer_count
+            - rank_best_first
+            - position_player_count
+            - rank
+            - percentile
+            - vs_median_delta
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [player_sk, season_sk, position_group, metric_key]
       - dbt_utils.expression_is_true:
@@ -3329,49 +3415,41 @@ models:
     columns:
       - name: player_benchmark_sk
         description: "Surrogate from (player_sk, season_sk, position_group, metric_key)."
-        tests: [not_null, unique]
+        tests: [unique]
       - name: player_sk
         description: "{{ doc('player_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_player')
               field: player_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
       - name: league_sk
         description: "{{ doc('league_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_league')
               field: league_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: position_group
         description: "The peer pool — GK, DEF or ATT from the match-time position_code; a midfielder's season role DM, CM or AM, or MID for a midfielder without one."
         tests:
-          - not_null
           - accepted_values:
               values: ["GK", "DEF", "DM", "CM", "AM", "MID", "ATT"]
       - name: metric_key
         description: "The benchmarked metric — a metric_catalogue player metric_id."
         tests:
-          - not_null
           - accepted_values:
               values: ["shots_per90", "shots_on_goal_player_pct", "fouls_per90", "offsides_per90", "goals_against_per90", "goals_per90", "assists_per90", "scorer_points_per90", "shots_on_goal_per90", "passes_key_per90", "dribbles_success_per90", "passes_per90", "ball_actions_per90", "tackles_per90", "interceptions_per90", "blocks_per90", "defensive_actions_per90", "duels_won_per90", "saves_per90", "passes_accuracy_player_pct", "duels_won_player_pct", "dribbles_success_player_pct", "finishing_efficiency_player_pct", "saves_player_pct"]
       - name: metric_value
         description: "The player's in-position value for this metric (always present — null values are not ranked)."
-        tests: [not_null]
       - name: metric_numerator
         description: >
           The count behind a RATIO metric's percentage — duels_won_player for duels_won_player_pct, for example
@@ -3394,13 +3472,10 @@ models:
         description: "75th-percentile peer value (distribution spread)."
       - name: peer_count
         description: "N — players ranked for this metric in this league-season-position."
-        tests: [not_null]
       - name: rank_best_first
         description: "Rank by the metric's catalogue direction: 1 is the best value, the lowest on a lower_better metric. The rank the Player page shows, k of peer_count."
-        tests: [not_null]
       - name: position_player_count
         description: "Players who entered this league-season-position, whatever the metric: the count the explainer states."
-        tests: [not_null]
       - name: season_label
         description: "The season's name as the site shows it, from dim_competition_season."
       - name: page_tab
@@ -3412,13 +3487,10 @@ models:
         description: "The competition's place in the tab's filter, domestic league first. NULL when page_tab is."
       - name: rank
         description: "Rank by value desc (1 = highest), k of peer_count. Positional — orient with the catalogue direction at display."
-        tests: [not_null]
       - name: percentile
         description: "percent_rank by value asc in [0, 1] — fraction of peers strictly below this value (0 = lowest or tied-lowest, ~1 = top). Direction-agnostic; orient at display."
-        tests: [not_null]
       - name: vs_median_delta
         description: "value - peer_median (always present — both inputs are non-null)."
-        tests: [not_null]
       - name: minutes
         description: "Minutes played in the position this season (the sample behind the value)."
       - name: appearances
@@ -3443,6 +3515,14 @@ models:
     config:
       tags: ["marts", "football", "player"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_player_window_metrics
+          columns:
+            - player_sk
+            - page_tab
+            - metric_key
+            - is_card
+            - is_comparison
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [player_sk, page_tab, metric_key]
       - dbt_utils.expression_is_true:
@@ -3452,14 +3532,12 @@ models:
       - name: player_sk
         description: "{{ doc('player_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_player')
               field: player_sk
       - name: page_tab
         description: "club or national_team."
         tests:
-          - not_null
           - accepted_values:
               values: ["club", "national_team"]
       - name: team_sk
@@ -3471,15 +3549,12 @@ models:
       - name: metric_key
         description: "A metric_catalogue player metric_id."
         tests:
-          - not_null
           - accepted_values:
               values: ["appearances", "minutes_per_appearance", "goals_player", "assists_player", "goals_against_player", "cards_yellow_player", "cards_red_player", "saves_per90", "saves_player_pct", "goals_against_per90", "passes_per90", "ball_actions_per90", "passes_accuracy_player_pct", "goals_per90", "assists_per90", "scorer_points_per90", "shots_per90", "shots_on_goal_per90", "shots_on_goal_player_pct", "passes_key_per90", "finishing_efficiency_player_pct", "dribbles_success_per90", "dribbles_success_player_pct", "duels_won_per90", "duels_won_player_pct", "defensive_actions_per90", "tackles_per90", "interceptions_per90", "blocks_per90", "fouls_per90", "offsides_per90"]
       - name: is_card
         description: "True on a metric the tab's six cards show."
-        tests: [not_null]
       - name: is_comparison
         description: "True on a metric the Compared with last season block shows."
-        tests: [not_null]
       - name: minutes
         description: "Minutes the player played in the tab's window."
       - name: minutes_prev_season
@@ -3503,6 +3578,15 @@ models:
     config:
       tags: ["marts", "football", "team"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_team_page_window_metrics
+          columns:
+            - team_sk
+            - metric_key
+            - is_card
+            - is_comparison
+            - matches
+            - wins
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [team_sk, metric_key]
       - dbt_utils.expression_is_true:
@@ -3521,28 +3605,22 @@ models:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: metric_key
         description: "A metric_catalogue team metric_id."
         tests:
-          - not_null
           - accepted_values:
               values: ["goals", "goals_against", "cards_yellow", "cards_red", "goals_per_match", "goals_against_per_match", "clean_sheets_pct", "shots_per_match", "shots_on_goal_pct", "shots_inside_box_pct", "shots_inside_box_per_match", "shots_on_goal_per_match", "shots_on_goal_against_per_match", "shots_on_goal_difference_per_match", "finishing_efficiency_pct", "duels_per_match", "duels_won_per_match", "duels_won_pct", "defensive_actions_per_match", "tackles_per_match", "interceptions_per_match", "blocks_per_match", "passes_per_match", "passes_accurate_per_match", "passes_accuracy_pct", "passes_share_pct", "passes_key_per_match", "dribbles_attempts_per_match", "dribbles_success_per_match", "dribbles_success_pct", "corners_per_match", "corners_against_per_match", "free_kicks_per_match", "fouls_per_match", "offsides_per_match", "saves_per_match", "saves_pct"]
       - name: is_card
         description: "True on a This season card held as a row: goals, goals against, yellow cards and red cards."
-        tests: [not_null]
       - name: is_comparison
         description: "True on a metric of the Compared with last season block."
-        tests: [not_null]
       - name: matches
         description: "The team's finished matches this season, in every club competition, a forfeit included."
-        tests: [not_null]
       - name: wins
         description: "{{ doc('wins') }} This season, in every club competition, a forfeit included."
-        tests: [not_null]
       - name: matches_prev_season
         description: "The team's finished matches over the whole of last season, in every club competition. NULL with no match last season."
       - name: league_codes
@@ -3564,6 +3642,20 @@ models:
     config:
       tags: ["marts", "football", "player"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_player_squad_benchmarks
+          columns:
+            - squad_sk
+            - page_tab
+            - team_sk
+            - player_sk
+            - minutes
+            - metric_key
+            - metric_value
+            - squad_player_count
+            - squad_median
+            - rank
+            - has_squad_filter
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [squad_sk, player_sk, metric_key]
       - dbt_utils.expression_is_true:
@@ -3572,17 +3664,14 @@ models:
     columns:
       - name: squad_sk
         description: "The squad's key, from its tab, team and anchor season."
-        tests: [not_null]
       - name: page_tab
         description: "club or national_team."
         tests:
-          - not_null
           - accepted_values:
               values: ["club", "national_team"]
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
@@ -3595,34 +3684,26 @@ models:
       - name: player_sk
         description: "{{ doc('player_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_player')
               field: player_sk
       - name: minutes
         description: "Minutes the player played for the team in the window."
-        tests: [not_null]
       - name: metric_key
         description: "A metric_catalogue player metric_id."
         tests:
-          - not_null
           - accepted_values:
               values: ["passes_per90", "ball_actions_per90", "passes_accuracy_player_pct", "goals_per90", "assists_per90", "scorer_points_per90", "shots_per90", "shots_on_goal_per90", "shots_on_goal_player_pct", "passes_key_per90", "finishing_efficiency_player_pct", "dribbles_success_per90", "dribbles_success_player_pct", "duels_won_per90", "duels_won_player_pct", "defensive_actions_per90", "tackles_per90", "interceptions_per90", "blocks_per90", "fouls_per90", "offsides_per90"]
       - name: metric_value
         description: "The player's value for the team in the window."
-        tests: [not_null]
       - name: squad_player_count
         description: "Players in the squad who reached the floor: the count the explainer states."
-        tests: [not_null]
       - name: squad_median
         description: "The median of the squad's values on this metric."
-        tests: [not_null]
       - name: rank
         description: "Rank from the highest value to the lowest, whatever the metric's direction."
-        tests: [not_null]
       - name: has_squad_filter
         description: "True on a row of a player whose page shows this squad: an outfield player, on their own team and window."
-        tests: [not_null]
 
   - name: mart_player_career
     description: >
@@ -3638,6 +3719,14 @@ models:
       matchday squad at least once. `appearances` counts only matches actually PLAYED, so 0 is
       legitimate and the row is kept.
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_player_career
+          columns:
+            - player_career_sk
+            - player_sk
+            - team_sk
+            - season_sk
+            - league_code
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - player_sk
@@ -3664,31 +3753,27 @@ models:
     columns:
       - name: player_career_sk
         description: "Surrogate key — generate_surrogate_key(player_sk, team_sk, season_sk)."
-        tests: [not_null, unique]
+        tests: [unique]
       - name: player_sk
         description: "{{ doc('player_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_player')
               field: player_sk
       - name: team_sk
         description: "{{ doc('team_sk') }} Here it is the club, or national team, the player turned out for that competition-season."
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: entity_type
         description: "{{ doc('entity_type') }}"
         tests:
@@ -3751,6 +3836,13 @@ models:
     config:
       tags: ["marts", "football", "team"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_team_competitions
+          columns:
+            - team_sk
+            - league_code
+            - season_api_year
+            - competition_order
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [team_sk, league_code, season_api_year]
       - dbt_utils.expression_is_true:
@@ -3763,16 +3855,13 @@ models:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: competition_type
         description: "{{ doc('competition_type') }}"
       - name: entity_type
@@ -3825,7 +3914,6 @@ models:
               values: ["through", "knocked_out", "winners"]
       - name: competition_order
         description: "The row's place in the team's season: the domestic league, then the domestic cups, then the domestic super cup, then every other competition, each group by its latest match first."
-        tests: [not_null]
 
   - name: mart_team_index
     description: >
@@ -3851,6 +3939,17 @@ models:
     config:
       tags: ["marts", "football", "team"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_team_index
+          columns:
+            - team_sk
+            - team_name
+            - team_slug
+            - name: team_country
+              where: "not country_needs_research"
+            - country_needs_research
+            - national_teams_first
+            - entity_type
       - dbt_utils.expression_is_true:
           expression: "(cup_points is null) = (top_club_rank is null) and coalesce(cup_points > 0 and top_club_rank >= 1, true)"
           name: team_index_top_club_rank_exactly_with_cup_points
@@ -3876,24 +3975,19 @@ models:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - unique
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: team_name
         description: "{{ doc('team_name') }}"
-        tests: [not_null]
       - name: team_slug
         description: "{{ doc('team_slug') }}"
-        tests: [not_null]
       - name: team_logo_url
         description: "{{ doc('team_logo_url') }}"
       - name: team_country
         description: "{{ doc('team_country') }}"
         tests:
-          - not_null:
-              where: "not country_needs_research"
           - dbt_utils.relationships_where:
               to: ref('dim_country')
               field: country_name
@@ -3901,7 +3995,6 @@ models:
               to_condition: "confederation is null"
       - name: country_needs_research
         description: "{{ doc('country_needs_research') }}"
-        tests: [not_null]
       - name: region_key
         description: "The team's region: its country's confederation, from dim_country. NULL only for a team whose country belongs to no confederation."
         tests:
@@ -3947,11 +4040,9 @@ models:
         description: "The furthest round at the region's latest finished championship, on the same scale; NULL when the team was not there."
       - name: national_teams_first
         description: "True from the first match day of a World Cup or championship to the day after its final: the page shows national teams first."
-        tests: [not_null]
       - name: entity_type
         description: "{{ doc('entity_type') }}"
         tests:
-          - not_null
           - accepted_values:
               values: ["club", "national"]
 
@@ -3974,6 +4065,19 @@ models:
     config:
       tags: ["marts", "football", "player"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_player_index
+          columns:
+            - player_sk
+            - league_code
+            - player_name
+            - nation_order
+            - is_national_team_regular
+            - club_minutes_this_season
+            - order_in_nation
+            - is_hub_shown
+            - is_hub_shown_in_position
+            - has_nation_page
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [player_nationality, order_in_nation]
       - dbt_utils.unique_combination_of_columns:
@@ -4002,7 +4106,6 @@ models:
       - name: player_sk
         description: "{{ doc('player_sk') }}"
         tests:
-          - not_null
           - unique
           - relationships:
               to: ref('dim_player')
@@ -4010,13 +4113,11 @@ models:
       - name: league_code
         description: "The competition of the season the player's page opens on."
         tests:
-          - not_null
           - relationships:
               to: ref('dim_league')
               field: league_code
       - name: player_name
         description: "{{ doc('player_name') }}"
-        tests: [not_null]
       - name: player_photo_url
         description: "{{ doc('player_photo_url') }}"
       - name: position_group
@@ -4051,14 +4152,12 @@ models:
         description: "The place of the nation's national team in the world, from mart_team_index. NULL when the nation has no team there."
       - name: nation_order
         description: "The place of the player's nation among the nations: by national_team_rank, then the nations without one A to Z, then no nationality last. One value per nation."
-        tests: [not_null]
       - name: national_team_minutes
         description: "The player's minutes for his nation's national team since 1 July 2025. NULL when he has not played for it in that time."
       - name: national_team_match_minutes
         description: "The national team's own minutes over its matches with player data since 1 July 2025: 90 a match, 120 after extra time. NULL when the player has not played for it in that time."
       - name: is_national_team_regular
         description: "True when the player played at least a third of his national team's minutes since 1 July 2025."
-        tests: [not_null]
       - name: current_club_team_sk
         description: "The club of the player's latest club match. NULL when he has played no club football."
         tests:
@@ -4071,7 +4170,6 @@ models:
         description: "That club's place in mart_team_index.club_order. NULL without a club."
       - name: club_minutes_this_season
         description: "The player's minutes in club competitions this season, the season his page opens on and the other club competitions of the same season."
-        tests: [not_null]
       - name: award
         description: "ballon_dor or yashin_trophy when the player is a nominee of that award's latest edition; yashin_trophy when he is a nominee of both. NULL otherwise."
         tests:
@@ -4090,7 +4188,6 @@ models:
         description: "The player's place in his World's best list: club_order, then award_placing, then name. NULL outside the lists."
       - name: order_in_nation
         description: "The player's place in his nation's group: the national team's regulars by national_team_minutes, then club_order, players with no club last, then club_minutes_this_season, then name."
-        tests: [not_null]
       - name: nation_slug
         description: "The address of the nation's page: the key of the country of his nationality in dim_country, lower-case letters and hyphens. NULL without a nationality."
         tests:
@@ -4099,13 +4196,10 @@ models:
               field: country_key
       - name: is_hub_shown
         description: "True when the Players page shows the player under his nation with no position chosen: a regular of its national team, or one of its first 10 other players by order_in_nation."
-        tests: [not_null]
       - name: is_hub_shown_in_position
         description: "True when the Players page shows the player under his nation with his position chosen: a regular, or one of the first 10 other players of that position by order_in_nation. False without a position."
-        tests: [not_null]
       - name: has_nation_page
         description: "True when the player's nation has more players than the Players page shows of it, so it has its own page at nation_slug. False for the players with no nationality. One value per nation."
-        tests: [not_null]
 
   - name: mart_competition_research_list
     description: >
@@ -4116,20 +4210,28 @@ models:
       row per correction the provider no longer needs. A value the provider has corrected itself
       passes its check, and its row leaves the list. The research routine reads
       it; no page does. Grain: item_key.
+    tests:
+      - not_null_columns:
+          name: not_null_columns_mart_competition_research_list
+          columns:
+            - item_key
+            - check_name
+            - seed
+            - league_code
+            - season_api_year
+            - is_current_season
     columns:
       - name: item_key
         description: "The row's key, its parts separated by a space. It holds check_name, seed, and the correction's key or the fixture id. A line-up team, a misfiled line or a withheld team-season adds the team id."
-        tests: [unique, not_null]
+        tests: [unique]
       - name: check_name
         description: "What failed: result_withheld, goals_not_reconciled, scorer_withheld, assist_withheld, cards_withheld, lineup_goals_withheld, misfiled_team_withheld (a line filed under a team that did not play the match, left out of the facts until a fixture_team_id_overrides row files it under the right team), player_team_withheld (a player's stat line and events name different teams and nothing decides which is right; both are left out of the facts until a fixture_lineup_corrections row names his team), lineup_duplicate_withheld (a team's line-up stored twice with different content, so that team has no sheet; seed none), null_key_line_withheld (a statistics line or a line-up came with no team id and a team of the match lacks a value it could have given; seed none), team_season_off_standings (a team-season whose results disagree with the provider's standings, so its values are blank; seed none), or correction_no_longer_needed (the provider's own data now carries the row's corrected values, and the row is to be removed)."
         tests:
-          - not_null
           - accepted_values:
               values: ["result_withheld", "goals_not_reconciled", "scorer_withheld", "assist_withheld", "cards_withheld", "lineup_goals_withheld", "misfiled_team_withheld", "player_team_withheld", "team_season_off_standings", "lineup_duplicate_withheld", "null_key_line_withheld", "correction_no_longer_needed"]
       - name: seed
         description: "The correction seed that fixes the row, or that holds the correction no longer needed. none where no seed fixes it: a newer fetch or a settled standings removes the row."
         tests:
-          - not_null
           - accepted_values:
               values: ["fixture_result_corrections", "fixture_goal_corrections", "fixture_round_corrections", "standings_corrections", "fixture_card_corrections", "fixture_team_id_overrides", "fixture_lineup_corrections", "none"]
       - name: correction
@@ -4150,15 +4252,12 @@ models:
         description: "On a misfiled-team row, the provider's team id the line is filed under, which can be an id that is no team of the match and no team in dim_team. NULL on every other row."
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: fixture_date
         description: "{{ doc('fixture_date') }}"
       - name: is_current_season
         description: "True when the row's competition-season is the provider's current one."
-        tests: [not_null]
       - name: research_tier
         description: "The research order of the row: 1 a match of a domestic league of the registry, 2 a match of a national team, 3 a match of a club that plays a registry domestic league in its current season. NULL on any other row."
         tests:
