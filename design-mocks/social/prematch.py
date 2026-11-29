@@ -26,6 +26,7 @@ PROJECT = "football-data-pipeline-gcp"
 MARTS = f"{PROJECT}.marts"
 CREST_BUCKET = "football-data-pipeline-gcp-crests"
 MAX_BYTES = 1_000_000_000
+SHEETS = ("site.css", "layout.css")
 
 WINDOW = 5
 # (mart column, label, format, which side is better)
@@ -82,7 +83,7 @@ def one(rows, where):
     return rows[0]
 
 
-def fetch(slug):
+def fetch(slug, queries=QUERIES):
     from google.cloud import bigquery
 
     client = bigquery.Client(project=PROJECT)
@@ -94,7 +95,7 @@ def fetch(slug):
 
     placeholder = {"fixture": [("slug", "STRING", slug)], "competitions": []}
     estimate = 0
-    for name, sql in QUERIES.items():
+    for name, sql in queries.items():
         params = placeholder.get(name, [("fixture_sk", "INT64", 0)])
         job = client.query(sql, job_config=config(params, dry_run=True, use_query_cache=False))
         estimate += job.total_bytes_processed
@@ -106,7 +107,7 @@ def fetch(slug):
 
     def run(name, params):
         nonlocal billed
-        job = client.query(QUERIES[name], job_config=config(params, maximum_bytes_billed=MAX_BYTES))
+        job = client.query(queries[name], job_config=config(params, maximum_bytes_billed=MAX_BYTES))
         rows = [dict(r) for r in job.result()]
         billed += job.total_bytes_billed or 0
         return rows
@@ -114,14 +115,34 @@ def fetch(slug):
     fixtures = run("fixture", [("slug", "STRING", slug)])
     fixture = one(fixtures, f"fixture `{slug}`")
     sk = [("fixture_sk", "INT64", int(need(fixture, "fixture_sk", "fixture")))]
-    data = {
-        "fixture": fixture,
-        "window": run("window", sk),
-        "standing": run("standing", sk),
-        "competitions": run("competitions", []),
-    }
+    data = {"fixture": fixture}
+    for name in queries:
+        if name != "fixture":
+            data[name] = run(name, placeholder.get(name, sk))
     print(f"BigQuery billed: {billed / 1e6:.1f} MB")
     return json.loads(json.dumps(data, default=str, ensure_ascii=False))
+
+
+def competition_names(data):
+    names = {r["league_code"]: r.get("competition_name") for r in data["competitions"]}
+
+    def competition(code):
+        return need(names, code, "mart_competition_index name of competition")
+
+    return competition
+
+
+def kickoff_fields(fx):
+    """The values of the line under the image's first line."""
+    if need(fx, "round_label_i18n_key", "fixture") != "compFactMatchday":
+        raise Refused(f"fixture: the round is `{fx['round_label_i18n_key']}`, not a numbered matchday")
+    kickoff = dt.datetime.fromisoformat(str(need(fx, "kickoff_local", "fixture")))
+    return {
+        "matchday": need(fx, "round_number", "fixture"),
+        "date": f"{WEEKDAYS[kickoff.weekday()]}, {kickoff.day}. {MONTHS[kickoff.month - 1]} {kickoff.year}",
+        "clock": f"{kickoff:%H:%M} {need(fx, 'kickoff_zone_label', 'fixture')}",
+        "venue": need(fx, "venue_name", "fixture"),
+    }
 
 
 def model(data):
@@ -129,18 +150,13 @@ def model(data):
     fx = data["fixture"]
     if need(fx, "status_short", "fixture") != "NS":
         raise Refused(f"fixture: status is `{fx['status_short']}`, not a scheduled kickoff (`NS`)")
-    if need(fx, "round_label_i18n_key", "fixture") != "compFactMatchday":
-        raise Refused(f"fixture: the round is `{fx['round_label_i18n_key']}`, not a numbered matchday")
+    kickoff = kickoff_fields(fx)
     # With an earlier match still open, the window is not yet the last five before this one.
     for side in ("home", "away"):
         if fx.get(f"is_{side}_team_next_match") is not True:
             raise Refused(f"fixture: this is not the {side} team's next match, so its last {WINDOW} can still change")
 
-    names = {r["league_code"]: r.get("competition_name") for r in data["competitions"]}
-
-    def competition(code):
-        return need(names, code, "mart_competition_index name of competition")
-
+    competition = competition_names(data)
     league = need(fx, "league_code", "fixture")
     teams, contributing = [], []
     for side in ("home", "away"):
@@ -174,13 +190,9 @@ def model(data):
 
     # The match's own competition leads; the others follow in the order of their names.
     codes = sorted(set(contributing), key=lambda c: (c != league, competition(c)))
-    kickoff = dt.datetime.fromisoformat(str(need(fx, "kickoff_local", "fixture")))
     return {
         "league": competition(league),
-        "matchday": need(fx, "round_number", "fixture"),
-        "date": f"{WEEKDAYS[kickoff.weekday()]}, {kickoff.day}. {MONTHS[kickoff.month - 1]} {kickoff.year}",
-        "clock": f"{kickoff:%H:%M} {need(fx, 'kickoff_zone_label', 'fixture')}",
-        "venue": need(fx, "venue_name", "fixture"),
+        **kickoff,
         "window_competitions": [competition(c) for c in codes],
         "home": teams[0],
         "away": teams[1],
@@ -222,17 +234,37 @@ def logo():
     )
 
 
-def team_block(team):
+def team_head(team, below):
+    """One side of the masthead: crest, name and the lines under them."""
     lead, _, last = team["name"].rpartition(" ")
     name = (f"{esc(lead)} " if lead else "") + f'<span class="nb">{esc(last)}</span>'
-    diff = f'{team["goal_diff"]:+d}'.replace("-", "\u2212") if team["goal_diff"] else "0"
-    points = "Punkt" if team["points"] == 1 else "Punkte"
     return (
         f'<div class="team"><div class="crest"><img src="crests/{team["sk"]}-104.webp" alt="" width="52" height="52">'
         f'</div><span class="tname">{name}</span>'
+        f'{below}</div>'
+    )
+
+
+def team_block(team):
+    diff = f'{team["goal_diff"]:+d}'.replace("-", "\u2212") if team["goal_diff"] else "0"
+    points = "Punkt" if team["points"] == 1 else "Punkte"
+    return team_head(team, (
         f'<div class="stand num facts-line"><span class="nb">#<b>{team["rank"]}</b></span>'
         f'<span class="nb"><b>{team["points"]}</b> {points}</span>'
-        f'<span class="nb">Diff. <b>{diff}</b></span></div></div>'
+        f'<span class="nb">Diff. <b>{diff}</b></span></div>'
+    ))
+
+
+def cmp_row(label, sub, shown, widths, side):
+    """One comparison row. `widths` are the two bars in percent, `side` the one drawn green."""
+    hc = " chart-better" if side == "home" else ""
+    ac = " chart-better" if side == "away" else ""
+    return (
+        f'<div class="cmp-row"><div class="cmp-val cmp-home{hc}">{shown[0]}</div><div class="cmp-mid">'
+        f'<div class="cmp-label"><span class="chart-name">{label}</span>{sub}</div>'
+        f'<div class="chart-bar"><span class="{hc.strip()}"><span style="width:{widths[0]}%"></span></span>'
+        f'<span class="{ac.strip()}"><span style="width:{widths[1]}%"></span></span></div></div>'
+        f'<div class="cmp-val cmp-away{ac}">{shown[1]}</div></div>'
     )
 
 
@@ -243,39 +275,40 @@ def metric_row(home, away, column, label, kind, better):
     if hd != ad:
         side = "home" if (h > a) == (better == "high") else "away"
     top = max(h, a) or 1
-    hc = " chart-better" if side == "home" else ""
-    ac = " chart-better" if side == "away" else ""
     sub = '<span class="chart-tick">pro Spiel</span>' if kind == "avg" else ""
-    return (
-        f'<div class="cmp-row"><div class="cmp-val cmp-home{hc}">{hd}</div><div class="cmp-mid">'
-        f'<div class="cmp-label"><span class="chart-name">{label}</span>{sub}</div>'
-        f'<div class="chart-bar"><span class="{hc.strip()}"><span style="width:{round(h / top * 100)}%"></span></span>'
-        f'<span class="{ac.strip()}"><span style="width:{round(a / top * 100)}%"></span></span></div></div>'
-        f'<div class="cmp-val cmp-away{ac}">{ad}</div></div>'
-    )
+    return cmp_row(label, sub, (hd, ad), (round(h / top * 100), round(a / top * 100)), side)
 
 
-def page(m):
-    rows = "".join(metric_row(m["home"], m["away"], *metric) for metric in METRICS)
+def document(m, status, teams, section, sheets=SHEETS):
+    """The image's frame: the logo, the masthead and one section."""
+    links = "\n".join(f'<link rel="stylesheet" href="{sheet}">' for sheet in sheets)
     return f"""<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><title>{esc(m["home"]["name"])} – {esc(m["away"]["name"])}</title>
-<link rel="stylesheet" href="site.css">
-<link rel="stylesheet" href="layout.css">
+{links}
 </head>
 <body class="fx" data-theme="dark"><main class="li">
 <div class="li-brand">{logo()}</div>
 <header class="mast">
-<div class="status-word">Spielvorschau · {esc(m["league"])}</div>
+<div class="status-word">{status} · {esc(m["league"])}</div>
 <div class="kick facts-line"><span>{m["matchday"]}. Spieltag</span><span>{m["date"]}</span><span>{esc(m["clock"])}</span><span>{esc(m["venue"])}</span></div>
-<div class="teams">{team_block(m["home"])}<div class="vs">gegen</div>{team_block(m["away"])}</div>
+<div class="teams">{teams}</div>
 </header>
 <section>
-<div class="sechead"><span class="eyebrow">Formvergleich</span></div>
-<p class="li-note">Letzte {WINDOW} Pflichtspiele · {esc(joined(m["window_competitions"]))}</p>
-<div class="cmp">{rows}</div>
+{section}
 </section>
 </main>
 </body></html>"""
+
+
+def page(m):
+    rows = "".join(metric_row(m["home"], m["away"], *metric) for metric in METRICS)
+    return document(
+        m, "Spielvorschau",
+        f'{team_block(m["home"])}<div class="vs">gegen</div>{team_block(m["away"])}',
+        f"""<div class="sechead"><span class="eyebrow">Formvergleich</span></div>
+<p class="li-note">Letzte {WINDOW} Pflichtspiele · {esc(joined(m["window_competitions"]))}</p>
+<div class="cmp">{rows}</div>""",
+    )
 
 
 def fetch_crests(team_sks, folder):
@@ -322,18 +355,18 @@ def stop(process):
         process.wait(timeout=30)
 
 
-def run_until_written(command, target, timeout=120):
-    # Headless Edge sometimes stays alive after writing the screenshot, so the file ends the wait.
+def run_until_written(command, target, timeout=120, done=png_complete, stdout=subprocess.DEVNULL):
+    # Headless Edge sometimes stays alive after writing its output, so the output ends the wait.
     process = subprocess.Popen(
-        command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        command, stdin=subprocess.DEVNULL, stdout=stdout, stderr=subprocess.DEVNULL
     )
     deadline = time.monotonic() + timeout
     try:
-        while not png_complete(target):
+        while not done(target):
             if process.poll() not in (None, 0):
                 raise Refused(f"Edge failed with exit code {process.returncode}")
             if time.monotonic() > deadline:
-                raise Refused(f"Edge wrote no screenshot within {timeout} seconds")
+                raise Refused(f"Edge wrote no output within {timeout} seconds")
             time.sleep(0.2)
         try:
             process.wait(timeout=5)
@@ -343,53 +376,56 @@ def run_until_written(command, target, timeout=120):
         stop(process)
 
 
+def edge_command(profile, *args):
+    return [find_edge(), "--headless", "--disable-gpu", "--no-first-run", f"--user-data-dir={profile}",
+            "--window-size=540,675", "--force-device-scale-factor=2", "--disable-lcd-antialiasing",
+            "--allow-file-access-from-files", *args]
+
+
 def screenshot(source, target):
     target.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
-        run_until_written(
-            [find_edge(), "--headless", "--disable-gpu", "--no-first-run", f"--user-data-dir={profile}",
-             "--window-size=540,675", "--force-device-scale-factor=2", "--disable-lcd-antialiasing",
-             "--allow-file-access-from-files", f"--screenshot={target}", source.as_uri()],
-            target,
-        )
+        run_until_written(edge_command(profile, f"--screenshot={target}", source.as_uri()), target)
     if png_size(target) != (1080, 1350):
         raise Refused(f"the screenshot is {png_size(target)}, not 1080x1350")
 
 
-def build(data, slug, folder):
-    m = model(data)
-    markup = page(m)
+def build(data, slug, folder, make_model=model, make_page=page, sheets=SHEETS, check=None, suffix=""):
+    m = make_model(data)
+    markup = make_page(m)
     folder.mkdir(parents=True, exist_ok=True)
-    target = folder / f"{slug}_linkedin.png"
+    target = folder / f"{slug}_linkedin{suffix}.png"
     target.unlink(missing_ok=True)
-    for name in ("site.css", "layout.css", "InterVariable.woff2"):
+    for name in (*sheets, "InterVariable.woff2"):
         shutil.copyfile(ASSETS / name, folder / name)
     fetch_crests((m["home"]["sk"], m["away"]["sk"]), folder / "crests")
     source = folder / "index.html"
     source.write_text(markup, encoding="utf-8")
+    if check:
+        check(source)
     screenshot(source, target)
     return target
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+def main(argv=None, description=__doc__, read=fetch, draw=build, suffix=""):
+    parser = argparse.ArgumentParser(description=description.splitlines()[0])
     parser.add_argument("slug", help="fixture_slug, e.g. 2026-11-28-home-vs-away")
     parser.add_argument("--data", type=Path, help="draw from a saved data.json instead of reading BigQuery")
     args = parser.parse_args(argv)
     if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", args.slug):
         parser.error("a fixture slug is lowercase words and digits joined by '-'")
-    folder = OUT / args.slug
+    folder = OUT / f"{args.slug}{suffix}"
     try:
         if args.data:
             data = json.loads(args.data.read_text(encoding="utf-8"))
             if data["fixture"].get("fixture_slug") != args.slug:
                 raise Refused(f"{args.data} holds another match")
         else:
-            (folder / f"{args.slug}_linkedin.png").unlink(missing_ok=True)
-            data = fetch(args.slug)
+            (folder / f"{args.slug}_linkedin{suffix}.png").unlink(missing_ok=True)
+            data = read(args.slug)
             folder.mkdir(parents=True, exist_ok=True)
             (folder / "data.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-        target = build(data, args.slug, folder)
+        target = draw(data, args.slug, folder)
     except Refused as why:
         print(f"REFUSED: {why}", file=sys.stderr)
         return 1

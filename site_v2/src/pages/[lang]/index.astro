@@ -32,7 +32,7 @@ import Layout from "../../layouts/Layout.astro";
 import HeroFixtures from "../../components/home/HeroFixtures.astro";
 import TopPlayers from "../../components/home/TopPlayers.astro";
 import TopTeams from "../../components/home/TopTeams.astro";
-import { t } from "../../i18n/strings";
+import { BRAND, t } from "../../i18n/strings";
 import type { Lang } from "../../lib/format";
 import type { Landing } from "../../lib/types";
 import landing from "../../data/landing.json";
@@ -59,7 +59,7 @@ const description = t(lang, "seoHomeDesc");
 // page is the breadcrumb ROOT that every other page points back to, so a trail of one is noise.
 const entity = {
   "@type": "WebSite",
-  name: "Matchday Pilot",
+  name: BRAND,
   inLanguage: lang,
 };
 ---

@@ -1,6 +1,6 @@
 # Review — claude/367-drop-main-build-186c45 — 2026-11-28
 
-diff_sha256: dd45fb5d01f014cfbf0bf9bc0932264456f003f92b0824db4d5be38fc6e5f015
+diff_sha256: b6115457b71b3800c22d0e4ef3ef391de62658d5456e9ea628360ff5e6cedb5e
 
 rounds: 4
 rounds_cap_override: approved in chat, 28 Nov 2026

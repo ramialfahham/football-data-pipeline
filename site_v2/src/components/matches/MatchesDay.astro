@@ -9,6 +9,10 @@
 // (mart_match_days, one payload per day); the competitions of the day take the site's shared
 // order, the one Home uses. The opening day lives only at the matches word's own address, so a
 // neighbour that is the opening day is linked there.
+//
+// The build lists the day's matches on the UTC clock. A competition's rows come in the served
+// kick-off order with the matches of the neighbouring days that some time zone puts on this day
+// among them, hidden; lib/kickoffZone.mjs shows the ones that fall on this day in the fan's zone.
 import Breadcrumb from "../fixture/Breadcrumb.astro";
 import SectionHead from "../ui/SectionHead.astro";
 import MatchRow from "../ui/MatchRow.astro";
@@ -42,7 +46,12 @@ const matchesWord = word(lang, "matches");
 const dayHref = (d: string) => localeHref(lang, d === openingDay ? `${matchesWord}/` : `${matchesWord}/${d}/`);
 const isOpening = day.day === openingDay;
 const longDate = formatLongDate(day.day, lang);
-const groups = orderUpcomingGroups(day.competitions);
+const groups = orderUpcomingGroups(day.competitions).map((g) => {
+  const own = g.fixtures.filter((fx) => fx.is_utc_day);
+  const cut = own.length > VISIBLE_ROWS ? g.fixtures.indexOf(own[VISIBLE_ROWS]) : g.fixtures.length;
+  return { ...g, own: own.length, shown: g.fixtures.slice(0, cut), rest: g.fixtures.slice(cut) };
+});
+const ownMatches = groups.reduce((sum, g) => sum + g.own, 0);
 const crumbs = [
   { label: t(lang, "crumbHome"), href: localeHref(lang) },
   ...(isOpening
@@ -57,7 +66,7 @@ const crumbs = [
     <h1>{t(lang, "navMatches")}</h1>
 
     <FilterRows lang={lang} rows={groups}>
-      <div class="md">
+      <div class="md" data-matchday={day.day}>
         <input class="md-in" type="radio" name="day" id={`day-${day.day}`} checked />
         <nav class="mdnav" aria-label={t(lang, "dayPickerAria")}>
           <span class="mdstep">
@@ -80,8 +89,9 @@ const crumbs = [
         </nav>
         <section>
           <SectionHead label={t(lang, "compSecSchedule")} />
+          <p class="caption" data-matchday-empty hidden={ownMatches > 0}>{t(lang, "matchesDayNone")}</p>
           {groups.map((group, i) => (
-            <Group data-entity-type={group.entity_type} data-confederation={group.confederation}>
+            <Group data-entity-type={group.entity_type} data-confederation={group.confederation} data-kof-shown={VISIBLE_ROWS} hidden={group.own === 0}>
               <GroupHead
                 lang={lang}
                 name={group.name ?? group.league_code}
@@ -89,11 +99,11 @@ const crumbs = [
                 competition={group.slug}
               />
 
-              {group.fixtures.slice(0, VISIBLE_ROWS).map((fx) => <MatchRow fx={onUtcClock(fx)} competitionSlug={group.slug} lang={lang} />)}
+              {group.shown.map((fx) => <MatchRow fx={onUtcClock(fx)} competitionSlug={group.slug} lang={lang} hidden={!fx.is_utc_day} />)}
 
               {group.fixtures.length > VISIBLE_ROWS && (
-                <Fold id={`fold-${i}`} n={group.fixtures.length} lang={lang}>
-                  {group.fixtures.slice(VISIBLE_ROWS).map((fx) => <MatchRow fx={onUtcClock(fx)} competitionSlug={group.slug} lang={lang} />)}
+                <Fold id={`fold-${i}`} n={group.own} lang={lang} hidden={group.own <= VISIBLE_ROWS}>
+                  {group.rest.map((fx) => <MatchRow fx={onUtcClock(fx)} competitionSlug={group.slug} lang={lang} hidden={!fx.is_utc_day} />)}
                 </Fold>
               )}
             </Group>

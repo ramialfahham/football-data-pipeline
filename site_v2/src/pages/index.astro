@@ -1,6 +1,7 @@
 ---
 // Root: browser-language redirect with `en` fallback (site_architecture.md §3).
 // Renders a language chooser for no-JS clients and crawlers.
+import { BRAND } from "../i18n/strings";
 const locales = ["de", "en", "fi"];
 ---
 
@@ -10,7 +11,7 @@ const locales = ["de", "en", "fi"];
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>Matchday Pilot</title>
+    <title>{BRAND}</title>
     <script is:inline>
       (function () {
         var supported = ["de", "en", "fi"];
@@ -21,7 +22,7 @@ const locales = ["de", "en", "fi"];
     </script>
   </head>
   <body>
-    <h1>Matchday Pilot</h1>
+    <h1>{BRAND}</h1>
     <ul>
       {locales.map((l) => (
         <li><a href={`./${l}/`}>{l.toUpperCase()}</a></li>

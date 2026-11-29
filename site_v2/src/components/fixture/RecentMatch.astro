@@ -23,7 +23,7 @@ const comp = (competitions as Record<string, { name?: string }>)[match.played_le
   score={`${match.goals_for}–${match.goals_against}`}
   clubs={[{ name: match.opponent_name, crest: match.opponent_logo_url }]}
   homeAway={match.home_away}
-  facts={[comp || null, formatShortDate(match.played_kickoff_datetime, lang)]}
+  facts={[comp || null, match.played_kickoff_datetime ? { text: formatShortDate(match.played_kickoff_datetime, lang), ko: match.played_kickoff_datetime, kof: "shortDate" } : formatShortDate(match.played_kickoff_datetime, lang)]}
   fixture={match.played_fixture_sk}
   competitionSlot={competitionSlot}
 />

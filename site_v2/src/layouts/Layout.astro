@@ -6,6 +6,9 @@
 // Foundation shell (#825): a global header + footer now wrap every page's <slot>.
 import "../styles/system.css";
 import interUrl from "../assets/fonts/InterVariable.woff2?url";
+import faviconUrl from "../assets/icons/favicon.svg?url";
+import touchIconUrl from "../assets/icons/apple-touch-icon.png?url";
+import { BRAND } from "../i18n/strings";
 import SiteHeader from "../components/chrome/SiteHeader.astro";
 import type { Section } from "../lib/menu";
 import SiteFooter from "../components/chrome/SiteFooter.astro";
@@ -71,6 +74,9 @@ const jsonLd = graph.length ? JSON.stringify({ "@context": "https://schema.org",
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href={faviconUrl} type="image/svg+xml" />
+    <link rel="apple-touch-icon" href={touchIconUrl} />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preload" href={interUrl} as="font" type="font/woff2" crossorigin />
     {/* Indexability comes from ONE switch (src/config/indexability.mjs), shared with robots.txt and
         the build-time audit, so the two can never disagree. Astro expression comment, not `<!-- -->`,
@@ -89,7 +95,7 @@ const jsonLd = graph.length ? JSON.stringify({ "@context": "https://schema.org",
         a north-star pillar. The TAGS are unconditional; the IMAGE is not — a card with a broken or
         absent image is better than one pointing at nothing. */}
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Matchday Pilot" />
+    <meta property="og:site_name" content={BRAND} />
     <meta property="og:locale" content={lang} />
     <meta property="og:url" content={canonical} />
     <meta property="og:title" content={title} />

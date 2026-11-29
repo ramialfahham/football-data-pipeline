@@ -26,7 +26,8 @@ interface Props {
   score?: string | null;
   clubs: Club[];
   homeAway?: string | null;
-  facts?: (string | null | undefined)[];
+  /** A date fact carries its UTC kick-off, so the browser prints it in the fan's time zone. */
+  facts?: (string | { text: string; ko: string; kof: string } | null | undefined)[];
   detail?: string | null;
   /** The player's own line: On the bench, or the counts it shows. */
   player?: { onBench: boolean; parts: { value: number; term: "minutes" | "goals" | "assists" | "ballActions" }[] } | null;
@@ -63,7 +64,7 @@ const units = (player?.parts ?? []).map(({ value, term }) => ({
     {goal ? (
       detail && <span class="rmeta">{detail}</span>
     ) : player ? (
-      <span class="rmeta"><span class="rm-c facts-line">{ha && <span class="rha">{ha}</span>}{shown.map((f) => <span>{f}</span>)}</span>{(player.onBench || player.parts.length > 0) && (
+      <span class="rmeta"><span class="rm-c facts-line">{ha && <span class="rha">{ha}</span>}{shown.map((f) => (typeof f === "string" ? <span>{f}</span> : <span data-ko={f!.ko} data-kof={f!.kof}>{f!.text}</span>))}</span>{(player.onBench || player.parts.length > 0) && (
         <span class="rm-p facts-line">
           {player.onBench
             ? <span class="nb">{t(lang, "playerOnBench")}</span>
@@ -71,7 +72,7 @@ const units = (player?.parts ?? []).map(({ value, term }) => ({
         </span>
       )}</span>
     ) : (
-      <span class="rmeta facts-line">{ha && <span class="rha">{ha}</span>}{shown.map((f) => <span>{f}</span>)}</span>
+      <span class="rmeta facts-line">{ha && <span class="rha">{ha}</span>}{shown.map((f) => (typeof f === "string" ? <span>{f}</span> : <span data-ko={f!.ko} data-kof={f!.kof}>{f!.text}</span>))}</span>
     )}
   </div>
 </ListRow>

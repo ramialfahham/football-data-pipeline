@@ -92,8 +92,9 @@ export interface Side {
   standing?: Standing | null;
   form_window?: FormMatch[];
   players_to_watch?: PlayersToWatch | null;
-  /** The team's next match in any competition, as the site's match row; absent when it is this one. */
-  next_match?: (CompetitionFixture & { league_code: string }) | null;
+  /** The team's next match in any competition, as the site's match row with its place among all
+   *  matches by kick-off (mart_competition_fixtures); absent when it is this one. */
+  next_match?: (CompetitionFixture & { league_code: string; kickoff_order: number }) | null;
 }
 
 export interface RecentMeeting {
@@ -782,6 +783,12 @@ export interface CompetitionRound {
   fixtures: CompetitionFixture[];
 }
 
+/** A match on a day of the Matches page: is_utc_day is true on its UTC date and false on a
+ *  neighbouring day only some time zones put it on. */
+export interface MatchDayFixture extends CompetitionFixture {
+  is_utc_day: boolean;
+}
+
 /** One competition on a day of the Matches page: its served facts and its matches that day, in
  *  the served order. */
 export interface MatchDayCompetition {
@@ -792,7 +799,7 @@ export interface MatchDayCompetition {
   entity_type: "club" | "national" | null;
   confederation: string | null;
   region_rank: number | null;
-  fixtures: CompetitionFixture[];
+  fixtures: MatchDayFixture[];
 }
 
 /** One day of the Matches page (matches/{yyyy-mm-dd}.json): the mart decides the day's matches,

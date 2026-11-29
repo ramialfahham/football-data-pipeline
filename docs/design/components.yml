@@ -67,21 +67,26 @@ components:
     file: site_v2/src/components/chrome/SiteHeader.astro
     used-on: [every page]
     parts:
-      search-field: {class: searchbox, selector: ".header-actions .searchbox", breaks: never, element: Search field, rule: "the header's search field with its placeholder, one on every page from 1010px, where it replaces the search button; on one line in every language, nothing spilling out of it", measured: "visible=1 [>=1010px]; visible=0 [<1010px]; one-line; fits", ruled-on: "`09_chrome.md` (≥ 1010px: the full field)"}
-      search-button: {class: search-m, selector: ".iconbtn.search-m", element: Search button, rule: "the header's icon-only search button below 1010px, a 34px target; gone from 1010px", measured: "visible=1 [<1010px]; visible=0 [>=1010px]; min-box=34px", ruled-on: "`09_chrome.md` (phone: the search icon)"}
-      row: {class: header-in, element: Header row, rule: "the header's brand, menu and controls fit its row; the menu stands in the row when it fits there, otherwise the menu button", measured: fits, ruled-on: the narrow-screen fix}
+      search-field: {class: searchbox, selector: ".header-actions .searchbox", breaks: never, element: Search field, rule: "the header's search field, 248px wide and 38px high, with its placeholder on one line. It stands in the row from 520px, where it replaces the search button", measured: "visible=1 [>=520px]; visible=0 [<520px]; one-line; fits", ruled-on: "`09_chrome.md` (the search field)"}
+      search-button: {class: search-m, selector: ".iconbtn.search-m", element: Search button, rule: "the header's icon-only search button below 520px; gone from 520px", measured: "visible=1 [<520px]; visible=0 [>=520px]; min-box=34px", ruled-on: "`09_chrome.md` (phone: the search icon)"}
+      row: {class: header-in, element: Header row, rule: "the header's logo, menu and controls fit its row; the menu stands in the row when it fits there, otherwise the menu button", measured: fits, ruled-on: the narrow-screen fix}
       box: {class: site-header}
-      brand: {class: brand, selector: ".site-header .brand", text: 18-700-ink, breaks: never}
-      brand-iq: {class: iq, selector: ".site-header .iq", text: 18-700-muted, breaks: never}
+      brand: {class: brand, selector: ".site-header .brand", element: Site header logo, rule: "the header's logo: the mark and \"match\" in the ink colour, \"Pivot\" in the logo green. It is one link to the home page of the page's language, with a 44px tap area. On a narrow screen it scales down so the whole logo fits beside the buttons", measured: "color=ink; min-box=44px; fits", ruled-on: the logo design}
+      logo: {class: logo}
+      logo-pivot: {class: pv}
       menu: {class: mainnav, gap: mock-css}
       drawer: {class: drawer}
       menu-button: {class: hamburger}
-      icon-button: {class: iconbtn, selector: ".header-actions .iconbtn", element: Header icon button, rule: "the header's search, theme and menu buttons: a 44px tap area, narrowing to 34px wide where three 44px buttons do not fit beside the brand", measured: "min-box=34px", ruled-on: the narrow-screen fix}
+      icon-button: {class: iconbtn, selector: ".header-actions .iconbtn", element: Header icon button, rule: "the header's search, settings and menu buttons, 38px high like the search field, each with a 44px tap area. Where they do not fit beside the logo they narrow to 34px", measured: "min-box=34px", ruled-on: the header design}
+      gear: {class: gearbtn}
+      gear-holder: {class: gwrap}
+      settings: {class: gpanel}
+      setting: {class: gset}
+      placeholder: {class: sph}
       icon: {class: ico}
       current: {class: "on", selector: ".site-header .on"}
-    wide: "brand | menu | search field, theme, language"
-    narrow: {below: w1010, form: "brand | search button, theme, menu button; the menu in a drawer"}
-    never-split: [Matchday Pilot]
+    wide: "logo | menu | search field, settings button"
+    narrow: {below: w520, form: "logo | search button, settings button, menu button; the menu in a drawer"}
   footer:
     name: Site footer
     file: site_v2/src/components/chrome/SiteFooter.astro
@@ -91,7 +96,7 @@ components:
       links: {class: flinks}
       meta: {class: fmeta, text: 13-400-muted, breaks: between words}
       imprint: {class: imp, text: 13-400-muted, breaks: between words}
-      brand: {class: brand, selector: ".site-footer .brand", text: 15-700-ink, breaks: never}
+      brand: {class: brand, selector: ".site-footer .brand", element: Site footer logo, rule: "the footer's logo: the header's logo at its smaller size, in the same colours. It is one link to the home page of the page's language, with a 44px tap area", measured: "color=ink; min-box=44px; fits", ruled-on: the logo design}
     wide: "brand, links, meta line"
   breadcrumb:
     name: Breadcrumb
@@ -162,7 +167,7 @@ components:
     file: site_v2/src/components/ui/Group.astro
     used-on: [Home, Matches, Competition pages, Team page, Teams page, match page, Players, Player page]
     parts:
-      spacing: {class: fxgroup, selector: ".fxgroup + .fxgroup", element: Group spacing, rule: "36px from one group's last row to the next group's heading", measured: "gap(prev)=36px", ruled-on: "#50; the design standard"}
+      spacing: {class: fxgroup, selector: ".fxgroup + .fxgroup:not([data-matchday] .fxgroup:not(.fxgroup:not([hidden]) ~ .fxgroup))", element: Group spacing, rule: "36px from one group's last row to the next group's heading. A Matches day's first shown group is its first group", measured: "gap(prev)=36px", ruled-on: "#50; the design standard"}
     wide: "group head over its rows"
   group-head:
     name: Group head
@@ -191,8 +196,8 @@ components:
     used-on: [Home, Matches, Competition matchdays, Team page]
     parts:
       name: {class: nm, selector: ".fxrow .side .nm", text: 15-400-ink, element: Match row name, rule: "a club's name, 15px ink, wraps and never truncates", measured: "font-size=15px; color=ink; white-space=normal", ruled-on: "#50"}
-      kick-off: {class: t, selector: ".fxrow .when .t", text: 15-700-ink, breaks: never, element: Match row kick-off, rule: "the kick-off in the venue's clock, 15px bold ink, on one line inside its column; \"TBC\" when no time", measured: "font-size=15px; font-weight=700; color=ink; one-line; fits", ruled-on: "#50; #129 Matchdays; #146; the component registry"}
-      zone: {class: rowtz, selector: ".fxrow .when .rowtz", text: 11-700-muted-caps, element: Match row zone, rule: "the zone label under the kick-off, on every unplayed row, in the small label style: 11px bold muted", measured: "font-size=11px; color=muted", ruled-on: "#50; #146"}
+      kick-off: {class: t, selector: ".fxrow .when .t", text: 15-700-ink, breaks: never, element: Match row kick-off, rule: "the kick-off in the fan's time zone, 15px bold ink, on one line inside its column; \"TBC\" when no time", measured: "font-size=15px; font-weight=700; color=ink; one-line; fits", ruled-on: "#50; #129 Matchdays; #146; the component registry"}
+      zone: {class: rowtz, selector: ".fxrow .when .rowtz", text: 11-700-muted-caps, element: Match row zone, rule: "the label of the fan's time zone under the kick-off, on every unplayed row, in the small label style: 11px bold muted", measured: "font-size=11px; color=muted", ruled-on: "#50; #146"}
       score: {class: winner, selector: ".fxrow .side .g.winner", text: 15-700-ink, element: Match row score, rule: "a played row is the row plus the score; the winner by weight, never hue", measured: "font-weight=700; color=ink", ruled-on: "#50; #129 Matchdays"}
       sides: {class: sides}
       played: {class: played}
@@ -547,6 +552,7 @@ components:
       inner: {class: md-in}
       next: {class: next}
       previous: {class: prev, gap: mock-css}
+      empty: {class: caption, selector: "[data-matchday-empty]", text: 13-400-muted, element: Empty day caption, rule: "a Matches day with no match in the fan's time zone says so in one line, 13px muted", measured: "font-size=13px; color=muted", status: ruled, ruled-on: the header design}
     wide: "‹ MATCHDAY N › on its own line, the round's block under"
     never-split: [Matchday 9]
   filter-bar:
