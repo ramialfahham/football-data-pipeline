@@ -14,16 +14,22 @@ seeds:
 
       `qualifying` is national-team qualifying only; a club qualifying round would take its own
       clearly-club type.
+    tests:
+      - not_null_columns:
+          name: not_null_columns_competition_types
+          columns:
+            - competition_type
+            - entity_type
+            - label_i18n_key
+            - label_en
     columns:
       - name: competition_type
         description: "Competition-type enum value, matching docs/competition_registry.yml competition_type."
         tests:
-          - not_null
           - unique
       - name: entity_type
         description: "Whether the competition is played by clubs or national teams."
         tests:
-          - not_null
           - accepted_values:
               values: ["club", "national"]
       - name: display_group
@@ -48,7 +54,6 @@ seeds:
           compTypeWorldChampionship even though the heading reads "World Cup" — the key follows
           the type name, not the label, so renaming the type renames the key with it.
         tests:
-          - not_null
           - unique
       - name: label_en
         description: >
@@ -60,7 +65,6 @@ seeds:
           competitions takes a plural noun phrase ("Domestic leagues", "Continental club cups").
           Three of the types are singular by nature and all three are FIFA's.
         tests:
-          - not_null
           - unique
 
   - name: confederations
@@ -74,20 +78,26 @@ seeds:
 
       `FIFA -> World` is the one label that is a judgement rather than geography, FIFA being a
       global governing body and not a region.
+    tests:
+      - not_null_columns:
+          name: not_null_columns_confederations
+          columns:
+            - confederation
+            - label_i18n_key
+            - label_en
+            - region_rank
     columns:
       - name: confederation
         description: >
           Confederation code, matching docs/competition_registry.yml's `confederation` field and
           the enum documented in its header (UEFA | CONMEBOL | CONCACAF | CAF | AFC | OFC | FIFA).
         tests:
-          - not_null
           - unique
           - accepted_values:
               values: ["UEFA", "CONMEBOL", "CONCACAF", "CAF", "AFC", "OFC", "FIFA"]
       - name: label_i18n_key
         description: "i18n key for the translated region label. Convention: `confed` + PascalCase of the code."
         tests:
-          - not_null
           - unique
       - name: label_en
         description: >
@@ -95,7 +105,6 @@ seeds:
           normalised form — the registry's own `country` field writes it "North/Central America"
           for CCCU, which is one of the inconsistencies this seed removes.
         tests:
-          - not_null
           - unique
       - name: region_rank
         description: >
@@ -105,7 +114,6 @@ seeds:
 
           A judgement rather than geography, and unique per row, so it always breaks a tie.
         tests:
-          - not_null
           - unique
       - name: top_club_competition
         description: >
@@ -143,21 +151,25 @@ seeds:
       Group" / "Relegration Group" (the provider's spelling), play-off groups, Apertura,
       Clausura, "1st Phase", "Regular Season"). Everything else — "Bundesliga", "Ligue 1 ",
       "K-League 1 2025", "UEFA Champions League", "League Round" — is the league table.
+    tests:
+      - not_null_columns:
+          name: not_null_columns_standings_table_kinds
+          columns:
+            - priority
+            - pattern
+            - table_kind
     columns:
       - name: priority
         description: The order the patterns are tried in; the lowest number that matches wins.
         tests:
-          - not_null
           - unique
       - name: pattern
         description: A BigQuery regular expression, matched case-insensitively against the section name.
         tests:
-          - not_null
           - unique
       - name: table_kind
         description: "The kind the pattern assigns: ranking, group, conference or split_round. The unmatched default, league, has no row."
         tests:
-          - not_null
           - accepted_values:
               values: ["ranking", "group", "conference", "split_round"]
 
@@ -172,6 +184,12 @@ seeds:
       researched, approved names; base_apif__fixture_rounds applies it and assert_every_round_text_resolves
       fails on a latest-season round no row names.
     tests:
+      - not_null_columns:
+          name: not_null_columns_round_names
+          columns:
+            - priority
+            - pattern
+            - stage_kind
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season_api_year, pattern]
     columns:
@@ -186,12 +204,9 @@ seeds:
       - name: priority
         description: The order the rows are tried in within one level; the lowest number that matches wins.
         tests:
-          - not_null
           - unique
       - name: pattern
         description: A BigQuery regular expression matched against the whole lower-cased, trimmed round text.
-        tests:
-          - not_null
       - name: label_i18n_key
         description: "The copy key the round is named by on a page. Empty on a competition row for a cup round whose name follows each season's format: such a round shows no name until its season's row is added, and assert_every_round_text_resolves reports it."
       - name: label_en
@@ -203,7 +218,6 @@ seeds:
       - name: stage_kind
         description: "table for a round played for a table (a league, a league phase, a group stage: the rows named by a matchday), final for a final, placement for a third-place match, knockout for every other round of ties."
         tests:
-          - not_null
           - accepted_values:
               values: ["table", "knockout", "final", "placement"]
 
@@ -212,11 +226,16 @@ seeds:
       The competitions the Statistics page's competition dropdown lists, in its hand-set order.
       One row per league_code. The dropdown's Clubs and National teams groups come from the
       competition type's entity_type in competition_types, so this seed holds only the order.
+    tests:
+      - not_null_columns:
+          name: not_null_columns_statistics_competitions
+          columns:
+            - league_code
+            - statistics_order
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
         tests:
-          - not_null
           - unique
           - relationships:
               to: ref('dim_league')
@@ -224,7 +243,6 @@ seeds:
       - name: statistics_order
         description: "The competition's place in the dropdown, 1 first. The page opens on the competition with 1."
         tests:
-          - not_null
           - unique
 
   - name: home_rotation_slots
@@ -233,17 +251,21 @@ seeds:
       row per competition group in a slot; a slot of two groups is one board and repeats its weight
       on both rows. The secondary group is never a slot.
     tests:
+      - not_null_columns:
+          name: not_null_columns_home_rotation_slots
+          columns:
+            - slot
+            - competition_group
+            - slot_weight
+            - is_fallback_slot
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [slot, competition_group]
     columns:
       - name: slot
         description: "The slot's key. Two groups share a slot when the page ranks them on one board."
-        tests:
-          - not_null
       - name: competition_group
         description: "A competition group the slot holds, as competition_season_map names it."
         tests:
-          - not_null
           - accepted_values:
               values: ["elite", "europe", "international", "calendar"]
           - relationships:
@@ -251,13 +273,8 @@ seeds:
               field: competition_group
       - name: slot_weight
         description: "The slot's share of the draw, the same on every row of the slot; the distinct slot weights add up to 100."
-        tests:
-          - not_null
       - name: is_fallback_slot
         description: "True on the one slot shown, in its last completed season, when no slot is in season."
-        tests:
-          - not_null
-
   - name: competition_registry
     description: >
       Every competition the platform tracks, with the fields the registry authors by hand:
@@ -270,16 +287,24 @@ seeds:
 
       `country` is deliberately absent: dim_league carries it from the provider, and the
       registry's hand-typed copy holds a region word ("Europe") for about half the rows.
+    tests:
+      - not_null_columns:
+          name: not_null_columns_competition_registry
+          columns:
+            - league_code
+            - competition_type
+            - confederation
+            - slug
+            - sort_order
+            - season_type
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
         tests:
-          - not_null
           - unique
       - name: competition_type
         description: "Competition type; must exist in the competition_types taxonomy."
         tests:
-          - not_null
           - relationships:
               to: ref('competition_types')
               field: competition_type
@@ -302,7 +327,6 @@ seeds:
           "International" for both the Copa América and the Gold Cup, while confederation
           separates CONMEBOL from CONCACAF.
         tests:
-          - not_null
           - relationships:
               to: ref('confederations')
               field: confederation
@@ -311,7 +335,6 @@ seeds:
           The competition's URL segment, e.g. "bundesliga". Authored in the registry and assigned
           once, never derived from a name — renaming a competition must not silently move its URL.
         tests:
-          - not_null
           - unique
       - name: sort_order
         description: >
@@ -321,16 +344,11 @@ seeds:
           Not a global order, and not dense: the rank restarts per group and is spaced in tens, so
           the same value recurs across groups. Two competitions can therefore share a value, and
           ordering them against each other needs something else.
-        tests:
-          - not_null
       - name: season_type
         description: >
           Whether a season sits inside one calendar year ("calendar_year", e.g. MLS, Brasileirão)
           or spans two ("split_year", e.g. the Bundesliga's 2025/26). Drives season labelling and
           the boundaries of a season window.
-        tests:
-          - not_null
-
   - name: metric_catalogue
     description: "{{ doc('metric_catalogue') }}"
     config:
@@ -340,6 +358,19 @@ seeds:
         metric_group_order: int64
         metric_order: int64
     tests:
+      - not_null_columns:
+          name: not_null_columns_metric_catalogue
+          columns:
+            - metric_id
+            - entity
+            - label_i18n_key
+            - description
+            - computation_kind
+            - format
+            - metric_group
+            - metric_group_order
+            - name: is_key_metric
+              where: "entity = 'team'"
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [entity, metric_group, metric_order]
           config:
@@ -353,12 +384,9 @@ seeds:
           assert_metric_catalogue_unique_by_entity). No instance is named here on
           purpose — step 4 of the naming programme renames every player id that
           currently collides, so a quoted example would date.
-        tests:
-          - not_null
       - name: entity
         description: "Whether this metric describes a team, a player, or both."
         tests:
-          - not_null
           - accepted_values:
               values: ["team", "player", "team and player"]
       - name: label_i18n_key
@@ -368,7 +396,6 @@ seeds:
 
           Unique per ROW, and never shared between a metric's team and player rows.
         tests:
-          - not_null
           - unique
       - name: description
         description: >
@@ -381,7 +408,6 @@ seeds:
           editing it rewrites the description BigQuery holds for hundreds of columns. Regenerate
           after any change: `python scripts/sync_metric_docs_blocks.py`. A generated file that has
           drifted from this column fails `--check`.
-        tests: [not_null]
       - name: base_relation
         description: >
           The int_legs__* per-(entity, fixture) building block the formula aggregates over:
@@ -420,7 +446,6 @@ seeds:
 
           An `expression` row carrying no formula is a defect, not a gap.
         tests:
-          - not_null
           - accepted_values:
               values: ["expression", "model", "sourced", "cross_grain"]
       - name: format
@@ -429,7 +454,6 @@ seeds:
           (points of available, e.g. 10/15 — points_won's deliberate exception; a count of
           games such as clean sheets is a bare integer).
         tests:
-          - not_null
           - accepted_values:
               values: ["integer", "decimal_0", "decimal_1", "percent", "points_fraction"]
       - name: metric_group
@@ -440,7 +464,6 @@ seeds:
           `outcomes` covers the points and standing metrics (points won, points capture, league
           rank, and the deserved trio); `playing_time` covers appearances and minutes_per_appearance.
         tests:
-          - not_null
           - accepted_values:
               values: ["goals", "shooting", "one_on_one", "defending", "passing", "set_pieces", "goalkeeping", "discipline", "outcomes", "playing_time"]
       - name: metric_group_order
@@ -449,8 +472,6 @@ seeds:
           row of a group, and the values are the positions 1..N with no gap or tie — every
           surface that shows group headings renders them in this order, and nothing else defines
           it. A group's names per language are site copy keyed by `metric_group`.
-        tests:
-          - not_null
       - name: metric_order
         description: >
           Where the metric sits inside its group on every surface that shows it: 1 first. Blank
@@ -461,10 +482,6 @@ seeds:
           Whether the metric is one of its entity's key metrics: a page that shows fewer metrics shows
           the key ones, and the order never changes with it. Set on every team row; on a player row,
           true on a key metric and blank otherwise.
-        tests:
-          - not_null:
-              config:
-                where: "entity = 'team'"
       - name: direction
         description: >
           Which way is better: higher_better, lower_better, or neutral. It is what turns a rank or
@@ -500,6 +517,12 @@ seeds:
     config:
       +full_refresh: true
     tests:
+      - not_null_columns:
+          name: not_null_columns_metric_map
+          columns:
+            - table_name
+            - column_name
+            - metric_id
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - table_name
@@ -508,16 +531,13 @@ seeds:
     columns:
       - name: table_name
         description: "The mart table that holds the metric."
-        tests: [not_null]
       - name: column_name
         description: >
           The column that holds the metric's value. A nested field is written with a dot, as in
           recent_meetings.goals_for.
-        tests: [not_null]
       - name: metric_id
         description: "The metric_catalogue metric the column holds."
         tests:
-          - not_null
           - relationships:
               to: ref('metric_catalogue')
               field: metric_id
@@ -555,16 +575,19 @@ seeds:
         prompt_version: string
     columns:
       - name: team_sk
-        tests: [not_null]
       - name: as_of_date
-        tests: [not_null]
       - name: market_value_eur
         description: "Published-style total squad estimate in whole EUR; null when unknown."
       - name: source_code
-        tests: [not_null]
       - name: prompt_version
         description: "{{ doc('prompt_version') }}"
     tests:
+      - not_null_columns:
+          name: not_null_columns_wc_team_market_value_snapshot
+          columns:
+            - team_sk
+            - as_of_date
+            - source_code
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - team_sk
@@ -599,6 +622,13 @@ seeds:
         fixture_id: int64
         note: string
     tests:
+      - not_null_columns:
+          name: not_null_columns_fixture_team_id_overrides
+          columns:
+            - wrong_team_api_id
+            - correct_team_api_id
+            - mode
+            - note
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [wrong_team_api_id, fixture_id]
       - dbt_utils.expression_is_true:
@@ -607,8 +637,6 @@ seeds:
     columns:
       - name: wrong_team_api_id
         description: "The team_api_id the provider's feeds wrongly emit."
-        tests:
-          - not_null
       - name: correct_team_api_id
         description: >
           The team_api_id the row should resolve to. Must exist in dim_team: this value is hand
@@ -616,23 +644,18 @@ seeds:
           whichever real team the mistyped id happens to name. The participant guards cannot catch
           that, because they only ask whether the team played the fixture.
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_api_id
       - name: mode
         description: "alias = unconditional duplicate-id replacement; reattribute_if_cohabiting = participant-gated mis-attribution fix; reattribute_in_fixture = replacement inside the one fixture named in fixture_id."
         tests:
-          - not_null
           - accepted_values:
               values: ["alias", "reattribute_if_cohabiting", "reattribute_in_fixture"]
       - name: fixture_id
         description: "The fixture a reattribute_in_fixture row corrects; empty for the other two modes."
       - name: note
         description: "Human note + external-evidence reference for the correction (required — the governance control)."
-        tests:
-          - not_null
-
   - name: fixture_result_corrections
     description: >
       The league's official result for each match whose provider result differs from it or lacks
@@ -656,19 +679,27 @@ seeds:
         source_kind: string
         source: string
         note: string
+    tests:
+      - not_null_columns:
+          name: not_null_columns_fixture_result_corrections
+          columns:
+            - fixture_id
+            - goals_home
+            - goals_away
+            - awarded
+            - source_kind
+            - source
+            - note
     columns:
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null, unique]
+        tests: [unique]
       - name: goals_home
         description: "The official home goals."
-        tests: [not_null]
       - name: goals_away
         description: "The official away goals."
-        tests: [not_null]
       - name: awarded
         description: "TRUE where the league decided the result off the pitch; the match then counts as awarded (status AWD)."
-        tests: [not_null]
       - name: awarded_to_team_id
         description: "The team the league awarded the match to where it set no score; NULL where the score shows the winner."
       - name: award_kind
@@ -687,15 +718,12 @@ seeds:
       - name: source_kind
         description: "official = the league's or federation's decision or match record; match_reports = two independent match reports."
         tests:
-          - not_null
           - accepted_values:
               values: ["official", "match_reports"]
       - name: source
         description: "The source's https URLs, separated by a space: at least one when official, two on different sites when match_reports."
-        tests: [not_null]
       - name: note
         description: "The match and the official decision, in words."
-        tests: [not_null]
 
   - name: fixture_round_corrections
     description: >
@@ -711,25 +739,30 @@ seeds:
         source_kind: string
         source: string
         note: string
+    tests:
+      - not_null_columns:
+          name: not_null_columns_fixture_round_corrections
+          columns:
+            - fixture_id
+            - round_name
+            - source_kind
+            - source
+            - note
     columns:
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null, unique]
+        tests: [unique]
       - name: round_name
         description: "The organiser's round, as the round text the provider uses for it."
-        tests: [not_null]
       - name: source_kind
         description: "official = the organiser's published draw or results; match_reports = two independent match reports."
         tests:
-          - not_null
           - accepted_values:
               values: ["official", "match_reports"]
       - name: source
         description: "The source's https URLs, separated by a space: at least one when official, two on different sites when match_reports."
-        tests: [not_null]
       - name: note
         description: "The competition, the round, the date and the match, in words."
-        tests: [not_null]
 
   - name: fixture_goal_corrections
     description: >
@@ -755,29 +788,33 @@ seeds:
         source: string
         note: string
     tests:
+      - not_null_columns:
+          name: not_null_columns_fixture_goal_corrections
+          columns:
+            - fixture_id
+            - goal_order
+            - name: team_id
+              where: "goal_order > 0"
+            - name: player_name
+              where: "goal_order > 0"
+            - name: event_detail
+              where: "goal_order > 0"
+            - source_kind
+            - source
+            - note
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [fixture_id, goal_order]
     columns:
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: goal_order
         description: "The goal's place in the match, 1 for its first goal; 0 on the one row of a match with no goal."
-        tests: [not_null]
       - name: team_id
         description: "{{ doc('team_api_id') }} Here it is the side the goal counts for, own goals included."
-        tests:
-          - not_null:
-              config:
-                where: "goal_order > 0"
       - name: player_id
         description: "The scorer's provider player id. NULL where the provider holds no id for the scorer."
       - name: player_name
         description: "The scorer's name as the source gives it."
-        tests:
-          - not_null:
-              config:
-                where: "goal_order > 0"
       - name: minute_elapsed
         description: "The minute of normal time the goal was scored in. NULL where no source gives it."
       - name: minute_extra
@@ -785,9 +822,6 @@ seeds:
       - name: event_detail
         description: "Normal Goal, Penalty or Own Goal, as the provider's goal events name them."
         tests:
-          - not_null:
-              config:
-                where: "goal_order > 0"
           - accepted_values:
               values: ["Normal Goal", "Penalty", "Own Goal"]
       - name: assist_player_id
@@ -797,15 +831,12 @@ seeds:
       - name: source_kind
         description: "official = the competition's match record; match_reports = two independent match reports that name the scorers."
         tests:
-          - not_null
           - accepted_values:
               values: ["official", "match_reports"]
       - name: source
         description: "The source's https URLs, separated by a space: at least one when official, two on different sites when match_reports."
-        tests: [not_null]
       - name: note
         description: "The match and its goals, in words."
-        tests: [not_null]
 
   - name: fixture_card_corrections
     description: >
@@ -825,33 +856,34 @@ seeds:
         source: string
         note: string
     tests:
+      - not_null_columns:
+          name: not_null_columns_fixture_card_corrections
+          columns:
+            - fixture_id
+            - card_order
+            - name: team_id
+              where: "card_order > 0"
+            - name: player_id
+              where: "card_order > 0"
+            - name: player_name
+              where: "card_order > 0"
+            - name: event_detail
+              where: "card_order > 0"
+            - source_kind
+            - source
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [fixture_id, card_order]
     columns:
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: card_order
         description: "The card's place in the match, 1 for its first card; 0 on the one row of a match with no card."
-        tests: [not_null]
       - name: team_id
         description: "{{ doc('team_api_id') }}"
-        tests:
-          - not_null:
-              config:
-                where: "card_order > 0"
       - name: player_id
         description: "The carded player's id as the match's sheet or stat line holds it: the provider's, or the warehouse's own negative id from player_id_overrides where the provider holds none."
-        tests:
-          - not_null:
-              config:
-                where: "card_order > 0"
       - name: player_name
         description: "The carded player's name as the source gives it."
-        tests:
-          - not_null:
-              config:
-                where: "card_order > 0"
       - name: minute_elapsed
         description: "The minute of normal time the card was shown in. NULL where no source gives it."
       - name: minute_extra
@@ -859,20 +891,15 @@ seeds:
       - name: event_detail
         description: "Yellow Card or Red Card. A second booking is two Yellow Card rows and one Red Card row."
         tests:
-          - not_null:
-              config:
-                where: "card_order > 0"
           - accepted_values:
               values: ["Yellow Card", "Red Card"]
       - name: source_kind
         description: "official = the competition's match record; match_reports = two independent match reports."
         tests:
-          - not_null
           - accepted_values:
               values: ["official", "match_reports"]
       - name: source
         description: "The source's https URLs, separated by a space: at least one when official, two on different sites otherwise."
-        tests: [not_null]
       - name: note
         description: "What the research settled."
 
@@ -904,24 +931,30 @@ seeds:
         source: string
         note: string
     tests:
+      - not_null_columns:
+          name: not_null_columns_fixture_lineup_corrections
+          columns:
+            - fixture_id
+            - team_id
+            - player_id
+            - player_name
+            - is_starter
+            - source_kind
+            - source
+            - note
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [fixture_id, team_id, player_id]
     columns:
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: team_id
         description: "{{ doc('team_api_id') }} Here it is the team whose sheet names the player."
-        tests: [not_null]
       - name: player_id
         description: "{{ doc('player_api_id') }}"
-        tests: [not_null]
       - name: player_name
         description: "The player's name as the source gives it."
-        tests: [not_null]
       - name: is_starter
         description: "{{ doc('is_starter__lineup') }}"
-        tests: [not_null]
       - name: shirt_number
         description: "{{ doc('shirt_number__lineup') }}"
       - name: position_code
@@ -943,15 +976,12 @@ seeds:
       - name: source_kind
         description: "official = the competition's match record; match_reports = two independent match reports that name the line-ups."
         tests:
-          - not_null
           - accepted_values:
               values: ["official", "match_reports"]
       - name: source
         description: "The source's https URLs, separated by a space: at least one when official, two on different sites when match_reports."
-        tests: [not_null]
       - name: note
         description: "The match and its line-ups, in words."
-        tests: [not_null]
 
   - name: standings_corrections
     description: >
@@ -979,57 +1009,60 @@ seeds:
         note: string
         official_team_id: int64
     tests:
+      - not_null_columns:
+          name: not_null_columns_standings_corrections
+          columns:
+            - league_code
+            - season
+            - team_id
+            - group_name
+            - standing_rank
+            - played
+            - wins
+            - draws
+            - losses
+            - goals_for
+            - goals_against
+            - points
+            - source_kind
+            - source
+            - note
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season, team_id, group_name]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: team_id
         description: "{{ doc('team_api_id') }}"
-        tests: [not_null]
       - name: group_name
         description: "The provider's table name the row belongs to, as in base_apif__standings."
-        tests: [not_null]
       - name: standing_rank
         description: "The official rank."
-        tests: [not_null]
       - name: played
         description: "The official matches played."
-        tests: [not_null]
       - name: wins
         description: "The official wins."
-        tests: [not_null]
       - name: draws
         description: "The official draws."
-        tests: [not_null]
       - name: losses
         description: "The official losses."
-        tests: [not_null]
       - name: goals_for
         description: "The official goals scored."
-        tests: [not_null]
       - name: goals_against
         description: "The official goals conceded."
-        tests: [not_null]
       - name: points
         description: "The official points."
-        tests: [not_null]
       - name: source_kind
         description: "official = the league's or federation's decision or table; match_reports = two independent match reports."
         tests:
-          - not_null
           - accepted_values:
               values: ["official", "match_reports"]
       - name: source
         description: "The source's https URLs, separated by a space: at least one when official, two on different sites when match_reports."
-        tests: [not_null]
       - name: note
         description: "The team, the season and why the row differs, in words."
-        tests: [not_null]
       - name: official_team_id
         description: "The provider's id of the team the row officially belongs to, when the provider files it under team_id by mistake; empty otherwise."
 
@@ -1053,6 +1086,18 @@ seeds:
         source: string
         note: string
     tests:
+      - not_null_columns:
+          name: not_null_columns_standings_points_adjustments
+          columns:
+            - league_code
+            - season
+            - team_id
+            - group_name
+            - points_taken
+            - rule
+            - source_kind
+            - source
+            - note
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season, team_id, group_name, effective_date]
       - dbt_utils.expression_is_true:
@@ -1061,39 +1106,30 @@ seeds:
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: team_id
         description: "{{ doc('team_api_id') }}"
-        tests: [not_null]
       - name: group_name
         description: "The provider's table name the row belongs to, as in base_apif__standings."
-        tests: [not_null]
       - name: effective_date
         description: "The day the step took effect in the official table; a step decided before the season starts takes the decision's date. Empty for a halving."
       - name: points_taken
         description: "The points this step took from the team; negative where a step gave points back."
-        tests: [not_null]
       - name: rule
         description: "deduction = points taken as a sanction; halving = the league's halving of the regular-season points before its play-offs."
         tests:
-          - not_null
           - accepted_values:
               values: ["deduction", "halving"]
       - name: source_kind
         description: "official = the league's, federation's or court's decision or rule; match_reports = two independent reports."
         tests:
-          - not_null
           - accepted_values:
               values: ["official", "match_reports"]
       - name: source
         description: "The URLs of the official decision or rule, or of the two reports, separated by a space."
-        tests: [not_null]
       - name: note
         description: "The team, the season and the decision, in words."
-        tests: [not_null]
 
   - name: standings_temporary_results
     description: >
@@ -1114,6 +1150,19 @@ seeds:
         source: string
         note: string
     tests:
+      - not_null_columns:
+          name: not_null_columns_standings_temporary_results
+          columns:
+            - league_code
+            - season
+            - home_team_id
+            - away_team_id
+            - home_goals
+            - away_goals
+            - from_date
+            - to_date
+            - source
+            - note
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season, home_team_id, away_team_id, from_date]
       - dbt_utils.expression_is_true:
@@ -1122,34 +1171,24 @@ seeds:
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: home_team_id
         description: "The provider's id of the home team."
-        tests: [not_null]
       - name: away_team_id
         description: "The provider's id of the away team."
-        tests: [not_null]
       - name: home_goals
         description: "The home team's goals in the result the table held."
-        tests: [not_null]
       - name: away_goals
         description: "The away team's goals in the result the table held."
-        tests: [not_null]
       - name: from_date
         description: "The first day the official table held the result."
-        tests: [not_null]
       - name: to_date
         description: "The last day the official table held the result."
-        tests: [not_null]
       - name: source
         description: "The URLs of the official decisions that gave and annulled the result, separated by a space."
-        tests: [not_null]
       - name: note
         description: "The match, the result and the decisions, in words."
-        tests: [not_null]
 
   - name: league_tiebreak_rules
     description: >
@@ -1169,32 +1208,37 @@ seeds:
         source: string
         provider_order_differs: boolean
     tests:
+      - not_null_columns:
+          name: not_null_columns_league_tiebreak_rules
+          columns:
+            - league_code
+            - from_season
+            - phase
+            - criterion_order
+            - criterion
+            - source
+            - provider_order_differs
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, from_season, phase, criterion_order]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_league')
               field: league_code
       - name: from_season
         description: "{{ doc('season_api_year') }} Here, the first season the version holds."
-        tests: [not_null]
       - name: phase
         description: "in_season = the table during the season; end_of_season = the final table."
         tests:
-          - not_null
           - accepted_values:
               values: ["in_season", "end_of_season"]
       - name: criterion_order
         description: "The criterion's place in the version's order, 1 first."
-        tests: [not_null]
       - name: criterion
         description: "A criterion computed from the table matches: points, points_lost, goal_difference, goals, wins, away_wins, away_goals, previous_position (the final place the season before, a team not in the league then last), a head-to-head value among the level teams (h2h_), the same among the teams still level on every criterion before it (h2h2_), playoff_winner, or undecidable."
         tests:
-          - not_null
           - accepted_values:
               values: ["points", "points_lost", "goal_difference", "goals", "wins", "away_wins", "away_goals", "previous_position", "h2h_points", "h2h_goal_difference", "h2h_goals", "h2h_away_goals", "h2h2_points", "h2h2_goal_difference", "h2h2_goals", "playoff_winner", "undecidable"]
       - name: condition
@@ -1204,10 +1248,8 @@ seeds:
               values: ["all_h2h_played", "all_h2h_met", "two_teams_only", "three_plus_only"]
       - name: source
         description: "The official regulation the version comes from, and the league's own standings where its published tables order teams otherwise, as URLs separated by a space; or why no official text was found, for a version that orders by points alone."
-        tests: [not_null]
       - name: provider_order_differs
         description: "True where the provider's tables order teams level on points otherwise than the league's own, so assert_team_table_equals_published_tables does not compare their places; the same on every row of a version."
-        tests: [not_null]
 
   - name: player_match_cleaning_answer_key
     description: >
@@ -1227,28 +1269,31 @@ seeds:
         rule: string
         working: string
     tests:
+      - not_null_columns:
+          name: not_null_columns_player_match_cleaning_answer_key
+          columns:
+            - fixture_id
+            - team_id
+            - player_id
+            - stat
+            - working
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [fixture_id, team_id, player_id, stat]
     columns:
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: team_id
         description: "{{ doc('team_api_id') }}"
-        tests: [not_null]
       - name: player_id
         description: "{{ doc('player_api_id') }}"
-        tests: [not_null]
       - name: stat
         description: "The column the case checks."
-        tests: [not_null]
       - name: expected_value
         description: "The value worked out by hand. Blank where the rule must leave the stat blank."
       - name: rule
         description: "The stat_corrections rule the case exercises, blank where the case exercises the blank rule, the pass format or a value the cleaning must keep."
       - name: working
         description: "The hand working: the raw values the answer rests on and the step from them to the expected value."
-        tests: [not_null]
 
   - name: team_match_cleaning_answer_key
     description: >
@@ -1266,25 +1311,28 @@ seeds:
         rule: string
         working: string
     tests:
+      - not_null_columns:
+          name: not_null_columns_team_match_cleaning_answer_key
+          columns:
+            - fixture_id
+            - team_id
+            - stat
+            - working
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [fixture_id, team_id, stat]
     columns:
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [not_null]
       - name: team_id
         description: "{{ doc('team_api_id') }}"
-        tests: [not_null]
       - name: stat
         description: "The base_apif__fixture_statistics column the case checks."
-        tests: [not_null]
       - name: expected_value
         description: "The value worked out by hand. Blank where the rule must leave the stat blank."
       - name: rule
         description: "The stat_corrections rule the case exercises, blank where the case exercises the blank rule or the goal split."
       - name: working
         description: "The hand working: the raw values the answer rests on and the step from them to the expected value."
-        tests: [not_null]
 
   - name: team_index_answer_key
     description: >
@@ -1301,24 +1349,27 @@ seeds:
         source: string
         working: string
     tests:
+      - not_null_columns:
+          name: not_null_columns_team_index_answer_key
+          columns:
+            - league_code
+            - season
+            - team_id
+            - stage_value
+            - source
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season, team_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: team_id
         description: "{{ doc('team_api_id') }}"
-        tests: [not_null]
       - name: stage_value
         description: "The round's value: 1 to 6 for a club, 1 to 7 for a national team."
-        tests: [not_null]
       - name: source
         description: "URL of the official page that shows the round."
-        tests: [not_null]
       - name: working
         description: "The team, competition, season and round in words."
 
@@ -1341,28 +1392,31 @@ seeds:
         denominator: int64
         working: string
     tests:
+      - not_null_columns:
+          name: not_null_columns_team_season_answer_key
+          columns:
+            - league_code
+            - season
+            - team_id
+            - metric_id
+            - working
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season, team_id, metric_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: team_id
         description: "{{ doc('team_api_id') }}"
-        tests: [not_null]
       - name: metric_id
         description: "The metric_catalogue team metric the case checks."
-        tests: [not_null]
       - name: numerator
         description: "The metric's numerator worked out by hand. Blank where the metric must be blank."
       - name: denominator
         description: "The metric's denominator worked out by hand. Blank for a metric with no denominator."
       - name: working
         description: "The hand working: the team-season, the matches counted, each sum, and every cleaning rule that changed an input."
-        tests: [not_null]
 
   - name: player_season_answer_key
     description: >
@@ -1382,28 +1436,31 @@ seeds:
         denominator: int64
         working: string
     tests:
+      - not_null_columns:
+          name: not_null_columns_player_season_answer_key
+          columns:
+            - league_code
+            - season
+            - player_id
+            - metric_id
+            - working
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season, player_id, metric_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: player_id
         description: "{{ doc('player_api_id') }}"
-        tests: [not_null]
       - name: metric_id
         description: "The metric_catalogue player metric the case checks."
-        tests: [not_null]
       - name: numerator
         description: "The metric's numerator worked out by hand. Blank where the metric must be blank."
       - name: denominator
         description: "The metric's denominator worked out by hand. Blank for a metric with no denominator."
       - name: working
         description: "The hand working: the player-season, the matches counted, each sum, and every cleaning rule that changed an input."
-        tests: [not_null]
 
   - name: player_page_answer_key
     description: >
@@ -1423,28 +1480,31 @@ seeds:
         expected: string
         working: string
     tests:
+      - not_null_columns:
+          name: not_null_columns_player_page_answer_key
+          columns:
+            - block
+            - scope
+            - field
+            - working
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [block, player_id, scope, field]
     columns:
       - name: block
         description: "Which part of the page the case checks: header, position_count, competition_order, club_window or squad."
         tests:
-          - not_null
           - accepted_values:
               values: ["header", "position_count", "competition_order", "club_window", "squad"]
       - name: player_id
         description: "{{ doc('player_api_id') }} Blank for a case that belongs to a position or a squad."
       - name: scope
         description: "What the value is about within the block: 'featured' for the header, 'league|season|position' for a position count, 'league|season' for a filter order, the metric for a window value, the squad key for a Squad."
-        tests: [not_null]
       - name: field
         description: "The value checked: a profile field, position_player_count, competition_order, value, minutes or minutes_prev_season for a window metric, squad_player_count, or '<metric>.squad_median' and '<metric>.rank' for a Squad."
-        tests: [not_null]
       - name: expected
         description: "The value worked out by hand. Blank where the value must be blank."
       - name: working
         description: "The hand working: the matches counted, each sum and the rule behind the answer."
-        tests: [not_null]
 
   - name: competition_season_map
     description: >
@@ -1456,27 +1516,30 @@ seeds:
       because a split-year league and a calendar-year league read it differently: the CONCACAF
       Champions Cup 2026 is 2025/26 for Liga MX and 2026 for MLS. A new edition needs a row.
     tests:
+      - not_null_columns:
+          name: not_null_columns_competition_season_map
+          columns:
+            - league_code
+            - season_api_year
+            - season_type
+            - split_year_season
+            - calendar_year_season
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season_api_year]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: season_type
         description: "The edition's own kind of season: split_year or calendar_year."
         tests:
-          - not_null
           - accepted_values:
               values: ["split_year", "calendar_year"]
       - name: split_year_season
         description: "The split-year season the edition belongs to, by its start year: 2025 is 2025/26."
-        tests: [not_null]
       - name: calendar_year_season
         description: "The calendar-year season the edition belongs to."
-        tests: [not_null]
       - name: previous_season_api_year
         description: "The provider year of the same competition's season before this one. Blank on the first edition held."
       - name: tier
@@ -1507,24 +1570,28 @@ seeds:
       the player's cleaned match lines by the catalogue formula, so that which competitions a window
       holds is checked against a known answer. assert_player_window_answer_key fails when
       int_player_window__metrics returns anything other than the numerator over the denominator.
+    tests:
+      - not_null_columns:
+          name: not_null_columns_player_window_answer_key
+          columns:
+            - player_id
+            - window_type
+            - metric_id
+            - numerator
+            - working
     columns:
       - name: player_id
         description: "{{ doc('player_api_id') }}"
-        tests: [not_null]
       - name: window_type
         description: "this_season, last_season or current_competitions."
-        tests: [not_null]
       - name: metric_id
         description: "The metric, or minutes, the case checks."
-        tests: [not_null]
       - name: numerator
         description: "The value's numerator worked out by hand."
-        tests: [not_null]
       - name: denominator
         description: "The value's denominator worked out by hand. Blank for a value with no denominator."
       - name: working
         description: "The hand working: the competitions counted and each sum."
-        tests: [not_null]
 
   - name: team_window_answer_key
     description: >
@@ -1533,30 +1600,34 @@ seeds:
       is checked against a known answer. assert_team_window_answer_key fails when
       int_team_window__metrics returns anything other than the numerator over the denominator while
       the club's featured season is the one the case was worked for.
+    tests:
+      - not_null_columns:
+          name: not_null_columns_team_window_answer_key
+          columns:
+            - team_id
+            - window_type
+            - anchor_league_code
+            - anchor_season_api_year
+            - metric_id
+            - numerator
+            - working
     columns:
       - name: team_id
         description: "{{ doc('team_api_id') }}"
-        tests: [not_null]
       - name: window_type
         description: "this_season or last_season."
-        tests: [not_null]
       - name: anchor_league_code
         description: "The competition of the featured season the case was worked for."
-        tests: [not_null]
       - name: anchor_season_api_year
         description: "The provider's season year of the featured season the case was worked for."
-        tests: [not_null]
       - name: metric_id
         description: "The metric, or matches or wins, the case checks."
-        tests: [not_null]
       - name: numerator
         description: "The value's numerator worked out by hand."
-        tests: [not_null]
       - name: denominator
         description: "The value's denominator worked out by hand. Blank for a value with no denominator."
       - name: working
         description: "The hand working: the competitions counted and each sum."
-        tests: [not_null]
 
   - name: team_name_overrides
     description: >
@@ -1577,31 +1648,31 @@ seeds:
         team_name: string
         source: string
         note: string
+    tests:
+      - not_null_columns:
+          name: not_null_columns_team_name_overrides
+          columns:
+            - team_api_id
+            - team_name
+            - source
+            - note
     columns:
       - name: team_api_id
         description: "The team whose display name this row replaces. Must exist in dim_team."
         tests:
-          - not_null
           - unique
           - relationships:
               to: ref('dim_team')
               field: team_api_id
       - name: team_name
         description: "The club's actual name, as established by the external source in `source`."
-        tests:
-          - not_null
       - name: source
         description: "URL of the external source of record establishing the name (required — the governance control)."
-        tests:
-          - not_null
       - name: note
         description: >
           Why the provider's value is not usable: either what this row's label collides with, or
           why the name is incomplete or informal against the external source even without a
           collision. State which of the two applies.
-        tests:
-          - not_null
-
   - name: team_country_corrections
     description: >
       A team's country where the provider sends none or a wrong one: one row per team. Applied in
@@ -1614,11 +1685,18 @@ seeds:
         provider_country: string
         source: string
         note: string
+    tests:
+      - not_null_columns:
+          name: not_null_columns_team_country_corrections
+          columns:
+            - team_api_id
+            - team_country
+            - source
+            - note
     columns:
       - name: team_api_id
         description: "The team this row gives a country."
         tests:
-          - not_null
           - unique
           - relationships:
               to: ref('dim_team')
@@ -1626,7 +1704,6 @@ seeds:
       - name: team_country
         description: "The team's country, as named in `countries`."
         tests:
-          - not_null
           - relationships:
               to: ref('countries')
               field: country_name
@@ -1634,13 +1711,8 @@ seeds:
         description: "The country the provider sent when the row was written; empty when it sent none."
       - name: source
         description: "URL of the official page that lists the team with its country."
-        tests:
-          - not_null
       - name: note
         description: "What the provider sends, and which competition lists the team."
-        tests:
-          - not_null
-
   - name: player_id_overrides
     description: >
       A player's id where the provider's is wrong: one player the provider holds under two ids (one
@@ -1663,6 +1735,13 @@ seeds:
         source: string
         note: string
     tests:
+      - not_null_columns:
+          name: not_null_columns_player_id_overrides
+          columns:
+            - wrong_player_api_id
+            - correct_player_api_id
+            - mode
+            - note
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [fixture_id, team_id, wrong_player_api_id, shirt_number]
           config:
@@ -1675,18 +1754,14 @@ seeds:
       - name: wrong_player_api_id
         description: "The duplicate id; on an assign_in_fixture row the provider's placeholder 0 or the id it files the player under; on an assign_in_season row the id it files him under."
         tests:
-          - not_null
           - unique:
               config:
                 where: "mode = 'alias'"
       - name: correct_player_api_id
         description: "The id the player keeps, the warehouse's own negative id, or the player's own provider id."
-        tests:
-          - not_null
       - name: mode
         description: "alias: the duplicate id is replaced everywhere. assign_in_fixture: the wrong id on that team's sheet, stat lines and events in that match becomes the correct id; the placeholder 0 only with that shirt. assign_in_season: the wrong id on that team's /players row of that competition and season becomes the correct id."
         tests:
-          - not_null
           - accepted_values:
               values: ["alias", "assign_in_fixture", "assign_in_season"]
       - name: fixture_id
@@ -1703,9 +1778,6 @@ seeds:
         description: "The pages that name the player in that match or season, https URLs separated by a space; NULL on an alias row."
       - name: note
         description: "What proves the two ids are one person, who the own id is and why the provider has none, or whose match or season the provider filed under the wrong id."
-        tests:
-          - not_null
-
   - name: player_bio_corrections
     description: >
       A player's birth date or nationality where the provider's records conflict or are missing:
@@ -1720,34 +1792,32 @@ seeds:
         source: string
         note: string
     tests:
+      - not_null_columns:
+          name: not_null_columns_player_bio_corrections
+          columns:
+            - player_api_id
+            - corrected_field
+            - provider_values
+            - source
+            - note
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [player_api_id, corrected_field]
     columns:
       - name: player_api_id
         description: "The player this row corrects."
-        tests:
-          - not_null
       - name: corrected_field
         description: "The field corrected: player_birth_date or player_nationality."
         tests:
-          - not_null
           - accepted_values:
               values: ["player_birth_date", "player_nationality"]
       - name: corrected_value
         description: "The value the player shows; empty when no outside source states it."
       - name: provider_values
         description: "The conflicting values the provider sent when the row was written, or (blank)."
-        tests:
-          - not_null
       - name: source
         description: "URL of the page that states the value, or \"no source found\"."
-        tests:
-          - not_null
       - name: note
         description: "Why this value was chosen."
-        tests:
-          - not_null
-
   - name: player_award_results
     description: >
       The Ballon d'Or nominees and the Yashin Trophy nominees of each edition from 2016, with
@@ -1766,19 +1836,25 @@ seeds:
         check_url: string
         note: string
     tests:
+      - not_null_columns:
+          name: not_null_columns_player_award_results
+          columns:
+            - award
+            - edition_year
+            - player_api_id
+            - player_name
+            - source_url
+            - check_url
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [award, edition_year, player_api_id]
     columns:
       - name: award
         description: "The award: ballon_dor (best player) or yashin_trophy (best goalkeeper)."
         tests:
-          - not_null
           - accepted_values:
               values: ["ballon_dor", "yashin_trophy"]
       - name: edition_year
         description: "The year of the edition's ceremony."
-        tests:
-          - not_null
       - name: placing
         description: "The nominee's final rank in the edition; empty when the publisher lists him as not ranked."
         tests:
@@ -1788,22 +1864,15 @@ seeds:
       - name: player_api_id
         description: "The nominee."
         tests:
-          - not_null
           - relationships:
               to: ref('base_apif__players')
               field: player_api_id
       - name: player_name
         description: "The nominee's name as the source prints it."
-        tests:
-          - not_null
       - name: source_url
         description: "URL of the publisher's page that states the placing, or of a page that reprints the publisher's ranking."
-        tests:
-          - not_null
       - name: check_url
         description: "URL of a second outlet's page that confirms the placing."
-        tests:
-          - not_null
       - name: note
         description: "Where the sources disagree or the rank is missing, what each source states."
 
@@ -1837,27 +1906,27 @@ seeds:
         league_name: string
         source: string
         note: string
+    tests:
+      - not_null_columns:
+          name: not_null_columns_league_name_overrides
+          columns:
+            - league_code
+            - league_name
+            - source
+            - note
     columns:
       - name: league_code
         description: "The competition whose display name this row replaces. OUR discriminator, not the provider's id."
         tests:
-          - not_null
           - unique
       - name: league_name
         description: "The competition's display name, as authored in the registry."
-        tests:
-          - not_null
       - name: source
         description: "Where the name was authored (required — the governance control). Normally docs/competition_registry.yml."
-        tests:
-          - not_null
       - name: note
         description: >
           Why the provider's value is not usable: a collision with another competition, a rename
           the provider has not taken up, a sponsor name, or a dropped diacritic. State which.
-        tests:
-          - not_null
-
   - name: country_name_overrides
     description: >
       Maps a provider COUNTRY string to the one canonical English name. One row per distinct
@@ -1878,30 +1947,30 @@ seeds:
         country_name: string
         source: string
         note: string
+    tests:
+      - not_null_columns:
+          name: not_null_columns_country_name_overrides
+          columns:
+            - provider_country
+            - country_name
+            - source
+            - note
     columns:
       - name: provider_country
         description: >
           The exact string API-Football sends, garbled spellings included: a country name in
           `$.country.name`, or a player's nationality. The join key.
         tests:
-          - not_null
           - unique
       - name: country_name
         description: "The name the product displays."
-        tests:
-          - not_null
       - name: source
         description: >
           The authority for this name, required as the governance control: an external source of
           record where the name is a factual identity claim, or the recorded decision where it is
           a display choice.
-        tests:
-          - not_null
       - name: note
         description: "Why the provider's value is not usable as-is."
-        tests:
-          - not_null
-
   - name: countries
     description: >
       The canonical country list: hand-authored, one row per country, a stable key and the English
@@ -1923,6 +1992,11 @@ seeds:
         confederation: string
         confederation_note: string
     tests:
+      - not_null_columns:
+          name: not_null_columns_countries
+          columns:
+            - country_key
+            - country_name
       - dbt_utils.expression_is_true:
           expression: "(confederation is null) = (confederation_note is not null)"
     columns:
@@ -1931,12 +2005,10 @@ seeds:
           Stable slug of the canonical name, ASSIGNED once and then fixed. Do not re-derive it if
           the name ever changes — the whole point of a key is that a rename does not move it.
         tests:
-          - not_null
           - unique
       - name: country_name
         description: "The canonical English name the product displays. ASCII only."
         tests:
-          - not_null
           - unique
       - name: confederation
         description: >
@@ -1962,11 +2034,15 @@ seeds:
         time_zone: string
         label_standard: string
         label_daylight: string
+    tests:
+      - not_null_columns:
+          name: not_null_columns_time_zones
+          columns:
+            - time_zone
     columns:
       - name: time_zone
         description: "The IANA zone name, as BigQuery accepts it in `DATETIME(timestamp, zone)`."
         tests:
-          - not_null
           - unique
       - name: label_standard
         description: "The abbreviation printed in the zone's standard time (CET, GMT); empty when none is conventional."
@@ -1983,11 +2059,15 @@ seeds:
       column_types:
         country_key: string
         time_zone: string
+    tests:
+      - not_null_columns:
+          name: not_null_columns_country_time_zones
+          columns:
+            - country_key
     columns:
       - name: country_key
         description: "The country's key in `countries`."
         tests:
-          - not_null
           - unique
           - relationships:
               to: ref('countries')
@@ -2010,18 +2090,22 @@ seeds:
         venue_api_id: string
         venue_name: string
         time_zone: string
+    tests:
+      - not_null_columns:
+          name: not_null_columns_venue_time_zones
+          columns:
+            - venue_api_id
+            - time_zone
     columns:
       - name: venue_api_id
         description: "The provider's venue id, as `fct_fixture.venue_api_id` carries it."
         tests:
-          - not_null
           - unique
       - name: venue_name
         description: "The venue's name, so a reader of this file can tell which venue the id is."
       - name: time_zone
         description: "The IANA zone the venue's kick-offs are played in."
         tests:
-          - not_null
           - relationships:
               to: ref('time_zones')
               field: time_zone

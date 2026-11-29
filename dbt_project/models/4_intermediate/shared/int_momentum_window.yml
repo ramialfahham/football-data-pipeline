@@ -16,6 +16,19 @@ models:
       The selection lives here on its own so that everything computing form uses the same set of
       matches, rather than each re-deriving it.
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_team_momentum_window
+          columns:
+            - name: upcoming_fixture_sk
+              where: "window_type != 'last_5'"
+            - team_sk
+            - leg_fixture_sk
+            - window_type
+            - recency_rank
+            - entity_type
+            - is_awarded_result
+            - is_table_shootout_win
+            - result
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [upcoming_fixture_sk, team_sk, leg_fixture_sk]
       - dbt_utils.expression_is_true:
@@ -25,39 +38,31 @@ models:
       - name: upcoming_fixture_sk
         description: "{{ doc('upcoming_fixture_sk') }} On a match window (window_type match) it holds the played fixture itself; empty on the team window."
         tests:
-          - not_null:
-              config:
-                where: "window_type != 'last_5'"
           - relationships:
               to: ref('fct_fixture')
               field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: leg_fixture_sk
         description: "The past match this row describes; joins to the per-fixture stat marts."
         tests:
-          - not_null
           - relationships:
               to: ref('fct_fixture')
               field: fixture_sk
       - name: window_type
         description: "{{ doc('window_type__form') }}"
         tests:
-          - not_null
           - accepted_values:
               values: ["last_5", "tournament_to_date", "qualifiers", "match"]
       - name: recency_rank
         description: "1 = most recent of the window legs (uncapped for tournament windows)."
-        tests: [not_null]
       - name: entity_type
         description: "{{ doc('entity_type') }}"
         tests:
-          - not_null
           - accepted_values:
               values: ["club", "national"]
       - name: is_awarded_result
@@ -66,14 +71,11 @@ models:
         # a NULL here would make countif(not is_awarded_result) undercount and every gate compare
         # against a denominator that is quietly too small. It cannot be NULL today — the leg filter
         # already restricts status_short to five non-null codes — so this guards a future change.
-        tests: [not_null]
       - name: is_table_shootout_win
         description: "{{ doc('is_table_shootout_win') }}"
-        tests: [not_null]
       - name: result
         description: "{{ doc('result') }}"
         tests:
-          - not_null
           - accepted_values:
               values: ["W", "D", "L"]
       - name: season_api_year

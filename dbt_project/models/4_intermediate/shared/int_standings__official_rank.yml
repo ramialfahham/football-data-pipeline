@@ -9,9 +9,12 @@ models:
       mart_standings, mart_next_matchday and the team-season standing read it. Grain:
       (league_code, season_api_year, group_name, team_sk).
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_standings__official_rank
+          columns:
+            - standing_rank
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season_api_year, group_name, team_sk]
     columns:
       - name: standing_rank
         description: "The team's place in its standings section (1 = leader): teams level on points in the league's tie-break order where the rebuilt table equals the provider's, otherwise the provider's rank."
-        tests: [not_null]

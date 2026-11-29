@@ -8,18 +8,22 @@ models:
       the number and group letter the name shows), with the competition's latest season marked.
       Grain: (league_code, season_api_year, round_name).
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_round_names
+          columns:
+            - league_code
+            - season_api_year
+            - round_name
+            - is_latest_season
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season_api_year, round_name]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: round_name
         description: "{{ doc('round_name') }}"
-        tests: [not_null]
       - name: round_label_i18n_key
         description: The copy key a page names the round by. NULL when no round_names pattern covers the text.
       - name: round_stage_kind
@@ -37,4 +41,3 @@ models:
         description: True when the matched name shows a group letter.
       - name: is_latest_season
         description: True for the competition's latest season, the season the competition pages show.
-        tests: [not_null]

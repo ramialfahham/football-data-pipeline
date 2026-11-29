@@ -12,6 +12,8 @@ Each pin fails when its wiring is undone.
 import pathlib
 import re
 
+import yaml
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DBT = ROOT / "dbt_project"
 MACROS = DBT / "macros"
@@ -60,6 +62,19 @@ def _stays_at_error(text):
 def _yml_block(path, model):
     text = path.read_text(encoding="utf-8")
     return text.split(f"- name: {model}\n", 1)[1].split("\n  - name: ", 1)[0]
+
+
+def _not_null_entries(path, model):
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    (node,) = [m for m in doc["models"] if m["name"] == model]
+    for test in node.get("tests") or []:
+        if isinstance(test, dict) and "not_null_columns" in test:
+            return test["not_null_columns"]["columns"]
+    return []
+
+
+def _names(entries):
+    return [e["name"] if isinstance(e, dict) else e for e in entries]
 
 
 def test_the_macro_finds_counts_that_differ_where_the_standings_count_the_same_games():
@@ -149,14 +164,10 @@ def test_the_model_blanks_exactly_the_columns_the_yml_declares_but_the_keys_and_
 
 
 def test_the_flag_is_declared_without_a_hiding_filter_and_the_blankable_values_carry_no_not_null():
-    yml = (SEASON / "int_team_season.yml").read_text(encoding="utf-8")
-    block = yml.split("- name: int_team_season__metrics\n", 1)[1].split("\n  - name: ", 1)[0]
-    flag = block.split("- name: counts_withheld", 1)[1].split("\n      - name: ", 1)[0]
-    assert "tests: [not_null]" in flag
-    games = block.split("- name: season_games_played", 1)[1].split("\n      - name: ", 1)[0]
-    assert "not_null" not in games
-    season = (MART / "shared.yml").read_text(encoding="utf-8")
-    record = season.split("- name: mart_team_season\n", 1)[1].split("\n  - name: ", 1)[0]
+    metrics = _not_null_entries(SEASON / "int_team_season.yml", "int_team_season__metrics")
+    assert "counts_withheld" in metrics
+    assert "season_games_played" not in _names(metrics)
+    shared = _not_null_entries(MART / "shared.yml", "mart_team_season")
     for column in (
         "played",
         "wins",
@@ -168,13 +179,10 @@ def test_the_flag_is_declared_without_a_hiding_filter_and_the_blankable_values_c
         "points",
         "clean_sheets",
     ):
-        body = record.split(f"- name: {column}\n", 1)[1].split("\n      - name: ", 1)[0]
-        assert "not_null" not in body, column
-    games_record = season.split("- name: mart_team_season_record\n", 1)[1].split("\n  - name: ", 1)[0]
-    assert "not_null" not in games_record.split("- name: games_played\n", 1)[1].split("\n      - name: ", 1)[0]
-    insights = (DBT / "models" / "5_marts" / "domestic_league" / "domestic_league.yml").read_text(encoding="utf-8")
-    block = insights.split("- name: season_games_played\n", 1)[1].split("\n      - name: ", 1)[0]
-    assert "not_null" not in block
+        assert column not in _names(shared), column
+    assert "games_played" not in _names(_not_null_entries(MART / "shared.yml", "mart_team_season_record"))
+    insights = DBT / "models" / "5_marts" / "domestic_league" / "domestic_league.yml"
+    assert "season_games_played" not in _names(_not_null_entries(insights, "mart_team_season_insights"))
 
 
 def test_a_withheld_team_season_stays_in_the_field_of_teams_that_played():

@@ -11,6 +11,8 @@ and a hand-written answer key. Each pin fails when its wiring is undone.
 import pathlib
 import re
 
+import yaml
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DBT = ROOT / "dbt_project"
 BASE = DBT / "models" / "2_base" / "api_football"
@@ -145,9 +147,10 @@ def test_the_research_list_carries_a_differing_line_up_as_its_own_row_kind():
 def test_the_staging_test_is_gone_and_the_base_proof_stays_at_error():
     staging = (DBT / "models" / "1_staging" / "api_football" / "stg_apif__generic.yml").read_text(encoding="utf-8")
     assert "stg_apif__lineups_order_keys_unique" not in staging
-    block = staging.split("- name: stg_apif__lineups", 1)[1].split("\n  - name: ", 1)[0]
-    assert "\n    tests:" not in block
-    assert "\n    data_tests:" not in block
+    (lineups,) = [m for m in yaml.safe_load(staging)["models"] if m["name"] == "stg_apif__lineups"]
+    model_tests = lineups.get("tests") or []
+    assert [t if isinstance(t, str) else next(iter(t)) for t in model_tests] in ([], ["not_null_columns"])
+    assert "data_tests" not in lineups
     base = (BASE / "base.yml").read_text(encoding="utf-8")
     sheets = base.split("- name: base_apif__lineup_sheets", 1)[1].split("\n  - name: ", 1)[0]
     assert "combination_of_columns: [league_code, fixture_id, team_id, is_starter, sheet_index]" in sheets

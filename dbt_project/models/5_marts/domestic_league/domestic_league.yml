@@ -23,6 +23,16 @@ models:
     config:
       tags: ["marts", "football"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_team_season_insights
+          columns:
+            - team_season_sk
+            - team_sk
+            - season_sk
+            - league_sk
+            - league_code
+            - season_api_year
+            - team_name
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - league_code
@@ -71,37 +81,31 @@ models:
     columns:
       - name: team_season_sk
         description: "{{ doc('team_season_sk') }}"
-        tests: [not_null, unique]
+        tests: [unique]
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
       - name: league_sk
         description: "{{ doc('league_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_league')
               field: league_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: team_name
         description: "{{ doc('team_name') }}"
-        tests: [not_null]
       - name: season_games_played
         description: "{{ doc('season_games_played__whole_season') }}"
       - name: played
@@ -210,6 +214,25 @@ models:
     config:
       tags: ["marts", "football", "consumer", "pre_match"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_mart_matchday_insights
+          columns:
+            - fixture_sk
+            - league_sk
+            - season_sk
+            - league_code
+            - season_api_year
+            - fixture_date
+            - kickoff_datetime
+            - upcoming_matchday_fixture_count
+            - home_team_sk
+            - home_team_name
+            - away_team_sk
+            - away_team_name
+            - home_form_games_played
+            - away_form_games_played
+            - home_form_from_qualifiers
+            - away_form_from_qualifiers
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - fixture_sk
@@ -254,7 +277,6 @@ models:
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }} This model's grain: one row per upcoming fixture in the next round per league."
         tests:
-          - not_null
           - unique
           - relationships:
               to: ref('fct_fixture')
@@ -264,58 +286,47 @@ models:
       - name: league_sk
         description: "{{ doc('league_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_league')
               field: league_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: fixture_date
         description: "{{ doc('fixture_date') }}"
-        tests: [not_null]
       - name: kickoff_datetime
         description: "{{ doc('kickoff_datetime') }}"
-        tests: [not_null]
       - name: round_name
         description: "{{ doc('round_name') }} Here it is the upcoming matchday's round."
       - name: upcoming_round_order
         description: "Trailing integer parsed from round_name for ordering (null if not parseable)."
       - name: upcoming_matchday_fixture_count
         description: "Number of fixtures in this upcoming round (same round_name, league, season)."
-        tests: [not_null]
       - name: home_team_sk
         description: "{{ doc('home_team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: home_team_name
         description: "The home team's display name, taken from the team dimension rather than from the fixture feed, so it carries any correction made to that team's name."
-        tests: [not_null]
       - name: home_team_logo_url
         description: "Path of the home team's crest on this site, from dim_team; nullable."
       - name: away_team_sk
         description: "{{ doc('away_team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: away_team_name
         description: "The away team's display name, taken from the team dimension rather than from the fixture feed, so it carries any correction made to that team's name."
-        tests: [not_null]
       - name: away_team_logo_url
         description: "Path of the away team's crest on this site, from dim_team; nullable."
       - name: league_name
@@ -326,10 +337,8 @@ models:
         description: "{{ doc('league_rank') }} Here, the away side's."
       - name: home_form_games_played
         description: "Home: finished matches in the W1 form window (= games_in_window; last-5 normally, cumulative for tournament fixtures). 0 when none; never null."
-        tests: [not_null]
       - name: away_form_games_played
         description: "Away: finished matches in the W1 form window (last-5 normally, cumulative for tournament fixtures). 0 when none; never null."
-        tests: [not_null]
       - name: home_points_won_sum_form
         description: "{{ doc('points_won') }} Here, the home side's, over its form window."
       - name: away_points_won_sum_form
@@ -339,11 +348,9 @@ models:
           True when the home side's recent-form window is the qualifier window — the team's opener
           in a tournament, where the form shown is its qualifying matches rather than matches in
           the tournament itself. Never NULL; false where it does not apply.
-        tests: [not_null]
       - name: away_form_from_qualifiers
         description: >
           Away: true when the side's recent-form window is the qualifier window. Never NULL.
-        tests: [not_null]
       - name: home_goals_per_match_recent
         description: "{{ doc('goals_per_match') }} Here, the home side's, over its form window."
       - name: away_goals_per_match_recent

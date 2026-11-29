@@ -11,18 +11,25 @@ models:
     config:
       tags: ["intermediate", "football", "team_season"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_team_season__table_legs
+          columns:
+            - league_code
+            - season_api_year
+            - leg_key
+            - team_sk
+            - opponent_team_sk
+            - counts_from
+            - is_temporary
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season_api_year, team_sk, leg_key]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: leg_key
         description: "The leg's identifier within its team and season: the match's fixture_sk, or 'temporary-' and the date a temporary result took effect."
-        tests: [not_null]
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }} Empty for a temporary result."
         tests:
@@ -34,14 +41,12 @@ models:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: opponent_team_sk
         description: "{{ doc('opponent_team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
@@ -62,12 +67,10 @@ models:
         description: "The kind of round the match belongs to; table for a match that counts in the table, and for a temporary result."
       - name: counts_from
         description: "When the leg starts counting in the table: the kick-off, or the day a temporary result took effect."
-        tests: [not_null]
       - name: counts_until
         description: "When a temporary result stops counting: the day after it was annulled. Empty for a match."
       - name: is_temporary
         description: "True for a result the official table held for a time and that was later annulled."
-        tests: [not_null]
 
   - name: int_team_season__table_state
     description: >
@@ -79,58 +82,61 @@ models:
     config:
       tags: ["intermediate", "football", "team_season"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_team_season__table_state
+          columns:
+            - league_code
+            - season_api_year
+            - group_name
+            - table_at
+            - team_sk
+            - played
+            - points_from_results
+            - goal_difference
+            - goals_for
+            - wins
+            - away_wins
+            - away_goals
+            - table_points
+            - phase
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season_api_year, group_name, table_at, team_sk]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: group_name
         description: "The section of the official table the team is ranked in: the league's table, or a conference."
-        tests: [not_null]
       - name: table_at
         description: "The moment of the table: a league match's kick-off time in UTC. The table counts every table match kicked off by then."
-        tests: [not_null]
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: played
         description: "Table matches the team has played by then."
-        tests: [not_null]
       - name: points_from_results
         description: "{{ doc('points_won') }} Here, over the table matches played by then."
-        tests: [not_null]
       - name: goal_difference
         description: "Goals scored minus goals conceded in the table matches played by then."
-        tests: [not_null]
       - name: goals_for
         description: "{{ doc('goals') }} Here, in the table matches played by then."
-        tests: [not_null]
       - name: wins
         description: "{{ doc('wins') }} Here, in the table matches played by then."
-        tests: [not_null]
       - name: away_wins
         description: "Table matches the team has won away by then."
-        tests: [not_null]
       - name: away_goals
         description: "Goals the team has scored away in the table matches played by then."
-        tests: [not_null]
       - name: previous_position
         description: "The team's final place in the previous season's table of the league, where that season had one table per team; empty otherwise."
       - name: table_points
         description: "{{ doc('table_points') }}"
-        tests: [not_null]
       - name: phase
         description: "Which rules order the table: in_season, or end_of_season once a finished season's teams have all played their table matches."
         tests:
-          - not_null
           - accepted_values:
               values: ["in_season", "end_of_season"]
 
@@ -147,6 +153,23 @@ models:
     config:
       tags: ["intermediate", "football", "team_season"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_team_season__table_by_time
+          columns:
+            - league_code
+            - season_api_year
+            - group_name
+            - table_at
+            - team_sk
+            - phase
+            - played
+            - points_from_results
+            - table_points
+            - goal_difference
+            - goals_for
+            - points_taken
+            - is_level_after_rules
+            - place_by_rules
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season_api_year, group_name, table_at, team_sk]
       - dbt_utils.expression_is_true:
@@ -155,55 +178,41 @@ models:
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: group_name
         description: "The section of the official table the team is ranked in: the league's table, or a conference."
-        tests: [not_null]
       - name: table_at
         description: "The moment of the table: a league match's kick-off time in UTC. The table counts every table match kicked off by then."
-        tests: [not_null]
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: phase
         description: "Which rules order the table: in_season, or end_of_season once a finished season's teams have all played their table matches."
         tests:
-          - not_null
           - accepted_values:
               values: ["in_season", "end_of_season"]
       - name: played
         description: "Table matches the team has played by then."
-        tests: [not_null]
       - name: points_from_results
         description: "{{ doc('points_won') }} Here, over the table matches played by then."
-        tests: [not_null]
       - name: table_points
         description: "{{ doc('table_points') }}"
-        tests: [not_null]
       - name: goal_difference
         description: "Goals scored minus goals conceded in the table matches played by then."
-        tests: [not_null]
       - name: goals_for
         description: "{{ doc('goals') }} Here, in the table matches played by then."
-        tests: [not_null]
       - name: points_taken
         description: "Points the league had taken off the team by that day, from standings_points_adjustments."
-        tests: [not_null]
       - name: is_level_after_rules
         description: "True where another team of the section is level with this one on every criterion the rules apply."
-        tests: [not_null]
       - name: table_position
         description: "The team's place in its section by the league's rules; empty where it is level with another team at a criterion the results cannot settle."
       - name: place_by_rules
         description: "The place the league's rules give the team in its section; teams the rules leave level share the best place they cover."
-        tests: [not_null]
 
   - name: int_team_season__standings_primary
     description: >
@@ -215,6 +224,12 @@ models:
     config:
       tags: ["intermediate", "football", "team_season"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_team_season__standings_primary
+          columns:
+            - team_sk
+            - season_sk
+            - group_name
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - team_sk
@@ -223,20 +238,17 @@ models:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
       - name: group_name
         description: "The standings section that is the team's table this season."
-        tests: [not_null]
       - name: standing_rank
         description: "The official place from the chosen row, read from int_standings__official_rank (the source of mart_team_season.latest_rank)."
       - name: form
@@ -257,6 +269,14 @@ models:
     config:
       tags: ["intermediate", "football", "team_season"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_team_season__metrics
+          columns:
+            - team_season_sk
+            - team_sk
+            - league_code
+            - season_api_year
+            - counts_withheld
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - league_code
@@ -279,21 +299,17 @@ models:
       - name: team_season_sk
         description: "{{ doc('team_season_sk') }} This is the model that generates it, and its grain key."
         tests:
-          - not_null
           - unique
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: season_games_played
         description: "{{ doc('season_games_played__whole_season') }}"
       - name: shots_on_goal_difference_per_match
@@ -442,7 +458,6 @@ models:
         description: "{{ doc('season_matchdays_used') }}"
       - name: counts_withheld
         description: "True where the team-season's results disagree with the provider's standings. Every season value of the row is then blank."
-        tests: [not_null]
 
   - name: int_team_season__metrics_cumulative
     description: >
@@ -458,6 +473,14 @@ models:
     config:
       tags: ["intermediate", "football", "team_season"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_team_season__metrics_cumulative
+          columns:
+            - team_sk
+            - league_code
+            - season_api_year
+            - match_number
+            - season_games_played
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - team_sk
@@ -498,22 +521,17 @@ models:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: match_number
         description: "Games played through this cumulative row (= games_played). The grain key."
-        tests: [not_null]
       - name: season_games_played
         description: "Games played through this matchday (name inherited from the whole-season projection for byte-identity)."
-        tests: [not_null]
       - name: league_sk
         description: "{{ doc('league_sk') }}"
         tests:
@@ -674,6 +692,12 @@ models:
     config:
       tags: ["intermediate", "football", "team_season"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_team_season__deserved_vs_actual
+          columns:
+            - team_season_sk
+            - team_sk
+            - season_sk
       - dbt_utils.expression_is_true:
           expression: "deserved_rank is null or deserved_rank >= 1"
           name: int_team_season_deserved_rank_positive
@@ -775,19 +799,16 @@ models:
       - name: team_season_sk
         description: "{{ doc('team_season_sk') }}"
         tests:
-          - not_null
           - unique
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
@@ -841,6 +862,15 @@ models:
     config:
       tags: ["intermediate", "football", "team_season", "player"]
     tests:
+      - not_null_columns:
+          name: not_null_columns_int_player_season__metrics
+          columns:
+            - player_sk
+            - season_sk
+            - league_sk
+            - league_code
+            - season_api_year
+            - team_sk
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - player_sk
@@ -876,34 +906,28 @@ models:
       - name: player_sk
         description: "{{ doc('player_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_player')
               field: player_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_competition_season')
               field: season_sk
       - name: league_sk
         description: "{{ doc('league_sk') }}"
         tests:
-          - not_null
           - relationships:
               to: ref('dim_league')
               field: league_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [not_null]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
-        tests: [not_null]
       - name: team_sk
         description: "{{ doc('team_sk') }} Here it is the player's last known club that competition-season, a deterministic last-kickoff pick. Unused downstream today, tested for integrity."
         tests:
-          - not_null
           - relationships:
               to: ref('dim_team')
               field: team_sk
