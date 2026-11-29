@@ -219,6 +219,8 @@ gcloud scheduler jobs create http fdp-freshness \
   --oauth-service-account-email github-actions-dbt@football-data-pipeline-gcp.iam.gserviceaccount.com
 ```
 
+Tag the image the sentinel now runs, as in [A job that pins a digest](#a-job-that-pins-a-digest).
+
 `--max-retries 0`: a retry would re-check the same tables and reach the same answer. Staleness
 is a state, not a transient error.
 
@@ -390,6 +392,40 @@ the normal path to prod.
 
 ---
 
+## Image cleanup (Artifact Registry)
+
+`deploy/nightly/cleanup-policy.json` is the cleanup policy of the repository `cloud-run-source-deploy` in `europe-west1`.
+It covers every package:
+
+- The five newest versions of each package are kept.
+- An image with a tag that starts with `pinned-` is kept.
+- Every other image older than 7 days is deleted.
+
+This command applies the file. It replaces all of the repository's policies with the ones in the file:
+
+```bash
+gcloud artifacts repositories set-cleanup-policies cloud-run-source-deploy \
+  --project football-data-pipeline-gcp \
+  --location europe-west1 \
+  --policy deploy/nightly/cleanup-policy.json \
+  --no-dry-run
+```
+
+### A job that pins a digest
+
+A job that pins an image digest must have that image tagged `pinned-<job>`.
+Without the tag, the policy can delete the image the job runs.
+`fdp-freshness` pins a digest of the `fdp-nightly` package, tagged `pinned-fdp-freshness`.
+When you point the job at another image, move the tag to that image:
+
+```bash
+gcloud artifacts docker tags add \
+  europe-west1-docker.pkg.dev/football-data-pipeline-gcp/cloud-run-source-deploy/fdp-nightly@sha256:<digest> \
+  europe-west1-docker.pkg.dev/football-data-pipeline-gcp/cloud-run-source-deploy/fdp-nightly:pinned-fdp-freshness
+```
+
+---
+
 ## The site deploy (`fdp-site`)
 
 The nightly site deploy is a second Cloud Run job, `fdp-site`. A third Cloud Scheduler entry starts it
@@ -442,21 +478,6 @@ gcloud run jobs add-iam-policy-binding fdp-site \
 
 From here on, `deploy:site-image` repoints the job at every new image. It fails on any error, so a stale image never hides behind a green pipeline.
 A first run that fails on another permission names the missing role.
-
-### Keep five images (once)
-
-Every push to `main` that changes what the image carries adds one image of about 1 GB. The repository also holds the nightly image.
-The policy applies to the `fdp-site` package only:
-
-```bash
-gcloud artifacts repositories list-cleanup-policies cloud-run-source-deploy --location europe-west1
-gcloud artifacts repositories set-cleanup-policies cloud-run-source-deploy \
-  --location europe-west1 \
-  --policy deploy/site/cleanup-policy.json \
-  --no-dry-run
-```
-
-`set-cleanup-policies` replaces the repository's policies, so read the list first and merge any it shows into the file.
 
 ### Cap the release history (once, before the first run)
 

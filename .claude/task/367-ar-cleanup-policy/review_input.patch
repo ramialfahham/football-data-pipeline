@@ -1,0 +1,173 @@
+diff --git a/.claude/task/367-ar-cleanup-policy/contract.md b/.claude/task/367-ar-cleanup-policy/contract.md
+new file mode 100644
+index 00000000..a274bcf3
+--- /dev/null
++++ b/.claude/task/367-ar-cleanup-policy/contract.md
+@@ -0,0 +1,62 @@
++# Task contract — the repo describes the live Artifact Registry cleanup policy
++
++objective: >
++  Make the policy file and the runbook describe the cleanup policy that the repository
++  cloud-run-source-deploy has. Docs and config only. No Google Cloud change.
++
++refs: >
++  #367. The brief of the coordinating session, 29 Nov 2026.
++
++scope_paths:
++  - .claude/task/367-ar-cleanup-policy/
++  - deploy/site/cleanup-policy.json
++  - deploy/nightly/cleanup-policy.json
++  - deploy/nightly/README.md
++  - tests/test_no_decision_history_in_docs.py
++  - tests/test_sentence_length_in_docs.py
++
++depends_on:
++  - none: no merge request is open
++
++shared_files:
++  - none: no design baseline changes
++
++approved_design:
++  - none: no page output changes
++
++decisions_taken: >
++  The cleanup policy is applied on cloud-run-source-deploy for every package (approved in chat,
++  2026-11-29). The authority for what the text says is the live repository, read with
++  `gcloud artifacts repositories describe` and `list-cleanup-policies` on 29 Nov 2026: three
++  policies, dry run disabled. keep-latest-five-per-package keeps 5 versions of every package.
++  keep-images-a-job-pins keeps tags that start with `pinned-`. delete-older-images deletes any
++  image older than 604800s, which is 7 days. Also read live: the job fdp-freshness runs a digest
++  of the fdp-nightly package, and that digest has the tag pinned-fdp-freshness.
++  The policy file moves to deploy/nightly/, because the policy covers every package, next to
++  alert-policy.json and the runbook. Its content is the live JSON.
++  The runbook section is no longer part of the fdp-site section, for the same reason. It holds the
++  policy, the apply command and the pinned- rule, with the command that sets the tag. The
++  fdp-freshness deploy step points at the rule, because a repointed sentinel needs the tag.
++  RECURRING COST: this diff starts none and changes no cloud setting. The live policy it describes
++  lowers image storage cost. Merging it matches `.site_image_paths` (deploy/site/*), as any edit of
++  a file under deploy/site/ does, so main's pipeline runs build:site-image once. deploy:site-image
++  then fails while the Cloud Run job fdp-site does not exist.
++  No new mechanism, no new test and no protected path.
++  The two doc pin tests are in scope only to lower a count this change reduces.
++
++decisions_reserved:
++  - >
++    none: no product, metric, naming or cost question is open. Questions go to the coordinating
++    session.
++
++done_when:
++  - >
++    The policies in deploy/nightly/cleanup-policy.json equal the live ones, with 7d equal to
++    604800s.
++  - >
++    git grep finds no text outside .claude/task/ that names deploy/site/cleanup-policy.json or
++    describes a policy for the fdp-site package only.
++  - python scripts/ci_local.py --mr passes
++  - the merge request pipeline is green
++
++amendments: (none)
+diff --git a/deploy/nightly/README.md b/deploy/nightly/README.md
+index 636d16e8..342b4454 100644
+--- a/deploy/nightly/README.md
++++ b/deploy/nightly/README.md
+@@ -219,6 +219,8 @@ gcloud scheduler jobs create http fdp-freshness \
+   --oauth-service-account-email github-actions-dbt@football-data-pipeline-gcp.iam.gserviceaccount.com
+ ```
+ 
++Tag the image the sentinel now runs, as in [A job that pins a digest](#a-job-that-pins-a-digest).
++
+ `--max-retries 0`: a retry would re-check the same tables and reach the same answer. Staleness
+ is a state, not a transient error.
+ 
+@@ -390,6 +392,40 @@ the normal path to prod.
+ 
+ ---
+ 
++## Image cleanup (Artifact Registry)
++
++`deploy/nightly/cleanup-policy.json` is the cleanup policy of the repository `cloud-run-source-deploy` in `europe-west1`.
++It covers every package:
++
++- The five newest versions of each package are kept.
++- An image with a tag that starts with `pinned-` is kept.
++- Every other image older than 7 days is deleted.
++
++This command applies the file. It replaces all of the repository's policies with the ones in the file:
++
++```bash
++gcloud artifacts repositories set-cleanup-policies cloud-run-source-deploy \
++  --project football-data-pipeline-gcp \
++  --location europe-west1 \
++  --policy deploy/nightly/cleanup-policy.json \
++  --no-dry-run
++```
++
++### A job that pins a digest
++
++A job that pins an image digest must have that image tagged `pinned-<job>`.
++Without the tag, the policy can delete the image the job runs.
++`fdp-freshness` pins a digest of the `fdp-nightly` package, tagged `pinned-fdp-freshness`.
++When you point the job at another image, move the tag to that image:
++
++```bash
++gcloud artifacts docker tags add \
++  europe-west1-docker.pkg.dev/football-data-pipeline-gcp/cloud-run-source-deploy/fdp-nightly@sha256:<digest> \
++  europe-west1-docker.pkg.dev/football-data-pipeline-gcp/cloud-run-source-deploy/fdp-nightly:pinned-fdp-freshness
++```
++
++---
++
+ ## The site deploy (`fdp-site`)
+ 
+ The nightly site deploy is a second Cloud Run job, `fdp-site`. A third Cloud Scheduler entry starts it
+@@ -443,21 +479,6 @@ gcloud run jobs add-iam-policy-binding fdp-site \
+ From here on, `deploy:site-image` repoints the job at every new image. It fails on any error, so a stale image never hides behind a green pipeline.
+ A first run that fails on another permission names the missing role.
+ 
+-### Keep five images (once)
+-
+-Every push to `main` that changes what the image carries adds one image of about 1 GB. The repository also holds the nightly image.
+-The policy applies to the `fdp-site` package only:
+-
+-```bash
+-gcloud artifacts repositories list-cleanup-policies cloud-run-source-deploy --location europe-west1
+-gcloud artifacts repositories set-cleanup-policies cloud-run-source-deploy \
+-  --location europe-west1 \
+-  --policy deploy/site/cleanup-policy.json \
+-  --no-dry-run
+-```
+-
+-`set-cleanup-policies` replaces the repository's policies, so read the list first and merge any it shows into the file.
+-
+ ### Cap the release history (once, before the first run)
+ 
+ Every release is about 13 GB. Firebase bills stored releases beyond 10 GB. Keep a few:
+diff --git a/deploy/nightly/cleanup-policy.json b/deploy/nightly/cleanup-policy.json
+new file mode 100644
+index 00000000..d7fab8a0
+--- /dev/null
++++ b/deploy/nightly/cleanup-policy.json
+@@ -0,0 +1,5 @@
++[
++  {"name": "keep-latest-five-per-package", "action": {"type": "Keep"}, "mostRecentVersions": {"keepCount": 5}},
++  {"name": "keep-images-a-job-pins", "action": {"type": "Keep"}, "condition": {"tagState": "tagged", "tagPrefixes": ["pinned-"]}},
++  {"name": "delete-older-images", "action": {"type": "Delete"}, "condition": {"tagState": "any", "olderThan": "7d"}}
++]
+diff --git a/deploy/site/cleanup-policy.json b/deploy/site/cleanup-policy.json
+deleted file mode 100644
+index 04ff3c05..00000000
+--- a/deploy/site/cleanup-policy.json
++++ /dev/null
+@@ -1,12 +0,0 @@
+-[
+-  {
+-    "name": "keep-latest-five-fdp-site-images",
+-    "action": { "type": "Keep" },
+-    "mostRecentVersions": { "packageNamePrefixes": ["fdp-site"], "keepCount": 5 }
+-  },
+-  {
+-    "name": "delete-other-fdp-site-images",
+-    "action": { "type": "Delete" },
+-    "condition": { "tagState": "any", "packageNamePrefixes": ["fdp-site"] }
+-  }
+-]
