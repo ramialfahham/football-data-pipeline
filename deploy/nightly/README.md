@@ -131,22 +131,45 @@ The failure that cost six days of stale data was the nightly **not running at al
 in-pipeline test can ever see that.
 
 **What is monitored is DATA AGE, not job success.** `scripts/check_raw_freshness.py` runs
-hourly as its own Cloud Run Job, reads each raw table's last-modified time, and exits non-zero
-when it is past the `error_after` already declared in `sources.yml`. Job success is only a
-proxy — a pipeline that "succeeds" nightly while writing nothing is stale and would pass a
-job-success check. Table age is the real signal.
+hourly as its own Cloud Run Job. It exits 1 when a check is past its limit:
+
+| Check | Read from | Limit |
+|---|---|---|
+| Each raw table | the table's last-modified time | its `error_after` in `sources.yml` |
+| Each mart the repo builds (`dbt_project/models/5_marts/`) | `marts.__TABLES__` | 26 h; a mart missing from prod is stale |
+| The live site | `generated_at` in `https://football-data-pipeline-gcp.web.app/export-manifest.json` | 30 h; a 404 means no site deploy has run yet and is not a finding |
+| Each league the ingest selects, in `RAW_APIF_FIXTURES_NEXT` and `RAW_APIF_LEAGUES` | `max(ingested_at)` per `league_code`, last 7 days | the table's `error_after`; a league with no row in 7 days is stale |
+
+The ingest writes those two tables for every league it selects, every night. The sentinel takes
+the selection from `ingestion/api_football/registry.py`, with the nightly's in-progress setting. The other raw tables
+change per league only while a season runs, so a per-league limit on them fires with no defect.
+
+Job success is only a proxy — a pipeline that "succeeds" nightly while writing nothing is stale
+and would pass a job-success check. Data age is the real signal.
 
 Four policies, all wired to the same email:
 
 | Policy | Fires when | Means |
 |---|---|---|
-| `fdp raw data is STALE or uncheckable` | the sentinel exits non-zero | **stale data (exit 1) OR we cannot tell (exit 2)** — read the log |
+| `fdp raw data is STALE or uncheckable` | the sentinel exits non-zero | **a raw table, a mart, the site or a league is stale (exit 1) OR we cannot tell (exit 2)** — read the log |
 | `fdp freshness sentinel itself stopped` | no successful sentinel run in 3h | we can no longer *tell* |
 | `fdp-nightly execution failed` | a nightly run dies | early warning, before staleness |
 | `fdp-site execution failed` | a site deploy run fails | nothing was deployed, the live site shows the previous build |
 
-**Cost: zero.** `client.get_table()` is a metadata call, not a query — no bytes scanned, no
-query job. That is what makes hourly affordable without thinking about it.
+While a policy's incident is open it sends no new email. A second finding during an open
+`fdp raw data is STALE or uncheckable` incident shows only in the log.
+
+**Cost.** The raw check is `client.get_table()`, a metadata call. The marts check bills 0 bytes.
+The site check is one HTTPS read. The per-league check is one query over 2 tables. It bills the
+10 MB minimum per table: 20 MB a run, about 14.4 GB a month.
+
+**Not watched.** Two signals do not reach the sentinel:
+
+- Per-league ingest errors. The ingest joins them into one `Notes:` log line and stores them
+  nowhere a check can read. The completeness snapshot stores statistics gaps that stay for
+  leagues the provider does not cover, so an alert on it stays open.
+- The dbt warnings that fire on every nightly. An alert on a warning that fires every night
+  stays open, so it hides the next finding.
 
 ### Why not simply alert on the nightly not running
 
@@ -197,7 +220,7 @@ no second thing to keep in sync:
 
 ```bash
 gcloud run jobs deploy fdp-freshness \
-  --image "$(gcloud run jobs describe fdp-nightly --region europe-west1 --format='value(spec.template.template.containers[0].image)')" \
+  --image "$(gcloud run jobs describe fdp-nightly --region europe-west1 --format='value(spec.template.spec.template.spec.containers[0].image)')" \
   --region europe-west1 \
   --service-account github-actions-dbt@football-data-pipeline-gcp.iam.gserviceaccount.com \
   --command python --args scripts/check_raw_freshness.py \
@@ -216,6 +239,7 @@ gcloud scheduler jobs create http fdp-freshness \
   --time-zone UTC \
   --uri "https://run.googleapis.com/v2/projects/football-data-pipeline-gcp/locations/europe-west1/jobs/fdp-freshness:run" \
   --http-method POST \
+  --max-retry-attempts 3 --min-backoff 60s --max-backoff 300s \
   --oauth-service-account-email github-actions-dbt@football-data-pipeline-gcp.iam.gserviceaccount.com
 ```
 
@@ -227,9 +251,52 @@ is a state, not a transient error.
 Minute `7` rather than `0` keeps it off the hour, where scheduler load and the nightly's own
 04:00 start cluster.
 
-**Exit codes are the alerting mechanism.** `0` fresh · `1` stale (past `error_after`) · `2`
+**Exit codes are the alerting mechanism.** `0` fresh · `1` stale (a check past its limit) · `2`
 could not check. `2` is deliberately not `0` — a sentinel that cannot check must never look
 healthy, because that is indistinguishable from a working pipeline.
+
+### Retries on a failed trigger
+
+Cloud Scheduler retries a trigger whose call to Cloud Run fails or passes the 180 s attempt
+deadline. `fdp-freshness` has 3 retries. A second freshness run reads the same tables and is
+harmless. This command sets them:
+
+```bash
+gcloud scheduler jobs update http fdp-freshness --project football-data-pipeline-gcp --location europe-west1 \
+  --max-retry-attempts 3 --min-backoff 60s --max-backoff 300s
+```
+
+Check: `gcloud scheduler jobs describe fdp-freshness --project football-data-pipeline-gcp --location europe-west1 --format='value(retryConfig.retryCount)'` prints `3`.
+
+`fdp-nightly` has no retry. A retry after an attempt that started an execution starts a second
+execution. The ingest lock refuses it, so it fails and `fdp-nightly execution failed` fires.
+`fdp-site` reads the newest execution, so it does not deploy that night.
+
+A failed `fdp-nightly` trigger starts no execution, so no execution policy fires. The marts
+check fires 26 h after the last build. Start the nightly by hand, as in [Operating it](#operating-it).
+
+### Point the sentinel at a new image
+
+`fdp-freshness` runs a pinned digest of the `fdp-nightly` image, so a change to
+`scripts/check_raw_freshness.py` reaches prod only after this repoint. Run it after the merge,
+once a nightly on the merged image has built every mart the merge added. Otherwise a new mart is
+missing from prod and the marts check fires until the nightly builds it.
+
+```bash
+IMAGE="$(gcloud run jobs describe fdp-nightly --project football-data-pipeline-gcp --region europe-west1 --format='value(spec.template.spec.template.spec.containers[0].image)')"
+DIGEST="$(gcloud artifacts docker images describe "$IMAGE" --format='value(image_summary.digest)')"
+REPO_PATH=europe-west1-docker.pkg.dev/football-data-pipeline-gcp/cloud-run-source-deploy/fdp-nightly
+
+gcloud artifacts docker tags add "$REPO_PATH@$DIGEST" "$REPO_PATH:pinned-fdp-freshness"
+
+gcloud run jobs update fdp-freshness --project football-data-pipeline-gcp --region europe-west1 --image "$REPO_PATH@$DIGEST"
+
+gcloud run jobs execute fdp-freshness --project football-data-pipeline-gcp --region europe-west1 --wait
+```
+
+The tag moves first, so the cleanup policy keeps the new digest. The last command runs the check
+once. Its log prints a `marts:`, a `site:` and a `leagues:` line. After a mart is removed or
+renamed, repoint again: the pinned image checks the marts of its own copy of the repo.
 
 ### Create the notification channel (once)
 
@@ -499,6 +566,7 @@ gcloud run jobs execute fdp-site --region europe-west1 --update-env-vars ALLOW_F
 
 This deploys live data to the `.web.app` site. The flag lets the first deploy pass, because the live site has no counts file yet.
 It is set for this execution only; the job keeps no value of it.
+From this deploy on, the sentinel's site check fires when no deploy follows within 30 h.
 The merge request carries the cost measured on a full local run of the same image, before the merge.
 Read these off this run to confirm it, and correct the merge request if they differ:
 

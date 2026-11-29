@@ -1,0 +1,796 @@
+diff --git a/.claude/task/372-fix3-monitoring/contract.md b/.claude/task/372-fix3-monitoring/contract.md
+new file mode 100644
+index 00000000..16786037
+--- /dev/null
++++ b/.claude/task/372-fix3-monitoring/contract.md
+@@ -0,0 +1,90 @@
++# Task contract — fix 3 of the architecture audit: watch what the fan sees
++
++objective: >
++  The hourly freshness sentinel `fdp-freshness` also checks the outputs, not only the raw inputs:
++  (1) the age of every mart table, from `marts.__TABLES__` metadata; (2) the age of the live
++  site, from `generated_at` in its `export-manifest.json`, with a 404 read as "not deployed yet";
++  (3) a per-league age of the two raw tables the ingest writes for every active league every
++  night. A finding in any of the three exits 1, so the existing alert policy fires. The runbook
++  carries the exact cloud commands for the coordinator: apply the alert policies (this also
++  applies `fdp-site execution failed`), add Cloud Scheduler retries to `fdp-freshness`, and
++  repoint `fdp-freshness` at the merged image.
++
++refs: >
++  #372, "What exactly" item 3; findings A1, A3, A9, C6, C7, C11, D2. Fix 3 approved in chat,
++  2026-11-29. Measured on 29 Nov 2026: `marts.__TABLES__` dry run 0 bytes and billed 0 bytes,
++  35 mart tables, all rebuilt by the 29 Nov nightly; `marts.INFORMATION_SCHEMA.TABLES` bills
++  10 MB. The last 15 nightlies ended between 05:22 and 06:07 UTC, so the longest gap between two
++  mart rebuilds was 24 h 44 min. Per-league `max(ingested_at)`: RAW_APIF_FIXTURES_NEXT and
++  RAW_APIF_LEAGUES were 13.4 to 13.6 h old for all 48 active leagues; the other raw tables age
++  with season state (finished tournaments about 4,400 h, an off-season league 494 h), so a
++  per-league rule on them would fire with no defect. The per-league query reads under 0.1 MB and
++  bills the 10 MB minimum per table, 20 MB a run. The live manifest URL answers 404 today. The
++  Cloud Scheduler entries `fdp-nightly` and `fdp-freshness` have no `retryCount` (zero retries).
++  The nightly logs `WARN=9` on every build of the last 8 days. Per-league ingest errors are
++  stored nowhere: the orchestrator joins them into one `Notes:` log line, and the completeness
++  snapshot holds statistics gaps that are permanent for leagues the provider does not cover
++  (FA Cup 3,818, Coupe de France 601).
++
++scope_paths:
++  - .claude/task/372-fix3-monitoring/
++  - scripts/check_raw_freshness.py
++  - tests/test_raw_freshness_sentinel.py
++  - deploy/nightly/README.md
++  - deploy/nightly/alert-policy.json
++  - tests/test_alert_policy_recipe.py
++  - tests/test_sentence_length_in_docs.py
++
++approved_design:
++  - none: no page output changes
++
++depends_on:
++  - none: no merge request is open; this stream needs no unmerged code
++
++shared_files:
++  - none: no design baseline or chart file changes
++
++decisions_taken: >
++  Fix 3 of #372 is approved in chat, 2026-11-29: the marts age and the live-site age in the
++  existing hourly job, a per-league age where cheap, the `fdp-site` policy applied, Scheduler
++  retries, no new job and no new schedule. Engineering calls inside that approval:
++  the mart set is the model files under `dbt_project/models/5_marts/`, so a table the repo no
++  longer builds is not checked, a mart the repo builds but prod lacks is reported stale, and an
++  empty mart set exits 2;
++  marts error after 26 h (longest measured rebuild gap 24 h 44 min); the live site errors after
++  30 h, because `generated_at` is stamped by the export and the site goes live only after the
++  build and deploy that follow it; the per-league check covers RAW_APIF_FIXTURES_NEXT and
++  RAW_APIF_LEAGUES only, against each table's own `error_after` from `sources.yml`, for the
++  leagues the ingest selects (`selected_competitions()` of `ingestion/api_football/registry.py`,
++  with the in-progress setting `deploy/nightly/entrypoint.sh` gives the nightly), over a 7-day
++  window; a league with no row in the window is stale. Every finding exits 1 and reuses the policy
++  `fdp raw data is STALE or uncheckable`, whose display name stays, because the apply recipe
++  matches policies by display name and a new name would leave the old policy live beside a new
++  one. A manifest that answers anything but 200 or 404, or that has no readable `generated_at`,
++  exits 2. Scheduler retries: 3 attempts, backoff 60 s to 300 s, on `fdp-freshness` only.
++  `fdp-nightly` gets none: a retry can start a second execution, which fails on the ingest lock,
++  sends a false failure email and makes `fdp-site` skip that night; a missed nightly trigger is
++  caught by the marts check, whose alert text points at the manual nightly run.
++  RECURRING COST declared: the per-league query bills 20 MB a run, about 14.4 GB a month (about
++  0.09 USD), inside the standing BigQuery budget. The marts read and the site read cost nothing.
++  NEW MECHANISM: none. The sentinel, its schedule, its exit codes and its alert policy exist.
++  Left for fix 5, with the reason in the runbook: C7, per-league ingest errors, because they are
++  stored nowhere a check can read and the only stored per-league counts carry permanent provider
++  gaps; C11, the 9 warnings of every night, because routing a warning that fires every night
++  keeps the alert open, and an open alert sends no email for the next finding.
++
++decisions_reserved:
++  - none: no fan-visible, cost-above-budget or permanent decision is open in this task; the cloud
++    changes are run by the coordinator after the merge, from the runbook
++
++done_when:
++  - "`python -m pytest tests/test_raw_freshness_sentinel.py tests/test_alert_policy_recipe.py -q` passes"
++  - "`python scripts/check_raw_freshness.py` run locally against prod exits 0 and prints the marts age, the site state (not deployed yet) and the per-league check"
++  - "the per-league query's billed bytes, measured on that run, are at most 20 MB"
++  - "`python scripts/ci_local.py --mr` is green"
++  - "the runbook lists the exact gcloud commands for the policies, the retries and the repoint"
++
++amendments:
++  - "2026-11-29: + tests/test_sentence_length_in_docs.py — authority: that test's rule that the pin only moves down; content: the runbook's long-sentence pin goes from 19 to 18, because the rewritten cost paragraph removed one long sentence"
++  - "2026-11-29: Scheduler retries narrowed to `fdp-freshness` — authority: coordinator ruling, 2026-11-29, under the fix 3 approval; content: no retry on `fdp-nightly`, and the alert text names the manual nightly run"
++  - "2026-11-29: expected league set — authority: round-1 platform finding; content: the per-league check reads the ingest's own competition selection instead of `vars.active_competition_league_codes`"
+diff --git a/deploy/nightly/README.md b/deploy/nightly/README.md
+index 342b4454..980855c3 100644
+--- a/deploy/nightly/README.md
++++ b/deploy/nightly/README.md
+@@ -131,22 +131,45 @@ The failure that cost six days of stale data was the nightly **not running at al
+ in-pipeline test can ever see that.
+ 
+ **What is monitored is DATA AGE, not job success.** `scripts/check_raw_freshness.py` runs
+-hourly as its own Cloud Run Job, reads each raw table's last-modified time, and exits non-zero
+-when it is past the `error_after` already declared in `sources.yml`. Job success is only a
+-proxy — a pipeline that "succeeds" nightly while writing nothing is stale and would pass a
+-job-success check. Table age is the real signal.
++hourly as its own Cloud Run Job. It exits 1 when a check is past its limit:
++
++| Check | Read from | Limit |
++|---|---|---|
++| Each raw table | the table's last-modified time | its `error_after` in `sources.yml` |
++| Each mart the repo builds (`dbt_project/models/5_marts/`) | `marts.__TABLES__` | 26 h; a mart missing from prod is stale |
++| The live site | `generated_at` in `https://football-data-pipeline-gcp.web.app/export-manifest.json` | 30 h; a 404 means no site deploy has run yet and is not a finding |
++| Each league the ingest selects, in `RAW_APIF_FIXTURES_NEXT` and `RAW_APIF_LEAGUES` | `max(ingested_at)` per `league_code`, last 7 days | the table's `error_after`; a league with no row in 7 days is stale |
++
++The ingest writes those two tables for every league it selects, every night. The sentinel takes
++the selection from `ingestion/api_football/registry.py`, with the nightly's in-progress setting. The other raw tables
++change per league only while a season runs, so a per-league limit on them fires with no defect.
++
++Job success is only a proxy — a pipeline that "succeeds" nightly while writing nothing is stale
++and would pass a job-success check. Data age is the real signal.
+ 
+ Four policies, all wired to the same email:
+ 
+ | Policy | Fires when | Means |
+ |---|---|---|
+-| `fdp raw data is STALE or uncheckable` | the sentinel exits non-zero | **stale data (exit 1) OR we cannot tell (exit 2)** — read the log |
++| `fdp raw data is STALE or uncheckable` | the sentinel exits non-zero | **a raw table, a mart, the site or a league is stale (exit 1) OR we cannot tell (exit 2)** — read the log |
+ | `fdp freshness sentinel itself stopped` | no successful sentinel run in 3h | we can no longer *tell* |
+ | `fdp-nightly execution failed` | a nightly run dies | early warning, before staleness |
+ | `fdp-site execution failed` | a site deploy run fails | nothing was deployed, the live site shows the previous build |
+ 
+-**Cost: zero.** `client.get_table()` is a metadata call, not a query — no bytes scanned, no
+-query job. That is what makes hourly affordable without thinking about it.
++While a policy's incident is open it sends no new email. A second finding during an open
++`fdp raw data is STALE or uncheckable` incident shows only in the log.
++
++**Cost.** The raw check is `client.get_table()`, a metadata call. The marts check bills 0 bytes.
++The site check is one HTTPS read. The per-league check is one query over 2 tables. It bills the
++10 MB minimum per table: 20 MB a run, about 14.4 GB a month.
++
++**Not watched.** Two signals do not reach the sentinel:
++
++- Per-league ingest errors. The ingest joins them into one `Notes:` log line and stores them
++  nowhere a check can read. The completeness snapshot stores statistics gaps that stay for
++  leagues the provider does not cover, so an alert on it stays open.
++- The dbt warnings that fire on every nightly. An alert on a warning that fires every night
++  stays open, so it hides the next finding.
+ 
+ ### Why not simply alert on the nightly not running
+ 
+@@ -197,7 +220,7 @@ no second thing to keep in sync:
+ 
+ ```bash
+ gcloud run jobs deploy fdp-freshness \
+-  --image "$(gcloud run jobs describe fdp-nightly --region europe-west1 --format='value(spec.template.template.containers[0].image)')" \
++  --image "$(gcloud run jobs describe fdp-nightly --region europe-west1 --format='value(spec.template.spec.template.spec.containers[0].image)')" \
+   --region europe-west1 \
+   --service-account github-actions-dbt@football-data-pipeline-gcp.iam.gserviceaccount.com \
+   --command python --args scripts/check_raw_freshness.py \
+@@ -216,6 +239,7 @@ gcloud scheduler jobs create http fdp-freshness \
+   --time-zone UTC \
+   --uri "https://run.googleapis.com/v2/projects/football-data-pipeline-gcp/locations/europe-west1/jobs/fdp-freshness:run" \
+   --http-method POST \
++  --max-retry-attempts 3 --min-backoff 60s --max-backoff 300s \
+   --oauth-service-account-email github-actions-dbt@football-data-pipeline-gcp.iam.gserviceaccount.com
+ ```
+ 
+@@ -227,10 +251,53 @@ is a state, not a transient error.
+ Minute `7` rather than `0` keeps it off the hour, where scheduler load and the nightly's own
+ 04:00 start cluster.
+ 
+-**Exit codes are the alerting mechanism.** `0` fresh · `1` stale (past `error_after`) · `2`
++**Exit codes are the alerting mechanism.** `0` fresh · `1` stale (a check past its limit) · `2`
+ could not check. `2` is deliberately not `0` — a sentinel that cannot check must never look
+ healthy, because that is indistinguishable from a working pipeline.
+ 
++### Retries on a failed trigger
++
++Cloud Scheduler retries a trigger whose call to Cloud Run fails or passes the 180 s attempt
++deadline. `fdp-freshness` has 3 retries. A second freshness run reads the same tables and is
++harmless. This command sets them:
++
++```bash
++gcloud scheduler jobs update http fdp-freshness --project football-data-pipeline-gcp --location europe-west1 \
++  --max-retry-attempts 3 --min-backoff 60s --max-backoff 300s
++```
++
++Check: `gcloud scheduler jobs describe fdp-freshness --project football-data-pipeline-gcp --location europe-west1 --format='value(retryConfig.retryCount)'` prints `3`.
++
++`fdp-nightly` has no retry. A retry after an attempt that started an execution starts a second
++execution. The ingest lock refuses it, so it fails and `fdp-nightly execution failed` fires.
++`fdp-site` reads the newest execution, so it does not deploy that night.
++
++A failed `fdp-nightly` trigger starts no execution, so no execution policy fires. The marts
++check fires 26 h after the last build. Start the nightly by hand, as in [Operating it](#operating-it).
++
++### Point the sentinel at a new image
++
++`fdp-freshness` runs a pinned digest of the `fdp-nightly` image, so a change to
++`scripts/check_raw_freshness.py` reaches prod only after this repoint. Run it after the merge,
++once a nightly on the merged image has built every mart the merge added. Otherwise a new mart is
++missing from prod and the marts check fires until the nightly builds it.
++
++```bash
++IMAGE="$(gcloud run jobs describe fdp-nightly --project football-data-pipeline-gcp --region europe-west1 --format='value(spec.template.spec.template.spec.containers[0].image)')"
++DIGEST="$(gcloud artifacts docker images describe "$IMAGE" --format='value(image_summary.digest)')"
++REPO_PATH=europe-west1-docker.pkg.dev/football-data-pipeline-gcp/cloud-run-source-deploy/fdp-nightly
++
++gcloud artifacts docker tags add "$REPO_PATH@$DIGEST" "$REPO_PATH:pinned-fdp-freshness"
++
++gcloud run jobs update fdp-freshness --project football-data-pipeline-gcp --region europe-west1 --image "$REPO_PATH@$DIGEST"
++
++gcloud run jobs execute fdp-freshness --project football-data-pipeline-gcp --region europe-west1 --wait
++```
++
++The tag moves first, so the cleanup policy keeps the new digest. The last command runs the check
++once. Its log prints a `marts:`, a `site:` and a `leagues:` line. After a mart is removed or
++renamed, repoint again: the pinned image checks the marts of its own copy of the repo.
++
+ ### Create the notification channel (once)
+ 
+ ```bash
+@@ -499,6 +566,7 @@ gcloud run jobs execute fdp-site --region europe-west1 --update-env-vars ALLOW_F
+ 
+ This deploys live data to the `.web.app` site. The flag lets the first deploy pass, because the live site has no counts file yet.
+ It is set for this execution only; the job keeps no value of it.
++From this deploy on, the sentinel's site check fires when no deploy follows within 30 h.
+ The merge request carries the cost measured on a full local run of the same image, before the merge.
+ Read these off this run to confirm it, and correct the merge request if they differ:
+ 
+diff --git a/deploy/nightly/alert-policy.json b/deploy/nightly/alert-policy.json
+index 957c4213..230f95e8 100644
+--- a/deploy/nightly/alert-policy.json
++++ b/deploy/nightly/alert-policy.json
+@@ -43,13 +43,15 @@
+         "separated with a log-based metric: stale data means users see yesterday's football,",
+         "and a sentinel that cannot check means we have lost the ability to tell.",
+         "",
+-        "Thresholds are NOT here. They live in sources.yml (warn 30h / error 54h on 8 of the",
+-        "11 sources; 3 deliberately have none because they refresh rarely). One definition, so",
+-        "there is nothing to drift."
++        "Raw thresholds are NOT here. They live in sources.yml. The marts, site and per-league",
++        "checks are described in the sentinel's docstring and in deploy/nightly/README.md.",
++        "",
++        "The display name keeps the word raw: the apply recipe matches policies by display name,",
++        "so a new name would create a second policy and leave this one live."
+       ],
+ 
+       "documentation": {
+-        "content": "The freshness sentinel exited non-zero. That is EITHER stale data OR an inability to check - the alert cannot tell which, so read the log first.\n\n  exit 1 = a raw table is past its `error_after` (see `dbt_project/models/1_staging/api_football/sources.yml`). Users are affected: Matchday Pilot serves fixtures, so stale raw means yesterday's football.\n  exit 2 = the sentinel could NOT check (unreadable thresholds, BigQuery unreachable, a table that will not answer). The data may be fine; we have lost the ability to say so.\n\nCloud Run's execution metric carries only succeeded/failed, not the exit code, which is why one policy covers both. The sentinel's log states which, and names the table and its age:\n  gcloud run jobs executions list --job fdp-freshness --region europe-west1 --limit 5\n  gcloud logging read 'resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"fdp-freshness\"' --limit 30 --order=desc\n\nIf it is exit 1, ask why the nightly is not landing data:\n  gcloud run jobs executions list --job fdp-nightly --region europe-west1 --limit 5\n  gcloud scheduler jobs describe fdp-nightly --location europe-west1\n\nRunbook: deploy/nightly/README.md",
++        "content": "The freshness sentinel exited non-zero. That is EITHER stale data OR an inability to check - the alert cannot tell which, so read the log first.\n\n  exit 1 = a check is past its threshold. Each `STALE` log line names one: a raw table past its `error_after` (`dbt_project/models/1_staging/api_football/sources.yml`), a mart older than 26h (the nightly build skipped it or did not run), the live site older than 30h (no site deploy since), or one league whose rows stopped landing in RAW_APIF_FIXTURES_NEXT or RAW_APIF_LEAGUES. Users are affected.\n  exit 2 = the sentinel could NOT check (unreadable thresholds, BigQuery or the site unreachable, a manifest without a readable `generated_at`). Each `CANNOT CHECK` log line names one. The data may be fine; we have lost the ability to say so.\n\nWhile this alert is open it sends no new email, so a second finding in the same days is silent. Read every `STALE` line, not only the first.\n\nCloud Run's execution metric carries only succeeded/failed, not the exit code, which is why one policy covers both:\n  gcloud run jobs executions list --job fdp-freshness --region europe-west1 --limit 5\n  gcloud logging read 'resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"fdp-freshness\"' --limit 30 --order=desc\n\nIf a raw table, a mart or a league is stale, ask why the nightly is not landing or building data:\n  gcloud run jobs executions list --job fdp-nightly --region europe-west1 --limit 5\n  gcloud scheduler jobs describe fdp-nightly --location europe-west1\n\nIf today's 04:00 UTC run is missing from that list, the trigger failed, and the nightly has no retry. Start it by hand (runbook section \"Operating it\"):\n  gcloud run jobs execute fdp-nightly --region europe-west1 --wait\n\nIf the site is stale:\n  gcloud run jobs executions list --job fdp-site --region europe-west1 --limit 5\n\nRunbook: deploy/nightly/README.md",
+         "mimeType": "text/markdown"
+       },
+ 
+diff --git a/scripts/check_raw_freshness.py b/scripts/check_raw_freshness.py
+index c2f90f3b..2a6a8044 100644
+--- a/scripts/check_raw_freshness.py
++++ b/scripts/check_raw_freshness.py
+@@ -19,25 +19,32 @@ before each run — so the only usable number was 25h, a ceiling rather than a c
+ THIS hourly dissolves that: absence detection on an hourly job needs a 3h window, far inside
+ the cap, and the staleness threshold itself is ours to set.
+ 
+-COST: ZERO. `client.get_table()` is a metadata call, not a query — no bytes scanned, no query
+-job, nothing billed. That is why this can run hourly without thinking about it.
+-
+-THRESHOLDS ARE NOT DEFINED HERE. They are read from
++WHAT IT CHECKS
++  raw      each raw table's age, from `client.get_table()` metadata: no query, nothing billed.
++  marts    the age of every mart the repo builds, from `marts.__TABLES__`: a metadata query
++           that bills 0 bytes. A partial dbt build leaves some marts old.
++  site     the live site's age, from `generated_at` in its `export-manifest.json`. A 404 means
++           no nightly site deploy has run yet, which is not a finding.
++  leagues  the age per active league of the raw tables the ingest writes for every league every
++           night. One query; it bills the 10 MB minimum per table it reads.
++
++THE RAW THRESHOLDS ARE NOT DEFINED HERE. They are read from
+ `dbt_project/models/1_staging/api_football/sources.yml`, which already declares
+ `freshness.error_after` per source and is what `dbt source freshness` uses. A second copy would
+ drift, and the drifted one would be the one nobody noticed.
+ 
+ EXIT CODES
+-  0  every source with a declared threshold is within it (warnings are logged, not fatal)
+-  1  at least one source is past `error_after` — Cloud Run marks the execution FAILED, which
++  0  every check is within its threshold (warnings are logged, not fatal)
++  1  at least one check is past its threshold — Cloud Run marks the execution FAILED, which
+      is what the alert policy fires on
+-  2  the check could not run (unreadable config, BigQuery unreachable). Deliberately NOT 0:
+-     a sentinel that cannot check must never look healthy.
++  2  a check could not run (unreadable config, BigQuery or the site unreachable). Deliberately
++     NOT 0: a sentinel that cannot check must never look healthy.
+ """
+ 
+ from __future__ import annotations
+ 
+ import argparse
++import os
+ import sys
+ from datetime import datetime, timezone
+ from pathlib import Path
+@@ -45,7 +52,19 @@ from pathlib import Path
+ import yaml
+ 
+ REPO = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(REPO))
++from scripts.nightly_site_deploy import fetch_live_manifest  # noqa: E402
++
+ SOURCES_YML = REPO / "dbt_project" / "models" / "1_staging" / "api_football" / "sources.yml"
++MARTS_DIR = REPO / "dbt_project" / "models" / "5_marts"
++INCLUDE_IN_PROGRESS_ENV = "API_FOOTBALL_INCLUDE_IN_PROGRESS"
++NIGHTLY_INCLUDE_IN_PROGRESS = "1"
++
++MARTS_ERROR_AFTER_HOURS = 26.0
++# The export stamps `generated_at`; the site goes live only after the build and deploy that follow.
++SITE_ERROR_AFTER_HOURS = 30.0
++PER_LEAGUE_TABLES = ("RAW_APIF_FIXTURES_NEXT", "RAW_APIF_LEAGUES")
++PER_LEAGUE_WINDOW_DAYS = 7
+ 
+ _PERIOD_TO_HOURS = {"minute": 1 / 60, "hour": 1, "day": 24}
+ 
+@@ -106,10 +125,91 @@ def evaluate(ages: dict[str, float], thresholds: dict[str, dict[str, float]]) ->
+     return stale, warning
+ 
+ 
++def mart_names(marts_dir: Path | None = None) -> set[str]:
++    """The marts the repo builds: one table per model file, named after the file."""
++    return {p.stem for p in (marts_dir or MARTS_DIR).rglob("*.sql")}
++
++
++def mart_ages_hours(client, project: str, dataset: str, now: datetime) -> dict[str, float]:
++    """Hours since each table in the marts dataset was last written. `__TABLES__` bills 0 bytes."""
++    rows = client.query(
++        f"select table_id, last_modified_time from `{project}.{dataset}.__TABLES__`"
++    ).result()
++    return {
++        r.table_id: (now - datetime.fromtimestamp(r.last_modified_time / 1000, timezone.utc)).total_seconds() / 3600.0
++        for r in rows
++    }
++
++
++def stale_marts(ages: dict[str, float], names: set[str], limit_hours: float) -> list[tuple[str, float | None]]:
++    """(mart, age) past the limit; age None when prod has no table for a mart the repo builds."""
++    out = []
++    for name in sorted(names):
++        age = ages.get(name)
++        if age is None or age > limit_hours:
++            out.append((name, age))
++    return out
++
++
++def site_age_hours(manifest: dict | None, now: datetime) -> float | None:
++    """Hours since the live site's export; None when no manifest is published yet."""
++    if manifest is None:
++        return None
++    generated = datetime.fromisoformat(str(manifest["generated_at"]).replace("Z", "+00:00"))
++    if generated.tzinfo is None:
++        raise ValueError(f"generated_at has no time zone: {manifest['generated_at']}")
++    return (now - generated).total_seconds() / 3600.0
++
++
++def active_league_codes() -> set[str]:
++    """The leagues the nightly ingests: the ingest's own selection, run with the nightly's in-progress setting."""
++    from ingestion.api_football import registry
++
++    previous = os.environ.get(INCLUDE_IN_PROGRESS_ENV)
++    os.environ[INCLUDE_IN_PROGRESS_ENV] = NIGHTLY_INCLUDE_IN_PROGRESS
++    try:
++        selected, _ = registry.selected_competitions()
++    finally:
++        if previous is None:
++            os.environ.pop(INCLUDE_IN_PROGRESS_ENV, None)
++        else:
++            os.environ[INCLUDE_IN_PROGRESS_ENV] = previous
++    return {c.league_code for c in selected}
++
++
++def league_ages_hours(client, project: str, dataset: str, tables, now: datetime) -> dict[str, dict[str, float]]:
++    """Hours since each league's last row, per table, over the last PER_LEAGUE_WINDOW_DAYS days."""
++    sql = " union all ".join(
++        f"select '{t}' as table_name, league_code, max(ingested_at) as last_ingested_at "
++        f"from `{project}.{dataset}.{t}` "
++        f"where ingested_at >= timestamp_sub(current_timestamp(), interval {PER_LEAGUE_WINDOW_DAYS} day) "
++        f"group by league_code"
++        for t in tables
++    )
++    out: dict[str, dict[str, float]] = {t: {} for t in tables}
++    for r in client.query(sql).result():
++        out[r.table_name][r.league_code] = (now - r.last_ingested_at).total_seconds() / 3600.0
++    return out
++
++
++def stale_leagues(ages: dict[str, dict[str, float]], expected: set[str],
++                  thresholds: dict[str, dict[str, float]]) -> list[tuple[str, str, float | None, float]]:
++    """(table, league, age, limit) past the table's `error_after`; age None when no row is in the window."""
++    out = []
++    for table in sorted(ages):
++        limit = thresholds[table]["error_after_hours"]
++        for league in sorted(expected):
++            age = ages[table].get(league)
++            if age is None or age > limit:
++                out.append((table, league, age, limit))
++    return out
++
++
+ def main(argv: list[str] | None = None) -> int:
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument("--project", default="football-data-pipeline-gcp")
+     parser.add_argument("--dataset", default="raw")
++    parser.add_argument("--marts-dataset", default="marts")
+     args = parser.parse_args(argv)
+ 
+     try:
+@@ -138,13 +238,8 @@ def main(argv: list[str] | None = None) -> int:
+         except Exception as e:  # noqa: BLE001
+             unreadable.append(f"{table}: {e}")
+ 
+-    if unreadable:
+-        # A table we cannot read is not a table we can call fresh.
+-        for u in unreadable:
+-            print(f"[freshness] EXIT 2 — CANNOT CHECK {u}", file=sys.stderr)
+-        return 2
+-
+     stale, warning = evaluate(ages, thresholds)
++    findings = [f"raw table {t} is {a:.1f}h old (error_after {lim:.0f}h)" for t, a, lim in stale]
+ 
+     for table in sorted(ages):
+         print(f"[freshness] {table:<38} age={ages[table]:6.1f}h "
+@@ -153,16 +248,58 @@ def main(argv: list[str] | None = None) -> int:
+     for table, age, limit in warning:
+         print(f"[freshness] WARN  {table} is {age:.1f}h old (warn_after {limit:.0f}h)")
+ 
+-    if stale:
+-        for table, age, limit in stale:
+-            print(f"[freshness] STALE {table} is {age:.1f}h old (error_after {limit:.0f}h)",
+-                  file=sys.stderr)
+-        # Cloud Run's execution metric carries no exit code, so the log line has to say which.
+-        print(f"[freshness] EXIT 1 — STALE: {len(stale)} source(s) past error_after. The data "
+-              "the product serves is out of date.", file=sys.stderr)
++    try:
++        names = mart_names()
++        if not names:
++            raise ValueError(f"no mart model file under {MARTS_DIR}")
++        marts = mart_ages_hours(client, args.project, args.marts_dataset, now)
++        oldest = max((marts[n] for n in names if n in marts), default=None)
++        print(f"[freshness] marts: {len(names)} built by the repo, oldest "
++              f"{'none' if oldest is None else f'{oldest:.1f}h'} (error_after {MARTS_ERROR_AFTER_HOURS:.0f}h)")
++        for name, age in stale_marts(marts, names, MARTS_ERROR_AFTER_HOURS):
++            findings.append(f"mart {name} " + ("is missing from prod" if age is None else
++                            f"is {age:.1f}h old (error_after {MARTS_ERROR_AFTER_HOURS:.0f}h)"))
++    except Exception as e:  # noqa: BLE001
++        unreadable.append(f"marts: {e}")
++
++    try:
++        site_age = site_age_hours(fetch_live_manifest(), now)
++        if site_age is None:
++            print("[freshness] site: no export-manifest.json is live; no nightly site deploy has run yet")
++        else:
++            print(f"[freshness] site: live export is {site_age:.1f}h old (error_after {SITE_ERROR_AFTER_HOURS:.0f}h)")
++            if site_age > SITE_ERROR_AFTER_HOURS:
++                findings.append(f"live site is {site_age:.1f}h old (error_after {SITE_ERROR_AFTER_HOURS:.0f}h)")
++    except Exception as e:  # noqa: BLE001
++        unreadable.append(f"site manifest: {e}")
++
++    try:
++        leagues = league_ages_hours(client, args.project, args.dataset, PER_LEAGUE_TABLES, now)
++        expected = active_league_codes()
++        late = stale_leagues(leagues, expected, thresholds)
++        print(f"[freshness] leagues: {len(expected)} active, checked in {', '.join(PER_LEAGUE_TABLES)}")
++        for table, league, age, limit in late:
++            findings.append(f"league {league} in {table} " + (
++                f"has no row in {PER_LEAGUE_WINDOW_DAYS} days" if age is None else
++                f"is {age:.1f}h old (error_after {limit:.0f}h)"))
++    except Exception as e:  # noqa: BLE001
++        unreadable.append(f"per-league ages: {e}")
++
++    # Cloud Run's execution metric carries no exit code, so the log lines have to say which.
++    for f in findings:
++        print(f"[freshness] STALE {f}", file=sys.stderr)
++    for u in unreadable:
++        print(f"[freshness] CANNOT CHECK {u}", file=sys.stderr)
++    if findings:
++        print(f"[freshness] EXIT 1 — STALE: {len(findings)} finding(s). The data the product serves "
++              "is out of date.", file=sys.stderr)
+         return 1
++    if unreadable:
++        # A check we cannot run is not a check we can call fresh.
++        print(f"[freshness] EXIT 2 — CANNOT CHECK: {len(unreadable)} check(s) could not run.", file=sys.stderr)
++        return 2
+ 
+-    print(f"[freshness] OK — {len(ages)} source(s) within threshold.")
++    print(f"[freshness] OK — {len(ages)} source(s), the marts, the site and the leagues within threshold.")
+     return 0
+ 
+ 
+diff --git a/tests/test_raw_freshness_sentinel.py b/tests/test_raw_freshness_sentinel.py
+index 4b419631..1c12b66a 100644
+--- a/tests/test_raw_freshness_sentinel.py
++++ b/tests/test_raw_freshness_sentinel.py
+@@ -2,25 +2,40 @@
+ 
+ from __future__ import annotations
+ 
++import os
+ import sys
+ from datetime import datetime, timedelta, timezone
+ from pathlib import Path
++from types import SimpleNamespace
+ 
+ import pytest
+ import yaml
+ 
+ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ 
++import scripts.check_raw_freshness as mod  # noqa: E402
+ from scripts.check_raw_freshness import (  # noqa: E402
++    PER_LEAGUE_TABLES,
++    active_league_codes,
+     evaluate,
+     load_thresholds,
+     main,
++    mart_names,
++    site_age_hours,
++    stale_leagues,
++    stale_marts,
+ )
+ 
+ REPO = Path(__file__).resolve().parents[1]
+ SOURCES_YML = REPO / "dbt_project" / "models" / "1_staging" / "api_football" / "sources.yml"
+ 
+ 
++@pytest.fixture(autouse=True)
++def _no_live_site(monkeypatch):
++    """No test reaches the network: the live manifest is absent unless a test says otherwise."""
++    monkeypatch.setattr(mod, "fetch_live_manifest", lambda *a, **k: None)
++
++
+ def test_thresholds_come_from_sources_yml_and_match_it():
+     """The sentinel derives its table set from sources.yml rather than keeping its own list."""
+     doc = yaml.safe_load(SOURCES_YML.read_text(encoding="utf-8"))
+@@ -76,23 +91,53 @@ def test_the_boundary_is_strictly_greater_than():
+     assert evaluate({"T": 54.01}, thresholds)[0]
+ 
+ 
+-def _install_healthy_bigquery(monkeypatch):
+-    """A BigQuery that always answers fresh, so `main()` returns 2 only via the branch tested."""
++class _Rows:
++    def __init__(self, rows):
++        self._rows = rows
++
++    def result(self):
++        return self._rows
++
++
++def _install_bigquery(monkeypatch, raw_age=1.0, mart_age=1.0, league_age=1.0, missing_marts=(),
++                      missing_leagues=(), get_table_error=None, query_error=None):
++    """A fake BigQuery answering every read the sentinel makes, at the given ages in hours."""
++    now = datetime.now(timezone.utc)
++
+     class _Meta:
+-        modified = datetime.now(timezone.utc)
++        modified = now - timedelta(hours=raw_age)
+ 
+     class _Client:
+         def __init__(self, *a, **k):
+             pass
+ 
+         def get_table(self, _ref):
++            if get_table_error:
++                raise get_table_error
+             return _Meta()
+ 
++        def query(self, sql):
++            if query_error:
++                raise query_error
++            if "__TABLES__" in sql:
++                ms = (now - timedelta(hours=mart_age)).timestamp() * 1000
++                return _Rows([SimpleNamespace(table_id=n, last_modified_time=ms)
++                              for n in mart_names() if n not in missing_marts])
++            return _Rows([SimpleNamespace(table_name=t, league_code=c,
++                                          last_ingested_at=now - timedelta(hours=league_age))
++                          for t in PER_LEAGUE_TABLES for c in active_league_codes()
++                          if c not in missing_leagues])
++
+     import google.cloud.bigquery as bq
+ 
+     monkeypatch.setattr(bq, "Client", _Client)
+ 
+ 
++def _install_healthy_bigquery(monkeypatch):
++    """A BigQuery that always answers fresh, so `main()` returns 2 only via the branch tested."""
++    _install_bigquery(monkeypatch)
++
++
+ def test_a_sentinel_that_cannot_read_its_thresholds_does_not_report_healthy(monkeypatch, tmp_path):
+     """A sentinel that cannot check must exit 2, not 0; BigQuery is healthy here."""
+     import scripts.check_raw_freshness as mod
+@@ -114,40 +159,161 @@ def test_an_empty_threshold_set_does_not_report_healthy(monkeypatch):
+ @pytest.mark.parametrize("age_hours, expected_exit", [(1.0, 0), (100.0, 1)])
+ def test_end_to_end_exit_code_drives_the_alert(monkeypatch, age_hours, expected_exit):
+     """Cloud Run marks a non-zero execution FAILED and the alert fires on that, so test `main()`."""
+-    import scripts.check_raw_freshness as mod
++    _install_bigquery(monkeypatch, raw_age=age_hours)
++    assert main([]) == expected_exit
++
++
++def test_an_unreadable_table_is_not_treated_as_fresh(monkeypatch):
++    """A table BigQuery will not answer for is unknown, not fresh."""
++    _install_bigquery(monkeypatch, get_table_error=RuntimeError("404 Not found: Table T"))
++    assert main([]) == 2, "an unreadable table reported success"
+ 
+-    monkeypatch.setattr(mod, "load_thresholds", lambda *a, **k: {"T": {"error_after_hours": 54.0}})
+ 
+-    class _FakeMeta:
+-        modified = datetime.now(timezone.utc) - timedelta(hours=age_hours)
++def test_every_mart_model_is_checked():
++    """The mart set is derived from the model files, so a new mart is watched without an edit here."""
++    files = {p.stem for p in (REPO / "dbt_project" / "models" / "5_marts").rglob("*.sql")}
++    assert files and mart_names() == files
+ 
+-    class _FakeClient:
+-        def __init__(self, *a, **k):
+-            pass
+ 
+-        def get_table(self, _ref):
+-            return _FakeMeta()
++def test_a_mart_past_its_limit_or_missing_from_prod_is_stale():
++    stale = stale_marts({"a": 27.0, "b": 1.0}, {"a", "b", "c"}, 26.0)
++    assert stale == [("a", 27.0), ("c", None)]
+ 
+-    import google.cloud.bigquery as bq
+ 
+-    monkeypatch.setattr(bq, "Client", _FakeClient)
++def test_a_mart_prod_holds_but_the_repo_no_longer_builds_is_not_checked():
++    assert stale_marts({"old": 900.0, "a": 1.0}, {"a"}, 26.0) == []
++
++
++@pytest.mark.parametrize("mart_age, expected_exit", [(25.0, 0), (27.0, 1)])
++def test_a_partial_build_that_leaves_the_marts_old_fails_the_run(monkeypatch, mart_age, expected_exit):
++    """Raw tables can be fresh while the dbt build skipped the marts; the marts age must fire then."""
++    _install_bigquery(monkeypatch, mart_age=mart_age)
+     assert main([]) == expected_exit
+ 
+ 
+-def test_an_unreadable_table_is_not_treated_as_fresh(monkeypatch):
+-    """A table BigQuery will not answer for is unknown, not fresh."""
+-    import scripts.check_raw_freshness as mod
++def test_a_mart_missing_from_prod_fails_the_run(monkeypatch):
++    _install_bigquery(monkeypatch, missing_marts={min(mart_names())})
++    assert main([]) == 1
+ 
+-    monkeypatch.setattr(mod, "load_thresholds", lambda *a, **k: {"T": {"error_after_hours": 54.0}})
+ 
+-    class _Boom:
+-        def __init__(self, *a, **k):
+-            pass
++def test_no_live_manifest_means_not_deployed_yet_and_is_not_a_finding(monkeypatch):
++    _install_bigquery(monkeypatch)
++    assert site_age_hours(None, datetime.now(timezone.utc)) is None
++    assert main([]) == 0, "a 404 on export-manifest.json was treated as a finding"
+ 
+-        def get_table(self, _ref):
+-            raise RuntimeError("404 Not found: Table T")
+ 
+-    import google.cloud.bigquery as bq
++@pytest.mark.parametrize("site_age, expected_exit", [(29.0, 0), (31.0, 1)])
++def test_the_live_site_age_drives_the_exit_code(monkeypatch, site_age, expected_exit):
++    _install_bigquery(monkeypatch)
++    generated = (datetime.now(timezone.utc) - timedelta(hours=site_age)).isoformat()
++    monkeypatch.setattr(mod, "fetch_live_manifest", lambda *a, **k: {"generated_at": generated})
++    assert main([]) == expected_exit
+ 
+-    monkeypatch.setattr(bq, "Client", _Boom)
+-    assert main([]) == 2, "an unreadable table reported success"
++
++@pytest.mark.parametrize("manifest", [{"counts": {}}, {"generated_at": "2026-11-29T06:00:00"}])
++def test_a_manifest_without_a_readable_time_cannot_be_checked(monkeypatch, manifest):
++    _install_bigquery(monkeypatch)
++    monkeypatch.setattr(mod, "fetch_live_manifest", lambda *a, **k: manifest)
++    assert main([]) == 2
++
++
++def test_a_site_that_does_not_answer_cannot_be_checked(monkeypatch):
++    _install_bigquery(monkeypatch)
++
++    def _down(*a, **k):
++        raise OSError("connection refused")
++
++    monkeypatch.setattr(mod, "fetch_live_manifest", _down)
++    assert main([]) == 2
++
++
++def test_the_per_league_tables_carry_a_threshold_in_sources_yml():
++    assert set(PER_LEAGUE_TABLES) <= load_thresholds().keys()
++
++
++def test_the_expected_leagues_are_the_ones_the_nightly_ingests(monkeypatch):
++    from ingestion.api_football import registry
++
++    monkeypatch.setenv(mod.INCLUDE_IN_PROGRESS_ENV, mod.NIGHTLY_INCLUDE_IN_PROGRESS)
++    selected, _ = registry.selected_competitions()
++    monkeypatch.delenv(mod.INCLUDE_IN_PROGRESS_ENV)
++    assert active_league_codes() == {c.league_code for c in selected}
++    assert mod.INCLUDE_IN_PROGRESS_ENV not in os.environ, "the check left its setting behind"
++
++
++def test_a_competition_the_ingest_skips_is_not_expected(monkeypatch):
++    """`ingest_active: false` turns a league's ingest off, so its rows stop landing by design."""
++    from ingestion.api_football import registry
++
++    comps = [SimpleNamespace(league_code="ON", status="active", ingest_active=True),
++             SimpleNamespace(league_code="OFF", status="active", ingest_active=False),
++             SimpleNamespace(league_code="RUN", status="in_progress", ingest_active=True)]
++    monkeypatch.setattr(registry, "_parse_competitions", lambda: comps)
++    assert active_league_codes() == {"ON", "RUN"}
++
++
++def test_the_sentinel_uses_the_nightlys_in_progress_setting():
++    entrypoint = (REPO / "deploy" / "nightly" / "entrypoint.sh").read_text(encoding="utf-8")
++    assert f"{mod.INCLUDE_IN_PROGRESS_ENV}={mod.NIGHTLY_INCLUDE_IN_PROGRESS} python -m ingestion.api_football.main" in entrypoint
++
++
++def _runbook_commands() -> list[str]:
++    """Each shell command of the runbook's bash blocks, continuation lines joined."""
++    text = (REPO / "deploy" / "nightly" / "README.md").read_text(encoding="utf-8")
++    blocks = [b.split("```", 1)[0] for b in text.split("```bash")[1:]]
++    return [c for b in blocks for c in b.replace("\\\n", " ").splitlines() if c.strip()]
++
++
++def test_the_runbook_gives_fdp_nightly_no_scheduler_retry():
++    """A retried nightly trigger can start a second execution, which fails on the ingest lock."""
++    nightly = [c for c in _runbook_commands() if "scheduler jobs" in c and "http fdp-nightly" in c]
++    assert nightly, "the runbook lost its fdp-nightly scheduler command"
++    assert not [c for c in nightly if "--max-retry" in c or " update " in c], nightly
++
++
++def test_the_runbook_gives_fdp_freshness_scheduler_retries():
++    freshness = [c for c in _runbook_commands() if "scheduler jobs" in c and "http fdp-freshness" in c]
++    assert any("update" in c and "--max-retry-attempts 3" in c for c in freshness), freshness
++    assert any("create" in c and "--max-retry-attempts 3" in c for c in freshness), freshness
++
++
++def test_an_empty_mart_set_cannot_be_checked(monkeypatch):
++    _install_bigquery(monkeypatch)
++    monkeypatch.setattr(mod, "mart_names", lambda *a, **k: set())
++    assert main([]) == 2, "a run that checked no mart reported success"
++
++
++def test_a_finding_wins_over_a_check_that_could_not_run(monkeypatch):
++    _install_bigquery(monkeypatch, raw_age=100.0)
++
++    def _down(*a, **k):
++        raise OSError("connection refused")
++
++    monkeypatch.setattr(mod, "fetch_live_manifest", _down)
++    assert main([]) == 1
++
++
++def test_a_late_or_absent_league_is_stale_against_its_tables_error_after():
++    thresholds = {"T": {"error_after_hours": 54.0}}
++    ages = {"T": {"BL1": 13.0, "VL": 55.0}}
++    assert stale_leagues(ages, {"BL1", "VL", "WC"}, thresholds) == [
++        ("T", "VL", 55.0, 54.0),
++        ("T", "WC", None, 54.0),
++    ]
++
++
++@pytest.mark.parametrize("league_age, expected_exit", [(13.0, 0), (55.0, 1)])
++def test_one_late_league_fails_the_run_while_its_table_is_fresh(monkeypatch, league_age, expected_exit):
++    """The table-level age is the newest league's, so it hides one league that stopped landing."""
++    _install_bigquery(monkeypatch, league_age=league_age)
++    assert main([]) == expected_exit
++
++
++def test_a_league_with_no_row_in_the_window_fails_the_run(monkeypatch):
++    _install_bigquery(monkeypatch, missing_leagues={min(active_league_codes())})
++    assert main([]) == 1
++
++
++def test_a_failed_query_cannot_be_checked(monkeypatch):
++    _install_bigquery(monkeypatch, query_error=RuntimeError("Access Denied"))
++    assert main([]) == 2
+diff --git a/tests/test_sentence_length_in_docs.py b/tests/test_sentence_length_in_docs.py
+index d210211d..0a08e153 100644
+--- a/tests/test_sentence_length_in_docs.py
++++ b/tests/test_sentence_length_in_docs.py
+@@ -40,7 +40,7 @@ PINNED = {
+     "dbt_project/models/docs/metric_columns.md": 4,
+     "dbt_project/models/docs/metric_rules.md": 2,
+     "dbt_project/models/docs/shared_columns.md": 33,
+-    "deploy/nightly/README.md": 19,
++    "deploy/nightly/README.md": 18,
+     "design-mocks/README.md": 15,
+     "docs/data_contract.md": 30,
+     "docs/operations_guide.md": 19,

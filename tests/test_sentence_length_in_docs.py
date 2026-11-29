@@ -40,7 +40,7 @@ PINNED = {
     "dbt_project/models/docs/metric_columns.md": 4,
     "dbt_project/models/docs/metric_rules.md": 2,
     "dbt_project/models/docs/shared_columns.md": 33,
-    "deploy/nightly/README.md": 19,
+    "deploy/nightly/README.md": 18,
     "design-mocks/README.md": 15,
     "docs/data_contract.md": 30,
     "docs/operations_guide.md": 19,
