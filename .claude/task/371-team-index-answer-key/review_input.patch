@@ -1,0 +1,147 @@
+diff --git a/.claude/task/371-team-index-answer-key/contract.md b/.claude/task/371-team-index-answer-key/contract.md
+new file mode 100644
+index 00000000..8f3bc053
+--- /dev/null
++++ b/.claude/task/371-team-index-answer-key/contract.md
+@@ -0,0 +1,42 @@
++# Task contract — the Teams page answer-key test compares only the counted seasons
++
++objective: >
++  The prod nightly fails on assert_team_index_stage_answer_key because the test sums every
++  answer-key row of a club, while mart_team_index counts only each top club competition's last
++  five finished seasons; the Copa Libertadores 2026 final moved that window. The test compares the
++  key rows inside the counted seasons, and the key gets the two Libertadores 2026 rows from
++  CONMEBOL's own pages.
++
++refs: >
++  #371 (root cause and evidence). The fix was approved in chat, 29 Nov 2026.
++
++scope_paths:
++  - .claude/task/371-team-index-answer-key/
++  - dbt_project/tests/assert_team_index_stage_answer_key.sql
++  - dbt_project/seeds/team_index_answer_key.csv
++
++approved_design:
++  - none: no page output changes
++
++depends_on:
++  - none: no code of an open merge request is used
++
++shared_files:
++  - none: no design baseline, pin or font-coverage file changes
++
++decisions_taken: >
++  The mart is unchanged: its served values match the verified sources. The test's severity is
++  unchanged and no key row is deleted; key rows outside the counted seasons stay as true records
++  and are not compared. The counted seasons are read with the finished-season rule that
++  assert_team_index_cup_rounds_scored.sql already uses. The two added key rows cite CONMEBOL's
++  own pages. No new mechanism, no new dependency, no recurring cost.
++
++decisions_reserved:
++  - none: questions go to the coordinating session.
++
++done_when:
++  - The test, compiled and run read-only against prod data, returns zero rows.
++  - The full pytest suite and the pin tests pass; python scripts/ci_local.py --mr is green.
++  - The MR pipeline is green, data:build:mr included.
++
++amendments: (none)
+diff --git a/dbt_project/seeds/team_index_answer_key.csv b/dbt_project/seeds/team_index_answer_key.csv
+index 1754da53..e14927b4 100644
+--- a/dbt_project/seeds/team_index_answer_key.csv
++++ b/dbt_project/seeds/team_index_answer_key.csv
+@@ -30,6 +30,8 @@ LIBER,2024,121,2,https://www.conmebol.com/pt-br/noticias-pt-br/veja-como-ficou-a
+ LIBER,2024,127,3,https://www.conmebol.com/noticias/semifinalistas-confirmados-en-la-gloria-eterna/;https://www.conmebol.com/pt-br/noticias-pt-br/veja-como-ficou-a-tabela-das-quartas-de-final/,"Flamengo, Copa Libertadores 2024: qf"
+ LIBER,2025,121,5,https://www.conmebol.com/pt-br/noticias-pt-br/final-brasileira-confirmada-palmeiras-enfrenta-flamengo-em-lima/;https://www.conmebol.com/pt-br/noticias-pt-br/flamengo-faz-historia-e-conquista-o-quarto-titulo-da-conmebol-libertadores-2025/,"Palmeiras, Copa Libertadores 2025: final"
+ LIBER,2025,127,6,https://www.conmebol.com/pt-br/noticias-pt-br/flamengo-faz-historia-e-conquista-o-quarto-titulo-da-conmebol-libertadores-2025/,"Flamengo, Copa Libertadores 2025: final won"
++LIBER,2026,121,6,https://gol.conmebol.com/libertadores/es/news/palmeiras-vencio-estudiantes-en-montevideo-y-se-consagro-campeon-de-la-conmebol-libertadores,"Palmeiras, Copa Libertadores 2026: final won"
++LIBER,2026,127,4,https://gol.conmebol.com/libertadores/en/news/palmeiras-and-estudiantes-de-la-plata-set-battle-eternal-glory-montevideo,"Flamengo, Copa Libertadores 2026: sf"
+ UCL,2021,157,3,https://www.uefa.com/uefachampionsleague/history/clubs/50037--fc-bayern-munchen/;https://www.uefa.com/uefachampionsleague/history/seasons/2022/,"Bayern München, UEFA Champions League 2021-22: qf"
+ UCL,2021,541,6,https://www.uefa.com/uefachampionsleague/history/clubs/50051--real-madrid/;https://www.uefa.com/uefachampionsleague/history/seasons/2022/,"Real Madrid, UEFA Champions League 2021-22: final won"
+ UCL,2022,157,3,https://www.uefa.com/uefachampionsleague/history/clubs/50037--fc-bayern-munchen/;https://www.uefa.com/uefachampionsleague/history/seasons/2023/,"Bayern München, UEFA Champions League 2022-23: qf"
+diff --git a/dbt_project/tests/assert_team_index_stage_answer_key.sql b/dbt_project/tests/assert_team_index_stage_answer_key.sql
+index fe1c45af..3d40ccb3 100644
+--- a/dbt_project/tests/assert_team_index_stage_answer_key.sql
++++ b/dbt_project/tests/assert_team_index_stage_answer_key.sql
+@@ -1,6 +1,8 @@
+ -- mart_team_index against team_index_answer_key: a club's cup_points is the sum of its rows in its
+ -- region's top club competition; a national team's world_cup_stage and championship_stage are
+--- its World Cup row and its championship row.
++-- its World Cup row and its championship row. Only the seasons the mart counts are compared: a
++-- top club competition's last five finished seasons, the latest finished World Cup and
++-- championship.
+ 
+ with answer_key as (
+     select * from {{ ref('team_index_answer_key') }}
+@@ -24,6 +26,42 @@ team_index as (
+     select * from {{ ref('mart_team_index') }}
+ ),
+ 
++fixtures as (
++    select
++        league_code,
++        season_api_year,
++        round_name,
++        status_short in ('FT', 'AET', 'PEN', 'AWD', 'WO') as is_finished
++    from {{ ref('fct_fixture') }}
++),
++
++round_names as (
++    select
++        league_code,
++        season_api_year,
++        round_name,
++        round_stage_kind
++    from {{ ref('int_round_names') }}
++),
++
++finished_seasons as (
++    select
++        f.league_code,
++        f.season_api_year,
++        row_number() over (
++            partition by f.league_code order by f.season_api_year desc
++        ) as recency
++    from fixtures as f
++    inner join round_names as r
++        on
++            f.league_code = r.league_code
++            and f.season_api_year = r.season_api_year
++            and f.round_name = r.round_name
++    where r.round_stage_kind = 'final'
++    group by f.league_code, f.season_api_year
++    having logical_and(f.is_finished)
++),
++
+ club_expected as (
+     select
+         k.team_id,
+@@ -31,6 +69,11 @@ club_expected as (
+     from answer_key as k
+     inner join regions as g
+         on k.league_code = g.top_club_competition
++    inner join finished_seasons as s
++        on
++            k.league_code = s.league_code
++            and k.season = s.season_api_year
++    where s.recency <= 5
+     group by k.team_id
+ ),
+ 
+@@ -44,9 +87,15 @@ national_expected as (
+     from answer_key as k
+     inner join registry as r
+         on k.league_code = r.league_code
++    inner join finished_seasons as s
++        on
++            k.league_code = s.league_code
++            and k.season = s.season_api_year
+     left join regions as g
+         on k.league_code = g.continental_championship
+-    where r.competition_type = 'world_championship' or g.continental_championship is not null
++    where
++        s.recency = 1
++        and (r.competition_type = 'world_championship' or g.continental_championship is not null)
+     group by k.team_id
+ )
+ 
