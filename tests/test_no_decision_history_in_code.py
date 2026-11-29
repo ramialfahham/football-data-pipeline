@@ -20,8 +20,8 @@ HOOKS = os.path.join(REPO, ".claude", "hooks")
 sys.path.insert(0, HOOKS)
 import comment_history_gate as gate  # noqa: E402
 
-PINNED_LINES = 258
-PINNED_FILES = 86
+PINNED_LINES = 257
+PINNED_FILES = 85
 
 HASH = chr(35)
 

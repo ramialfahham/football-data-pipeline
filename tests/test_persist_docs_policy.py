@@ -12,6 +12,7 @@ import yaml
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DBT_PROJECT = ROOT / "dbt_project" / "dbt_project.yml"
 CI_FILE = ROOT / ".gitlab-ci.yml"
+ENTRYPOINT = ROOT / "deploy" / "nightly" / "entrypoint.sh"
 MODELS_DIR = ROOT / "dbt_project" / "models"
 
 WANT = {"relation": True, "columns": True}
@@ -119,61 +120,57 @@ def _jobs_running(command_fragment: str) -> list[str]:
     return sorted(hits)
 
 
-def test_docs_are_generated_exactly_once_and_only_on_main():
-    """Docs content comes from the repo, so the nightly would republish identical pages, and the MR
-    build's catalog covers only what one branch changed."""
+def test_the_catalogue_is_written_by_the_merge_request_build_and_the_nightly():
+    """The merge request build catalogues what it built; the nightly catalogues prod after its build."""
     jobs = _jobs_running("dbt docs generate")
-    assert jobs == ["data:build:main"], (
-        f"`dbt docs generate` runs in {jobs}; it must run in data:build:main and nowhere else. "
-        "data:nightly and data:build:mr were both explicitly rejected."
+    assert jobs == ["data:build:mr", "data:nightly"], (
+        f"`dbt docs generate` runs in {jobs}; it must run in data:build:mr and data:nightly only."
+    )
+    assert "dbt docs generate --no-compile --target prod" in ENTRYPOINT.read_text(encoding="utf-8"), (
+        "fdp-nightly (deploy/nightly/entrypoint.sh) must catalogue prod after its build."
     )
 
 
-def test_the_docs_command_is_static_and_targets_prod():
-    """`--static` yields the single self-contained page; prod is the only complete catalog."""
-    job = _ci()["data:build:main"]
-    line = next(ln for ln in job["script"] if "dbt docs generate" in str(ln))
-    assert "--static" in line, f"docs generate must pass --static; found: {line}"
-    assert "--target prod" in line, f"docs generate must pass --target prod; found: {line}"
-
-
-def test_the_docs_step_may_not_fail_silently():
-    """The step runs after prod is built and tested, so a failure costs signal, never data."""
-    job = _ci()["data:build:main"]
+def test_the_catalogue_step_may_not_fail_silently():
+    job = _ci()["data:build:mr"]
     assert not job.get("allow_failure", False), (
-        "data:build:main must not set allow_failure — a silently skipped docs build is the "
-        "'green but did nothing' shape of #904."
+        "data:build:mr must not set allow_failure: a silently skipped check is green but did nothing."
     )
 
 
 def test_the_catalog_is_published():
     """`catalog.json` alone shows a column that exists in BigQuery but in no .yml."""
-    job = _ci()["data:build:main"]
-    paths = job.get("artifacts", {}).get("paths", [])
-    assert any(p.endswith("catalog.json") for p in paths), (
-        f"data:build:main must publish catalog.json; artifacts.paths = {paths}. GitLab #82 "
-        "depends on it."
-    )
-    assert any(p.endswith("static_index.html") for p in paths), (
-        f"data:build:main must publish static_index.html; artifacts.paths = {paths}."
+    paths = _ci()["data:build:mr"].get("artifacts", {}).get("paths", [])
+    assert "dbt_project/target/catalog-prod/catalog.json" in paths, (
+        f"data:build:mr must publish prod's catalog.json; artifacts.paths = {paths}."
     )
 
 
-def test_the_projection_check_runs_in_that_job_after_the_docs_line():
-    """The check reads the catalog.json the docs line just wrote, complete only in this job."""
-    assert _jobs_running("check_yml_vs_projection.py") == ["data:build:main"], (
-        "check_yml_vs_projection.py must run in data:build:main and nowhere else."
+def _check_after_docs(lines: list[str], where: str) -> str:
+    docs = max(i for i, ln in enumerate(lines) if "dbt docs generate" in ln)
+    check = next(i for i, ln in enumerate(lines) if "check_yml_vs_projection.py" in ln)
+    assert check > docs, f"in {where} the projection check must come AFTER dbt docs generate writes the catalogue"
+    return " ".join(lines[check].split())
+
+
+def test_the_projection_check_runs_after_the_docs_lines_in_both_places():
+    """The merge request build judges its own selection; the nightly judges every model against prod."""
+    assert _jobs_running("check_yml_vs_projection.py") == ["data:build:mr", "data:nightly"], (
+        "check_yml_vs_projection.py must run in data:build:mr and data:nightly only."
     )
-    script = [str(ln) for ln in _ci()["data:build:main"]["script"]]
-    docs = next(i for i, ln in enumerate(script) if "dbt docs generate" in ln)
-    check = next(i for i, ln in enumerate(script) if "check_yml_vs_projection.py" in ln)
-    assert check > docs, "the projection check must come AFTER dbt docs generate writes catalog.json"
-    assert "--catalog dbt_project/target/catalog.json" in script[check], (
-        f"the check must read the catalogue the docs line wrote; found: {script[check]}"
-    )
-    assert script[check].startswith('cd "$CI_PROJECT_DIR"'), (
-        "the script ends inside dbt_project/, so the line must return to the repo root first"
-    )
+    mr = _check_after_docs([str(ln) for ln in _ci()["data:build:mr"]["script"]], "data:build:mr")
+    assert mr == (
+        'cd "$CI_PROJECT_DIR" && python scripts/check_yml_vs_projection.py'
+        " --catalog dbt_project/target/catalog-prod/catalog.json"
+        " --selected /tmp/mr-selected-models.txt"
+        " --selected-catalog dbt_project/target/catalog-mr/catalog.json"
+        " --behind /tmp/prod-behind.txt"
+    ), f"data:build:mr must judge its selection from its own catalogue, prod's for presence only; found: {mr}"
+    full = "python scripts/check_yml_vs_projection.py --catalog dbt_project/target/catalog.json"
+    nightly_job = "\n".join(str(ln) for ln in _ci()["data:nightly"]["script"]).splitlines()
+    assert _check_after_docs(nightly_job, "data:nightly") == full
+    entrypoint = ENTRYPOINT.read_text(encoding="utf-8").splitlines()
+    assert _check_after_docs(entrypoint, "deploy/nightly/entrypoint.sh") == full
 
 
 def test_the_pins_are_not_vacuous():

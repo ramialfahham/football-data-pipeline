@@ -1,0 +1,2457 @@
+diff --git a/.claude/skills/validate-local/SKILL.md b/.claude/skills/validate-local/SKILL.md
+index 3f8cc7fc..1af4de40 100644
+--- a/.claude/skills/validate-local/SKILL.md
++++ b/.claude/skills/validate-local/SKILL.md
+@@ -228,8 +228,8 @@ was a live-looking claim about a pipeline that does not run.
+ | `pytest tests/` | `test:python` |
+ | gitleaks secret scan | `validate:secrets` |
+ | `sqlfluff lint` (offline, jinja templater) | `data:build:mr` (CI lints with the dbt templater) |
+-| `dbt build` + DQ tests | `data:build:mr` (MR) / `data:build:main` (main) |
+-| `check_yml_vs_projection.py --catalog dbt_project/target/catalog.json` | `data:build:main` only, after `dbt docs generate` (post-merge; needs the whole prod catalogue, which no MR job has) |
++| `dbt build` + DQ tests | `data:build:mr` |
++| `check_yml_vs_projection.py` | `data:build:mr` (the models it built) and the nightly (every model), after `dbt docs generate` |
+ 
+ If a CI workflow adds or changes a gate, update this list so local validation
+ stays a faithful mirror.
+diff --git a/.claude/task/367-drop-main-build/contract.md b/.claude/task/367-drop-main-build/contract.md
+new file mode 100644
+index 00000000..3cd922f0
+--- /dev/null
++++ b/.claude/task/367-drop-main-build/contract.md
+@@ -0,0 +1,173 @@
++# Task contract — no prod build after a merge; old scratch datasets deleted
++
++objective: >
++  Cut CI's BigQuery spend further. data:build:main is removed, so a merge to main builds nothing
++  into prod and the 04:00 nightly (the Cloud Run job fdp-nightly) is the only prod build.
++  data:build:mr also builds the models main changed since prod was built that its own build reads,
++  so a merge request is never tested against a prod model older than main's code. The projection
++  check judges what data:build:mr built; the full check, every model against prod, runs in the
++  nightly after its build. data:drop-merged-mr-datasets also deletes ci_mr<IID> and ci_mr<IID>_*
++  datasets created more than 14 days ago, so a closed merge request's sets go without a GitLab
++  token.
++
++refs: >
++  #367, step 2. MR !547 (merged) narrowed data:build:main and made the MR data build run once per
++  merge request; this removes the main build entirely.
++
++scope_paths:
++  - .claude/task/367-drop-main-build/
++  - .gitlab-ci.yml
++  - scripts/drop_merged_mr_datasets.py
++  - tests/test_drop_merged_mr_datasets.py
++  - scripts/get_new_league_codes.py
++  - scripts/check_yml_vs_projection.py
++  - scripts/declare_missing_columns.py
++  - scripts/stale_prod_nodes.py
++  - tests/test_stale_prod_nodes.py
++  - tests/test_no_decision_history_in_code.py
++  - tests/test_no_decision_history_in_docs.py
++  - deploy/nightly/entrypoint.sh
++  - tests/test_nightly_entrypoint_parity.py
++  - tests/test_ci_data_job_invariants.py
++  - tests/test_persist_docs_policy.py
++  - tests/test_governance_hooks.py
++  - tests/test_merged_result_ci.py
++  - tests/test_research_fix_merge_hook.py
++  - tests/test_review_tiers.py
++  - tests/test_wait_for_nightly.py
++  - tests/test_ci_local.py
++  - tests/test_check_yml_vs_projection.py
++  - docs/operations_guide.md
++  - CLAUDE.md
++  - .claude/skills/validate-local/SKILL.md
++
++protected_override: >
++  .gitlab-ci.yml: the CPO decided to remove data:build:main entirely, leave fdp-nightly as the only
++  full prod build, and delete scratch datasets older than 14 days by pattern (approved in chat,
++  28 Nov 2026; recorded on #367).
++
++impact_map: >
++  What fired data:build:main: a push to main touching .data_paths_prod, and a web pipeline as a
++  button. Both now start no prod build. What it did, and where each part goes:
++  (1) the prod build of what the merge changed: gone; prod takes the merge at the next 04:00
++  fdp-nightly (deploy/nightly/entrypoint.sh), which ingests and, on a night that ingested new
++  data, runs an unselected dbt build; a night with no new data builds nothing. Until then prod
++  holds the previous model versions and the site export (deploy:export, manual) reads those.
++  Every merge request defers to prod, so data:build:mr now finds what prod holds: the newest prod
++  table model's last-modified time names the fdp-nightly execution that built it (Cloud Run
++  executions list), its image digest names the main commit (Artifact Registry image tags, written
++  by build:nightly-image as the commit SHA), and the table models older than that execution's
++  start were not built by it. scripts/stale_prod_nodes.py does both reads, as its `commit` and
++  `reads` subcommands (API metadata, no bytes billed, plus the __TABLES__ query it already runs).
++  A re-run of build:nightly-image retags the commit SHA to a new digest, so the running digest has
++  no commit tag and every data:build:mr fails until the next building night; the error and
++  docs/operations_guide.md say so and how to clear it. A manual GitLab data:nightly run writes
++  prod outside any fdp-nightly execution, so data:build:mr fails the same way until the next
++  building fdp-nightly. The same holds once after this merges: prod's last write was a
++  data:build:main run, so the first merge requests fail until the first building fdp-nightly; the
++  operations guide says so. dbt's state comparison does not see a vars change in
++  dbt_project/dbt_project.yml or a packages.yml change, so when either file differs between prod's
++  commit and the merge request's target commit, data:build:mr stops with "dbt settings changed
++  since prod's last build; re-run after the next building nightly" (also in the operations guide);
++  it never widens its selection for that case. A merge request's own change to those files is
++  outside this rule: its build compares against main's state, as before. The job parses that commit
++  into a second state; `dbt ls state:modified+` against it, plus the models that run did not
++  build, gives the models behind main's code. Of those, the ones its own build reads (ancestors
++  of its selection, from the merge request's own manifest) are built into its datasets, by name,
++  in the same dbt build. A merge request that reads none builds nothing extra. Anything
++  that cannot be resolved (no execution whose window holds the newest table, a digest with no
++  commit tag in main's history) fails the job.
++  (2) the bootstrap ingest of a newly onboarded league (scripts/get_new_league_codes.py, run only
++  there): gone with the script; the nightly ingests every active league in the registry, the new
++  one included, with the same API_FOOTBALL_INCLUDE_IN_PROGRESS=1. The RUN_INGEST web button (full
++  re-ingest) goes too. .claude/review_routing.json keeps a row for the deleted script; it is a
++  protected file outside this approval and a row for an absent path routes nothing.
++  (3) dbt docs generate --static and its artifacts (static_index.html, manifest.json,
++  catalog.json): the catalogues move to data:build:mr; the static page is dropped. Their readers:
++  scripts/declare_missing_columns.py (a hand-run tool that needs a whole-warehouse catalogue; it
++  now fetches data:build:mr's prod catalogue) and people opening the artifact. Descriptions still
++  reach BigQuery through persist_docs at every build.
++  (4) scripts/check_yml_vs_projection.py, two places. In data:build:mr it judges only the models
++  this run built (`dbt ls` with the build's own selection, models only), from the catalogue of the
++  merge request's datasets; prod's catalogue serves only the guard that every model on disk is
++  catalogued, and a model main added since prod's build counts as present. So a model whose prod
++  version lags main, or a table an earlier push left in the merge request's datasets, is never
++  judged. In the nightly, after the build, dbt docs generate --no-compile catalogues prod and the
++  check judges every model against it; a finding fails the run like a failed test. data:nightly
++  (GitLab, disabled schedule, manual web run) runs the same two steps;
++  tests/test_nightly_entrypoint_parity.py keeps the two in step. The image rebuilds on the
++  entrypoint change (data_paths_image). The check moves from after a merge to the nightly. A night
++  with no new data runs neither the build nor the check, so a yml-only change merged before a
++  quiet night is judged at the next building night; its merge request's own check already judged
++  every model it changed. In data:build:mr a model the merge request selects counts as present
++  for the guard even when prod lacks it; in CI the behind list holds it too, and a unit test pins
++  the selected case on its own.
++  What stays and why: data:wait-prod-build (the manual start of the MR data build; it still waits
++  for the GitLab data:nightly in prod-warehouse-write), the prod-warehouse-write group (data:nightly
++  and the gate), scripts/wait_for_nightly.py (data:build:mr waits for a running fdp-nightly before
++  its first read), dbt_project/selectors.yml (its reader is the manual staged run in
++  docs/operations_guide.md).
++  Cleanup: the age rule matches the same strict names (ci_mr<digits> or ci_mr<digits>_<suffix>)
++  and reads each candidate's creation time from the dataset's metadata (no query, no bytes). A
++  merge request open for more than 14 days on the same main commit loses its scratch sets; its
++  next data:build:mr recreates them (dbt creates the datasets it writes). A build running at that
++  moment fails and a re-run passes. The service account can delete prod, so tests pin that no
++  other name matches.
++  Until the follow-up merge request merges, dbt_project/docs/engineering_standards.md,
++  dbt_project/docs/layering.md and dbt_project/tests/assert_fct_fixture_no_stale_live.sql still
++  name data:build:main (the split below). The decision-history pins are exact two-way counts, run
++  by the full test suite.
++  CI layer rules: no model, macro, seed or test changes; no dbt node changes.
++
++approved_design:
++  - none: no page output changes
++
++depends_on:
++  - none: no merge request is open
++
++shared_files:
++  - none: no design baseline changes
++
++decisions_taken: >
++  The CPO decided to remove data:build:main, keep fdp-nightly as the only full prod build, keep the
++  MR build's rebuild of stale prod parents, and delete scratch datasets older than 14 days by
++  pattern (approved in chat, 28 Nov 2026; recorded on #367).
++  RECURRING COST, declared: lower; the MR head gives the measured monthly estimate (nightly, MR
++  builds, other). data:build:mr gains two catalogue reads per run (billed INFORMATION_SCHEMA
++  queries) and a second `__TABLES__` metadata query (the `commit` read), all counted in the
++  estimate, and builds the models behind main that it reads; the nightly gains one catalogue read
++  per building night.
++  NEW MECHANISM, declared: data:build:mr reads which commit prod was built from (Cloud Run
++  executions, Artifact Registry tags) and builds what it reads that main changed since; the
++  projection check judges a merge request's own build, and the full check runs in the nightly.
++  Both are under the same approval: they keep the merge request's test result and the projection
++  check correct once data:build:mr is the only build before a merge. The means (the Cloud Run and
++  Artifact Registry read) are an engineering ruling of the coordinating session, noted on #367 for
++  the CPO to ratify.
++  The static dbt docs page is not published any more; the catalogue is.
++  Split, working_agreement §2: the two doc files under dbt_project/docs/, the
++  research-provider-errors skill and dbt_project/tests/assert_fct_fixture_no_stale_live.sql route
++  to analytics-engineer-reviewer, a third reviewer; they go in the follow-up merge request on this
++  branch.
++
++decisions_reserved:
++  - none: questions go to the coordinating session.
++
++done_when:
++  - python -m pytest tests/ -q is green.
++  - python scripts/ci_local.py --mr is green.
++  - The merge request pipeline's data:build:mr is green, including the prod-behind step, the
++    catalogues and the projection check.
++
++amendments: >
++  After review round 1, three engineering rulings of the coordinating session (28 Nov 2026): build
++  the models main changed since prod's build that the merge request reads; judge only this run's
++  selection in the projection check, prod's catalogue for the presence guard only; run the full
++  projection check in fdp-nightly after its build, data:nightly kept in step. After review round
++  2: the prod-commit and behind-main reads move into scripts/stale_prod_nodes.py (already a
++  risk-tier path); the decision-history pins in tests/test_no_decision_history_in_code.py and
++  tests/test_no_decision_history_in_docs.py fall with the deleted script and the rewritten
++  docs/operations_guide.md lines. After review round 3 (round 4 approved in chat, 28 Nov 2026):
++  data:build:mr fails closed on a dbt settings change since prod's build; the cut-over is
++  documented; the shell glue, the nightly's working directory, the tagged-image path and every
++  guard named in that round get a test.
+diff --git a/.gitlab-ci.yml b/.gitlab-ci.yml
+index a834721e..ed7eeaa8 100644
+--- a/.gitlab-ci.yml
++++ b/.gitlab-ci.yml
+@@ -58,12 +58,10 @@ workflow:
+ # nothing turns red, the BigQuery bill just doubles.
+ #
+ # A scheduled pipeline runs with CI_COMMIT_BRANCH == main, so it satisfies every
+-# `if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH` rule in this file — including
+-# data:build:main, a FULL prod warehouse build. And a `changes:` filter does not
+-# save you: GitLab evaluates `changes:` as TRUE on any pipeline that is not a push
+-# or a merge request, so data:build:main's *data_paths_prod filter does NOT hold it
+-# back on a schedule. Admit schedules naively and every nightly runs the prod
+-# build TWICE — once as data:nightly, once as data:build:main.
++# `if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH` rule in this file. And a `changes:`
++# filter does not save you: GitLab evaluates `changes:` as TRUE on any pipeline that
++# is not a push or a merge request, so a path filter does NOT hold a job back on a
++# schedule. Admit schedules naively and every nightly also runs every main job.
+ #
+ # So every job that could otherwise match carries this as its FIRST rule — rules are
+ # first-match-wins, so a later clause cannot outvote it. The two deploy jobs are
+@@ -178,7 +176,7 @@ workflow:
+         timeout_seconds: 300
+         location: EU
+         priority: interactive
+-      # main-push / manual full builds. Writes the canonical bare datasets the site reads.
++      # The canonical bare datasets the site reads. data:nightly writes them; the MR build reads them.
+       prod:
+         type: bigquery
+         method: oauth
+@@ -281,22 +279,10 @@ workflow:
+ # Path sets. Enumerates dbt build inputs rather than a blanket 'dbt_project/**', so
+ # docs-only edits under dbt_project/docs/** do NOT trigger the expensive BigQuery build.
+ #
+-# THERE ARE TWO ANCHORS, AND THE DIFFERENCE IS DELIBERATE (#33 item 2, 2026-08-08).
+-# They were one anchor, on the theory that "the MR and main variants cannot drift
+-# apart". But the two jobs answer different questions, so one list gave the wrong
+-# answer to one of them:
+-#
+-#   data:build:mr   asks "could this MR break the build?"        -> revalidate broadly
+-#   data:build:main asks "did prod's compiled output change?"    -> rebuild narrowly
+-#
+-# A FULL prod warehouse build is the most expensive job in this file, and an MR build
+-# is billed BigQuery work too. The MR anchor lists what that job builds or runs: dbt's
++# An MR build is billed BigQuery work. The MR anchor lists what that job builds or runs: dbt's
+ # inputs, the dbt version, the scripts it runs and the CI file. Offline gates
+ # (scripts/check_*.py), reporting scripts (scripts/data_trust_*.py) and ingestion code
+ # are none of those: the job reads no file of theirs and ingests nothing.
+-#
+-# Before adding a path to *data_paths_prod, ask the narrow question: can editing this
+-# file change the SQL dbt compiles? If not, it belongs in the MR anchor alone.
+ .data_paths_mr: &data_paths_mr
+   - dbt_project/models/**/*
+   - dbt_project/macros/**/*
+@@ -308,35 +294,14 @@ workflow:
+   - docs/competition_registry.yml
+   - scripts/stale_prod_nodes.py
+   - scripts/wait_for_nightly.py
++  - scripts/check_yml_vs_projection.py
+   - requirements.txt
+   - .gitlab-ci.yml
+ 
+-# The prod anchor: ONLY paths that can change what dbt compiles. Dropped relative to
+-# the MR anchor, each with the reason it cannot:
+-#   .gitlab-ci.yml        — changes how the build is invoked, not what compiles
+-#   scripts/stale_prod_nodes.py, scripts/wait_for_nightly.py — steps the MR build runs; they compile nothing
+-#   requirements.txt      — see the residual risk note below
+-#
+-# RESIDUAL RISK, stated rather than left for someone to discover: a dbt version bump
+-# in requirements.txt CAN change compiled SQL, and prod will not rebuild for it on its
+-# own. It self-heals at the next nightly run. Accepted knowingly under
+-# #33 item 2; if that ever bites, the fix is to put requirements.txt back here, not to
+-# widen the whole list.
+-.data_paths_prod: &data_paths_prod
+-  - dbt_project/models/**/*
+-  - dbt_project/macros/**/*
+-  - dbt_project/seeds/**/*
+-  - dbt_project/snapshots/**/*
+-  - dbt_project/tests/**/*
+-  - dbt_project/*.yml
+-  - dbt_project/.sqlfluff
+-  - docs/competition_registry.yml
+-
+-# The widest of the three data-path anchors, and deliberately its own list rather
++# The wider data-path anchor, and deliberately its own list rather
+ # than "*data_paths_mr plus two more" — YAML has no splice operator for merging a
+-# sequence alias with extra literal items, and this repo's own precedent
+-# (*data_paths_mr vs *data_paths_prod, #33 item 2) is to keep drift-prone anchors
+-# separate and explicit rather than force one into a shape it does not fit.
++# sequence alias with extra literal items, so drift-prone anchors stay
++# separate and explicit rather than forced into a shape they do not fit.
+ #
+ # What the nightly image actually contains and runs (GitLab #74, note 3695790497):
+ # the Dockerfile does `COPY . .`, so `.dockerignore` decides what that really means
+@@ -768,9 +733,8 @@ build:site-v2:
+ .data_build_base: &data_build_base
+   <<: [*python, *gcp_job]
+   stage: data
+-  # Each job names its own resource_group. The prod writers share prod-warehouse-write.
+-  # data:build:mr has one per merge request: two merge requests write different datasets and
+-  # build at once, while two pipelines of the SAME merge request (a re-run, or a push landing
++  # data:build:mr has a resource_group per merge request: two merge requests write different
++  # datasets and build at once, while two pipelines of the SAME merge request (a re-run, or a push landing
+   # on a running job) could MERGE into one incremental table together, so they queue.
+   timeout: 2h
+ 
+@@ -785,7 +749,7 @@ build:site-v2:
+ # every ref() the MR did not build falls back to PROD through --defer. Removing --defer
+ # would break the job outright, not merely slow it.
+ # The gate holds the MR build while a prod build runs: it sits in prod-warehouse-write, so GitLab
+-# starts it only when data:build:main (or data:nightly) has released the group. A job waiting for
++# starts it only when data:nightly has released the group. A job waiting for
+ # a resource group takes no runner slot. It checks out nothing and reads nothing.
+ # It starts by hand, once, on the merge request's final commit: a billed build per push would
+ # rebuild what the next push replaces. allow_failure: false blocks the pipeline until it has run,
+@@ -846,12 +810,9 @@ data:build:mr:
+     # write succeeded silently instead of failing loudly. Do not "fix" that by
+     # unprotecting the variable; the CPO rejected exactly that on 2026-08-16.
+     #
+-    # NOTHING IS LOST: `data:build:main` runs the identical get_new_league_codes +
+-    # ingest sequence BEFORE its dbt builds, on main, which legitimately holds the
+-    # key. A newly onboarded league is ingested exactly once, post-merge, from the
+-    # authoritative branch. `data:nightly` is the other prod writer. Consequence,
+-    # accepted deliberately: a new league is not validated until AFTER merge, so a
+-    # failed post-merge ingest turns main red — which is where prod state belongs.
++    # A newly onboarded league is ingested by the next nightly (fdp-nightly), which ingests
++    # every active league in the registry from main, which legitimately holds the key.
++    # Consequence, accepted deliberately: a new league is not validated until AFTER merge.
+     # This job therefore needs no API key at all, and one billed
+     # `SELECT DISTINCT league_code FROM RAW_APIF_FIXTURES_NEXT` per MR is gone with it.
+     #
+@@ -877,166 +838,70 @@ data:build:mr:
+     # A prod model older than one of its parent tables was skipped or interrupted by a prod build.
+     # It is built here with its descendants, so a deferred read never meets a stale prod table.
+     - STALE_PROD_MODELS=$(python scripts/stale_prod_nodes.py /tmp/main-state/manifest.json) || exit 1
++    # Only the nightly builds prod, so prod can hold a model older than main's code. Name the commit
++    # prod was built from and the table models that run did not build, parse that commit, and list
++    # every node behind main; this build also builds those of them it reads.
++    - PROD_BUILT=$(python scripts/stale_prod_nodes.py commit /tmp/main-state/manifest.json "$MR_TARGET_SHA") || exit 1
++    - set -- $PROD_BUILT && PROD_SHA=$1 && shift && NOT_BUILT_BY_PROD="$*"
++    # dbt's state comparison does not see a vars or packages change, so the models behind main
++    # cannot be listed until a nightly builds that change.
++    - >-
++      git diff --quiet "$PROD_SHA" "$MR_TARGET_SHA" -- dbt_project/dbt_project.yml dbt_project/packages.yml
++      || { echo "dbt settings changed since prod's last build; re-run after the next building nightly"; exit 1; }
++    - git worktree add --detach /tmp/prod-src "$PROD_SHA"
++    - (cd /tmp/prod-src/dbt_project && dbt deps && dbt parse --target prod --target-path /tmp/prod-state)
+     - cd dbt_project
+     - >-
+-      dbt build --select state:modified+ $CHANGED_SEEDS $STALE_PROD_MODELS --exclude tag:freshness_check
++      dbt -q ls --select state:modified+ $CHANGED_SEEDS $STALE_PROD_MODELS --exclude tag:freshness_check
++      --resource-type model --resource-type seed --output name
++      --state /tmp/main-state --target "$DBT_CI_TARGET" > /tmp/mr-build.txt
++    - >-
++      dbt -q ls --select state:modified+ $NOT_BUILT_BY_PROD
++      --resource-type model --resource-type seed --output name
++      --state /tmp/prod-state --target "$DBT_CI_TARGET" > /tmp/prod-behind.txt
++    - >-
++      PROD_BEHIND_READ=$(cd "$CI_PROJECT_DIR" && python scripts/stale_prod_nodes.py reads
++      dbt_project/target/manifest.json /tmp/mr-build.txt /tmp/prod-behind.txt) || exit 1
++    - >-
++      dbt build --select state:modified+ $CHANGED_SEEDS $STALE_PROD_MODELS $PROD_BEHIND_READ
++      --exclude tag:freshness_check
+       --defer --favor-state --state /tmp/main-state --target "$DBT_CI_TARGET"
+     # A merge request is tested by the tests inside this build, those on the nodes it changes and
+-    # their descendants; the full test suite runs in the nightly and in a full data:build:main.
+-  rules:
+-    - *not_on_schedule
+-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+-      changes: *data_paths_mr
+-
+-# A push to main builds what the merge changed: state:modified+ against the previous main commit,
+-# plus the seeds it changed, with the tests inside that selection. Prod already holds every other
+-# node, built by an earlier main build or by the nightly, so the build needs no --defer. The full
+-# build runs on a manual run, after an ingest, when the previous commit is missing, and when
+-# dbt_project.yml or packages.yml changed, because dbt's state comparison does not see a var change.
+-# A main pipeline that was skipped or cancelled is not rebuilt by the next merge, whose state is
+-# the commit before it; the nightly rebuilds every node.
+-# Joins the repo-wide prod-warehouse-write group it shares with the GitLab data:nightly job. The
+-# nightly that runs is the Cloud Run job fdp-nightly, outside that group, so before its
+-# first prod write this job waits while one of its runs is in progress.
+-data:build:main:
+-  <<: *data_build_base
+-  resource_group: prod-warehouse-write
+-  variables:
+-    GIT_DEPTH: 0
+-  script:
+-    - *dbt_profile
+-    - *gcp_auth
+-    - python scripts/wait_for_nightly.py
+-    - cd dbt_project && dbt deps
+-    - cd "$CI_PROJECT_DIR" && export PYTHONPATH=.
+-    - NEW_CODES=$(python scripts/get_new_league_codes.py)
+-    - |
+-      if [ "$RUN_INGEST" = "true" ]; then
+-        echo "RUN_INGEST set — forcing full re-ingest of all active leagues."
+-        API_FOOTBALL_INCLUDE_IN_PROGRESS=1 \
+-        API_FOOTBALL_INGEST_FORCE_FULL=1 \
+-        python -m ingestion.api_football.main
+-        INGESTED=true
+-      elif [ -n "$NEW_CODES" ]; then
+-        echo "Leagues needing bootstrap: $NEW_CODES"
+-        API_FOOTBALL_LEAGUE_CODES="$NEW_CODES" \
+-        API_FOOTBALL_INCLUDE_IN_PROGRESS=1 \
+-        python -m ingestion.api_football.main
+-        INGESTED=true
+-      else
+-        echo "All leagues already have raw tables — skipping bootstrap ingest."
+-      fi
+-    - |
+-      if [ "$CI_PIPELINE_SOURCE" != "push" ]; then BUILD_SCOPE="full: a $CI_PIPELINE_SOURCE run"
+-      elif [ -n "$INGESTED" ]; then BUILD_SCOPE="full: this job ingested"
+-      elif ! git cat-file -e "${CI_COMMIT_BEFORE_SHA}^{commit}"; then BUILD_SCOPE="full: no previous commit $CI_COMMIT_BEFORE_SHA"
+-      elif ! git diff --quiet "$CI_COMMIT_BEFORE_SHA" HEAD -- dbt_project/dbt_project.yml dbt_project/packages.yml; then BUILD_SCOPE="full: dbt_project.yml or packages.yml changed"
+-      else BUILD_SCOPE=changed
+-      fi
+-      echo "Build scope: $BUILD_SCOPE"
+-    # The changed build: dbt parse of the previous commit gives the state manifest without a
+-    # warehouse connection. dbt cannot tell whether a seed over 1 MB changed, so each changed seed
+-    # is also selected by path. Its tests run inside the build, so a failing test stops the models
+-    # below it from being written to prod.
+-    #
+-    # The full build: freshness_check exclusion lives in the `downstream` selector (selectors.yml):
+-    # dbt ignores a CLI --exclude when --selector is supplied.
+-    #
+-    # ⚠ 25 OF THE 30 SINGULAR TESTS RUN TWICE IN THE FULL BUILD — once inside each dbt build, once
+-    # on the last line. THAT DUPLICATION IS DELIBERATE, and #33 item 3's proposal to
+-    # remove it was WITHDRAWN on 2026-08-08 after review. Do not "optimise" it away
+-    # without reading this:
+-    #
+-    #   `dbt build` compiles with add_test_edges=True (dbt/task/build.py:134) and marks
+-    #   dependents of a failed test as skipped (MARK_DEPENDENT_ERRORS_STATUSES,
+-    #   build.py:80). So a severity=error singular test failing INSIDE these two builds
+-    #   stops the models below it from being written, and prod keeps its last good data.
+-    #   Excluding singular tests from the selectors leaves the same 28 assertions running
+-    #   on the last line — but by then the whole warehouse has already been materialised
+-    #   into the bare prod datasets. The test count is identical; the gate is gone.
+-    #
+-    # The duplicate execution is what buys that gate. It cost 9.7s of the 7m29s prod
+-    # build measured on 2026-08-08. De-duplicating from the other side (narrowing the
+-    # last line to the seed-only tests the selectors cannot reach) was considered and
+-    # also rejected: it needs a tag, and a new singular test whose author forgets the tag
+-    # would then never run here at all — trading a cheap duplicate for a silent hole.
+-    - |
+-      if [ "$BUILD_SCOPE" = changed ]; then
+-        git worktree prune
+-        git worktree add --detach /tmp/prev-src "$CI_COMMIT_BEFORE_SHA"
+-        (cd /tmp/prev-src/dbt_project && dbt deps && dbt parse --target prod --target-path /tmp/prev-state)
+-        SEED_DIFF=$(git diff --name-only "${CI_COMMIT_BEFORE_SHA:?}" HEAD -- 'dbt_project/seeds/*.csv') || exit 1
+-        CHANGED_SEEDS=$(for f in $SEED_DIFF; do printf 'path:%s+ ' "${f#dbt_project/}"; done)
+-        cd dbt_project
+-        dbt build --select state:modified+ $CHANGED_SEEDS --exclude tag:freshness_check --state /tmp/prev-state --target prod
+-      else
+-        cd dbt_project
+-        dbt seed --target prod
+-        dbt build --selector staging --target prod
+-        dbt build --selector downstream --target prod
+-        dbt test --select test_type:singular --exclude tag:freshness_check --target prod
+-      fi
+-    # The READER half of the description programme. `persist_docs` (dbt_project.yml) puts each
+-    # description onto its BigQuery table and column; this publishes the browsable page. It also
+-    # writes target/catalog.json, which is the ONLY place a column that exists in BigQuery but is
+-    # declared in no .yml can be seen — GitLab #82 is built on exactly that file, which is why it
+-    # could not come before this job learned to produce it.
+-    #
+-    # HERE AND NOWHERE ELSE, decided 2026-08-21. The docs change only when a model or a
+-    # description changes, and that is exactly when this job runs.
+-    #   · NOT in data:nightly — a description's content comes from the repo, not from the data, so
+-    #     a nightly run would re-publish identical pages for recurring cost.
+-    #   · NOT in data:build:mr — that job builds state:modified+ into that merge request's own
+-    #     ci_mr<IID>_* datasets, so
+-    #     its catalog would cover only what the branch happened to change. A partial column list
+-    #     presented as the column list is worse than no column list.
+-    #
+-    # NO allow_failure, deliberately. The retired GitHub step was `continue-on-error: true`
+-    # (.github/workflows/pages-match-preview.yml:133) — the "green but did nothing" shape of #904.
+-    # This runs after prod is built AND tested, so a failure here costs signal, never data.
+-    # `--static` embeds the manifest and catalog into one self-contained HTML file, which is what
+-    # scripts/build_match_preview_site.sh:57-63 consumed before the migration.
+-    - dbt docs generate --static --target prod
+-    # Every column a model yml lists exists in the model's projection, read from the catalog.json
+-    # the line above just wrote. HERE for the same reason the docs are: this is the only job whose
+-    # catalogue is the whole prod warehouse, and prod is built and tested by now, so a red costs
+-    # signal, never data. The script refuses a partial catalogue outright, which is what any other
+-    # job would hand it. Offline, under a second. The rule is engineering_standards.md section 3.5.
+-    - cd "$CI_PROJECT_DIR" && python scripts/check_yml_vs_projection.py --catalog dbt_project/target/catalog.json
+-  # Published so the docs can be read without a dbt install. Paths are relative to
+-  # CI_PROJECT_DIR whatever directory the script ends in.
++    # their descendants; the full test suite runs in the nightly.
++    # Every column a model yml lists exists in the model's projection, judged for the models this
++    # build selected, from the catalogue of this merge request's own datasets. Prod's catalogue only
++    # proves every model on disk exists somewhere. Each catalogue is a billed INFORMATION_SCHEMA
++    # query over table metadata; neither compiles. The nightly judges every model. The rule is engineering_standards.md section 3.5.
++    - >-
++      dbt -q ls --select state:modified+ $CHANGED_SEEDS $STALE_PROD_MODELS $PROD_BEHIND_READ
++      --exclude tag:freshness_check
++      --resource-type model --output name
++      --state /tmp/main-state --target "$DBT_CI_TARGET" > /tmp/mr-selected-models.txt
++    - dbt docs generate --no-compile --target prod --target-path target/catalog-prod
++    - dbt docs generate --no-compile --target "$DBT_CI_TARGET" --target-path target/catalog-mr
++    - >-
++      cd "$CI_PROJECT_DIR" && python scripts/check_yml_vs_projection.py
++      --catalog dbt_project/target/catalog-prod/catalog.json
++      --selected /tmp/mr-selected-models.txt
++      --selected-catalog dbt_project/target/catalog-mr/catalog.json
++      --behind /tmp/prod-behind.txt
++  # The prod catalogue is what scripts/declare_missing_columns.py reads.
+   artifacts:
++    when: always
+     paths:
+-      - dbt_project/target/static_index.html
+-      - dbt_project/target/manifest.json
+-      - dbt_project/target/catalog.json
++      - dbt_project/target/catalog-prod/catalog.json
++      - dbt_project/target/catalog-mr/catalog.json
+     expire_in: 30 days
+-  # THE ONLY AUTOMATIC PATH IS A PUSH TO MAIN. Everything else that can reach this job
+-  # asks first, because it is the most expensive job in the file.
+-  #
+-  # `$CI_PIPELINE_SOURCE == "push"` on the branch clause is not redundant with
+-  # *not_on_schedule — it is what stops a WEB dispatch matching here. Rules are
+-  # first-match-wins, and a web pipeline on main satisfies `$CI_COMMIT_BRANCH ==
+-  # $CI_DEFAULT_BRANCH` while `changes:` evaluates TRUE on any non-push pipeline. So
+-  # without it this clause matches first and runs on_success, and the `when: manual`
+-  # below is never reached — the fix would look right and change nothing.
+-  #
+-  # Why it matters now: data:nightly is reachable ONLY by web dispatch (no schedule
+-  # exists yet), so asking for a nightly used to silently auto-start a full prod
+-  # warehouse build alongside it.
+   rules:
+     - *not_on_schedule
+-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+-      changes: *data_paths_prod
+-    # Deliberate full prod builds stay possible — as a BUTTON. MR !4 added this clause
+-    # meaning "I want a full prod build now", which is still valid; the defect was that
+-    # it started without being asked.
+-    - if: $CI_PIPELINE_SOURCE == "web"
+-      when: manual
++    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
++      changes: *data_paths_mr
+ 
+-# Deletes the ci_mr<IID> and ci_mr<IID>_* datasets of merge requests main's history shows merged.
+-# It bills no BigQuery bytes: a dataset list and deletes. Every push to main runs it, so a merge
+-# request's datasets go with its merge. The full history is what names every merged request.
++# Deletes the ci_mr<IID> and ci_mr<IID>_* datasets of merge requests main's history shows merged,
++# and those created more than 14 days ago, which covers closed merge requests.
++# It bills no BigQuery bytes: a dataset list, dataset metadata and deletes. Every push to main
++# runs it, so a merge request's datasets go with its merge. The full history is what names every
++# merged request.
+ data:drop-merged-mr-datasets:
+   <<: [*python, *gcp_job]
+   stage: data
+@@ -1067,9 +932,8 @@ data:drop-merged-mr-datasets:
+ data:nightly:
+   <<: [*python, *gcp_job]
+   stage: data
+-  # Shared with data:build:main so the two prod WRITERS can never MERGE the bare
+-  # prod tables concurrently (#667). The GitHub original got this from a
+-  # workflow-level `concurrency: prod-warehouse-write` group spanning both files.
++  # Shared with data:wait-prod-build, so no merge request data build starts while this job
++  # rebuilds the prod tables it defers to.
+   resource_group: prod-warehouse-write
+   timeout: 3h
+   variables:
+@@ -1104,6 +968,9 @@ data:nightly:
+       # `dbt build` with no selector = fqn:* (every node). freshness_check is
+       # deliberately NOT excluded: this run ingested first, so freshness is real.
+       dbt build --target prod
++      dbt docs generate --no-compile --target prod
++      cd "$CI_PROJECT_DIR"
++      python scripts/check_yml_vs_projection.py --catalog dbt_project/target/catalog.json
+   rules:
+     - if: $CI_PIPELINE_SOURCE == "schedule"
+     - if: $CI_PIPELINE_SOURCE == "web"
+@@ -1277,8 +1144,7 @@ build:nightly-image:
+       --context "$CI_PROJECT_DIR"
+       --dockerfile "$CI_PROJECT_DIR/Dockerfile"
+       --destination "europe-west1-docker.pkg.dev/football-data-pipeline-gcp/cloud-run-source-deploy/fdp-nightly:$CI_COMMIT_SHA"
+-  # Same guard shape as data:build:main (#33 item 2): *not_on_schedule FIRST, then
+-  # PUSH-to-main only. Without the explicit $CI_PIPELINE_SOURCE == "push" check a
++  # *not_on_schedule FIRST, then PUSH-to-main only. Without the explicit $CI_PIPELINE_SOURCE == "push" check a
+   # web dispatch on main would ALSO match the branch clause (changes: evaluates
+   # TRUE on any non-push/non-MR pipeline) and rebuild the image on every manual
+   # run of anything else in this file.
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 3f10d28f..3a59a63e 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -109,13 +109,12 @@ Do not work around the CI check — fix the approach instead.
+ |------|---------------|----------|
+ | **No-new-model rule** | Adding a league requires **no new model, macro, SQL or Python file** — nothing per-competition is ever authored. It is not "zero file edits of any kind": three tracked files change, and two of them are written FOR you by `scripts/sync_dbt_vars.py` — `docs/competition_registry.yml` (by hand), then `dbt_project/dbt_project.yml` and `dbt_project/seeds/competition_registry.csv` (generated). | `check_layer_contract.py` — fails if any per-competition staging subdirectory exists; dbt compilation catches any `ref()` pointing to a non-existent per-competition staging model |
+ | **Single-source rule** | The registry is the only place leagues are listed by hand. BOTH `dbt_project.yml` and `dbt_project/seeds/competition_registry.csv` are derived from it via `scripts/sync_dbt_vars.py` | `check_registry_var_sync.py` — fails if `active_competition_league_codes` doesn't match the registry, **or** if the seed's `league_code → (competition_type, parent_competition)` rows drift from it |
+-| **CI ingest rule** | CI detects new leagues by querying `SELECT DISTINCT league_code FROM RAW_APIF_FIXTURES_NEXT` and ingests only those not yet present | `scripts/get_new_league_codes.py` + skip-if-exists logic in `ci-data-build.yml` |
+ 
+ ### How to add a new league (the only correct procedure)
+ 
+ 1. Add entry to `docs/competition_registry.yml`
+ 2. Run `python scripts/sync_dbt_vars.py` (updates `dbt_project.yml` **and** `dbt_project/seeds/competition_registry.csv` — commit both; `check_registry_var_sync.py` fails CI if either drifts)
+-3. Push — CI ingests only the new league into the unified raw tables; all downstream models pick it up via the `league_code` column
++3. Push — all downstream models pick it up via the `league_code` column
+ 
+ **Do not create any new files in `dbt_project/models/` when adding a league.** If you find yourself doing that, stop — the approach is wrong. Generic staging models read `league_code` from the unified raw tables; no per-competition files are needed.
+ 
+@@ -232,8 +231,7 @@ This project uses Claude Code and Cursor interchangeably. Both tools follow the
+ - **dbt descriptions have READERS — write them for a stranger.**
+   `+persist_docs: {relation: true, columns: true}` is on for every model and seed, so each
+   `description:` is attached to its BigQuery table and column and shows up in `bq show --schema`
+-  and the console. `data:build:main` then runs `dbt docs generate --static` and publishes
+-  `static_index.html`, `manifest.json` and `catalog.json` as job artifacts.
++  and the console.
+   ⚠ **BigQuery hard-rejects a column description over 1,024 chars (relation: 16,384), and a
+   rejection fails the model** — so an over-long description breaks the prod build.
+   `scripts/check_description_hygiene.py` holds the line, measuring the RENDERED text; a
+diff --git a/deploy/nightly/entrypoint.sh b/deploy/nightly/entrypoint.sh
+index bf0f61df..c31a32f1 100644
+--- a/deploy/nightly/entrypoint.sh
++++ b/deploy/nightly/entrypoint.sh
+@@ -34,5 +34,9 @@ dbt deps
+ dbt seed --target prod
+ # freshness_check is not excluded: this run ingested first, so freshness is real.
+ dbt build --target prod
++# Every column a model yml lists exists in prod's table; the catalogue is a billed metadata query.
++dbt docs generate --no-compile --target prod
++cd ..
++python scripts/check_yml_vs_projection.py --catalog dbt_project/target/catalog.json
+ 
+ echo "[nightly] done."
+diff --git a/docs/operations_guide.md b/docs/operations_guide.md
+index 86c606ff..fc0ab7d4 100644
+--- a/docs/operations_guide.md
++++ b/docs/operations_guide.md
+@@ -238,18 +238,28 @@ profiles files.
+ The warehouse is split by dbt **target** so non-prod builds cannot touch production
+ (details in [`dbt_project/docs/layering.md`](../dbt_project/docs/layering.md#environment-isolation-prod--ci--dev)):
+ 
+-- **`prod`** — `dbt-scheduled` (nightly), `ci-data-build` on main-push, and `pages-match-preview`
+-  write the canonical **bare** datasets (`marts`, `core`, …) the site export reads. The only
+-  target that does.
++- **`prod`** — the 04:00 nightly (`fdp-nightly`, `deploy/nightly/`) writes the canonical **bare**
++  datasets (`marts`, `core`, …) the site export reads. The only target that does; a merge to main
++  builds nothing into prod, so a merged dbt change reaches prod at the next nightly.
+ - **`ci_mr<IID>_<SHA>`** — `data:build:mr` writes **one dataset set per merge request and target
+   commit** (`ci_mr114_1a2b3c4d_marts`, … and bare `ci_mr114_1a2b3c4d`) and `--defer`s unchanged upstreams to
+   prod, so a merge request validates its changes layered over prod without mutating it — and
+-  without reading any other branch's tables. ⚠ **There is no shared `ci` target** (#92,
+-  2026-08-27): there used to be one, and once the data-quality tests started reading it instead of
+-  prod, a merge request that rebuilt nothing read tables another branch had built. Details and the
++  without reading any other branch's tables. It also builds what it reads that main changed since
++  prod's last build (`scripts/stale_prod_nodes.py commit` and `reads`). It fails closed when prod
++  cannot be placed: after a manual GitLab `data:nightly` run, or after a re-run of
++  `build:nightly-image` moved the commit tag off the digest fdp-nightly ran. Either way it passes
++  again after the next fdp-nightly night that builds; for the second, re-run
++  `deploy:nightly-image` first so the job runs the tagged digest. Until the first fdp-nightly
++  night that builds, prod's last write came from the removed main build. So the first merge
++  requests fail the same way until that night. When `dbt_project/dbt_project.yml` or
++  `dbt_project/packages.yml` changed on main since prod's build, it stops with "dbt settings
++  changed since prod's last build; re-run after the next building nightly". dbt's state
++  comparison does not see a vars or packages change.
++  ⚠ **There is no shared `ci` target**: with one, a merge request that rebuilt nothing would read
++  tables another branch had built. Details and the
+   full table: [`dbt_project/docs/layering.md`](../dbt_project/docs/layering.md).
+   `data:drop-merged-mr-datasets` deletes a merge request's sets on the first push to main after it
+-  merged.
++  merged, and every such set created more than 14 days ago.
+ - **`dev`** — local `dbt build` writes **`dev_*`** datasets.
+ 
+ Because prod stays unprefixed, `scripts/export_*.py` (hardcoded `marts`/`core`) needs no change.
+diff --git a/scripts/check_yml_vs_projection.py b/scripts/check_yml_vs_projection.py
+index acd55875..72e9641a 100644
+--- a/scripts/check_yml_vs_projection.py
++++ b/scripts/check_yml_vs_projection.py
+@@ -16,8 +16,12 @@ against it would find every model "missing" its columns, or worse, find nothing.
+     each of them projects; the two never come from the same file;
+   * a catalogue missing any on-disk model is refused outright (the same abort as
+     `declare_missing_columns.py`): a partial catalogue is not a smaller answer, it is no answer;
+-  * in CI this runs inside `data:build:main`, two lines after the `dbt docs generate` that wrote
+-    the file, so the catalogue there is always the whole prod warehouse.
++  * the nightly runs it after its build on prod's catalogue, judging every model;
++  * `data:build:mr` judges only the models its own build selected (`--selected`, from `dbt ls`),
++    from the catalogue of its own datasets (`--selected-catalog`), so neither a prod model older
++    than main's code nor a table an earlier push left behind is judged. Prod's catalogue there
++    serves the guard alone, with the models main changed since prod's build (`--behind`) counted
++    as present, since main may have added one that no catalogue holds yet.
+ 
+ A `parent.field` entry (a struct field, `recent_meetings.goals_for`) is matched by its full
+ path: dbt-bigquery's catalogue reads `INFORMATION_SCHEMA.COLUMN_FIELD_PATHS`, so it holds the
+@@ -32,6 +36,8 @@ on any finding, on an unreadable or partial catalogue, on an unparseable yml, be
+ Fails CLOSED.
+ 
+     python scripts/check_yml_vs_projection.py --catalog dbt_project/target/catalog.json
++    python scripts/check_yml_vs_projection.py --catalog <prod> --selected <models.txt>
++        --selected-catalog <mr> --behind <behind.txt>
+ """
+ from __future__ import annotations
+ 
+@@ -118,8 +124,26 @@ def catalog_columns(catalog_path: pathlib.Path) -> dict[str, set[str]]:
+     return out
+ 
+ 
+-def check(catalog_path: pathlib.Path) -> tuple[list[str], dict[str, int]]:
+-    """(findings, census); every guard that can refuse the run raises Abort here."""
++def model_names(path: pathlib.Path) -> set[str]:
++    """One model name per line, as `dbt ls --output name` writes them."""
++    try:
++        text = path.read_text(encoding="utf-8")
++    except (UnicodeDecodeError, OSError) as exc:
++        raise Abort(f"{_rel(path)}: cannot read ({exc.__class__.__name__})") from exc
++    return {line.strip() for line in text.splitlines() if line.strip()}
++
++
++def check(
++    catalog_path: pathlib.Path,
++    selected: set[str] | None = None,
++    selected_catalog_path: pathlib.Path | None = None,
++    behind: frozenset[str] | set[str] = frozenset(),
++) -> tuple[list[str], dict[str, int]]:
++    """(findings, census); every guard that can refuse the run raises Abort here.
++
++    With `selected`, only those models are judged, from `selected_catalog_path`; `catalog_path`
++    and `behind` then serve the presence guard alone.
++    """
+     models = models_on_disk()
+     if len(models) < MIN_MODELS:
+         raise Abort(
+@@ -129,15 +153,34 @@ def check(catalog_path: pathlib.Path) -> tuple[list[str], dict[str, int]]:
+ 
+     declared = listed_columns()
+     catalog = catalog_columns(catalog_path)
++    judged = models
++    if selected is not None:
++        if selected_catalog_path is None:
++            raise Abort("--selected needs --selected-catalog, the catalogue of what was built")
++        stray = sorted(selected - models)
++        if stray:
++            raise Abort(f"selected models with no model file on disk: {', '.join(stray[:5])}")
++        built = catalog_columns(selected_catalog_path)
++        unbuilt = sorted(selected - built.keys())
++        if unbuilt:
++            raise Abort(
++                f"{len(unbuilt)} selected model(s) are not in {_rel(selected_catalog_path)}, the "
++                f"catalogue of what this run built: {', '.join(unbuilt[:5])}"
++            )
++        judged = selected
++        present = catalog.keys() | selected | behind
++        catalog = {**catalog, **{name: built[name] for name in selected}}
++    else:
++        present = catalog.keys()
+ 
+-    absent = sorted(models - catalog.keys())
++    absent = sorted(models - present)
+     if absent:
+         raise Abort(
+             f"the catalogue is missing {len(absent)} of {len(models)} models on disk, so it "
+             f"does not describe this warehouse: {', '.join(absent[:5])}"
+             f"{' ...' if len(absent) > 5 else ''}\n"
+             f"  This is almost always a stale or dev-target catalog.json. Fetch the artifact "
+-            f"from the most recent data:build:main. (A model that is `enabled: false` or "
++            f"from the most recent data:build:mr. (A model that is `enabled: false` or "
+             f"ephemeral is never in a catalogue; this repo has none, and one would need its "
+             f"own rule here.)"
+         )
+@@ -152,6 +195,8 @@ def check(catalog_path: pathlib.Path) -> tuple[list[str], dict[str, int]]:
+             )
+             continue
+         listed += len(cols)
++        if name not in judged:
++            continue
+         projected = catalog[name]
+         for col in cols:
+             if col.lower() not in projected:
+@@ -165,21 +210,29 @@ def check(catalog_path: pathlib.Path) -> tuple[list[str], dict[str, int]]:
+             f"expected at least {MIN_LISTED_COLUMNS}. A check that finds nothing always passes."
+         )
+ 
+-    return findings, {"models": len(models), "listed": listed, "absent": len(findings)}
++    return findings, {"models": len(models), "listed": listed, "absent": len(findings),
++                      "judged": len(judged)}
+ 
+ 
+-def main(catalog_path: pathlib.Path) -> int:
++def main(
++    catalog_path: pathlib.Path,
++    selected_path: pathlib.Path | None = None,
++    selected_catalog_path: pathlib.Path | None = None,
++    behind_path: pathlib.Path | None = None,
++) -> int:
+     if hasattr(sys.stdout, "reconfigure"):
+         sys.stdout.reconfigure(errors="replace")
+     try:
+-        findings, census = check(catalog_path)
++        selected = model_names(selected_path) if selected_path else None
++        behind = model_names(behind_path) if behind_path else frozenset()
++        findings, census = check(catalog_path, selected, selected_catalog_path, behind)
+     except Abort as exc:
+         print(f"ABORT: {exc}")
+         return 1
+ 
+     status = "PROJECTION" if findings else "OK"
+     print(f"{status}: {census['models']} models, {census['listed']} listed columns, "
+-          f"{census['absent']} absent from their projection")
++          f"{census['absent']} absent from their projection, {census['judged']} models judged")
+     if findings:
+         print()
+         for finding in findings:
+@@ -196,10 +249,18 @@ def _cli(argv: list[str] | None = None) -> int:
+         "--catalog",
+         type=pathlib.Path,
+         default=DBT_DIR / "target" / "catalog.json",
+-        help="dbt catalog.json describing the PRODUCTION warehouse (a data:build:main artifact).",
++        help="dbt catalog.json of the PRODUCTION warehouse; judged in full unless --selected is given.",
+     )
++    parser.add_argument("--selected", type=pathlib.Path,
++                        help="the models this run built, one per line; only these are judged.")
++    parser.add_argument("--selected-catalog", type=pathlib.Path,
++                        help="dbt catalog.json of the datasets this run built into.")
++    parser.add_argument("--behind", type=pathlib.Path,
++                        help="models main changed since prod's build, one per line; present though uncatalogued.")
+     args = parser.parse_args(argv)
+-    return main(args.catalog)
++    if (args.selected is None) != (args.selected_catalog is None) or (args.behind and not args.selected):
++        parser.error("--selected and --selected-catalog go together, and --behind needs them")
++    return main(args.catalog, args.selected, args.selected_catalog, args.behind)
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/scripts/declare_missing_columns.py b/scripts/declare_missing_columns.py
+index f3ae1795..0325df64 100644
+--- a/scripts/declare_missing_columns.py
++++ b/scripts/declare_missing_columns.py
+@@ -45,13 +45,13 @@ than guess.
+ THE CATALOGUE IS A CI ARTIFACT, not a repo file — `dbt_project/target/` is
+ ignored, and the copy on a dev machine is usually a stale partial one. Pointed at
+ a partial catalogue this script aborts rather than silently declaring almost
+-nothing. Get the real one from the most recent `data:build:main`:
++nothing. Get the real one, prod's, from the most recent `data:build:mr`:
+ 
+     glab api "projects/rami.al-fahham%2Ffootball-data-pipeline/jobs?scope=success" \
+       | python -c "import json,sys; print([j['id'] for j in json.load(sys.stdin) \
+-        if j['name']=='data:build:main'][0])"
++        if j['name']=='data:build:mr'][0])"
+     glab api "projects/rami.al-fahham%2Ffootball-data-pipeline/jobs/<id>/artifacts" > a.zip
+-    #  then extract dbt_project/target/catalog.json from it
++    #  then extract dbt_project/target/catalog-prod/catalog.json from it
+ 
+ Usage:
+ 
+@@ -212,7 +212,7 @@ def _plan(catalog_path: pathlib.Path) -> dict[str, tuple[pathlib.Path, list[str]
+             f"so it does not describe this warehouse: {', '.join(absent[:5])}"
+             f"{' ...' if len(absent) > 5 else ''}\n"
+             f"  This is almost always a stale or dev-target catalog.json. Fetch the "
+-            f"artifact from the most recent data:build:main, see the module docstring."
++            f"artifact from the most recent data:build:mr, see the module docstring."
+         )
+ 
+     undeclared = sorted(models - declared.keys())
+diff --git a/scripts/drop_merged_mr_datasets.py b/scripts/drop_merged_mr_datasets.py
+index 860509fa..b8317ba4 100644
+--- a/scripts/drop_merged_mr_datasets.py
++++ b/scripts/drop_merged_mr_datasets.py
+@@ -1,14 +1,16 @@
+-"""Delete the scratch datasets of merge requests that are merged.
++"""Delete the scratch datasets of merge requests that are merged, and those older than 14 days.
+ 
+     python scripts/drop_merged_mr_datasets.py [--dry-run]
+ 
+ `data:build:mr` writes `ci_mr<IID>_<SHA>` and its layer datasets. A dataset is deleted only when its
+-name is `ci_mr<IID>` or `ci_mr<IID>_<suffix>` and merge request <IID> is merged: the last line of
+-a first-parent commit of HEAD is GitLab's merge line `See merge request <project path>!<IID>`,
+-which only a merge into main writes. Every other dataset is kept, those of open and closed merge requests
+-included.
+-
+-Reads the dataset list (metadata, no query) and the git history; run it on main.
++name is `ci_mr<IID>` or `ci_mr<IID>_<suffix>`, and either merge request <IID> is merged or the
++dataset was created more than 14 days ago. A merge is read from git: the last line of a
++first-parent commit of HEAD is GitLab's merge line `See merge request <project path>!<IID>`, which
++only a merge into main writes. The age rule covers closed merge requests, which leave no trace in
++git. Every other dataset is kept.
++
++Reads the dataset list and each remaining scratch dataset's creation time (metadata, no query)
++and the git history; run it on main.
+ """
+ 
+ from __future__ import annotations
+@@ -18,10 +20,13 @@ import os
+ import re
+ import subprocess
+ import sys
++from collections.abc import Callable
+ from concurrent.futures import ThreadPoolExecutor
++from datetime import datetime, timedelta, timezone
+ 
+ PROJECT = "football-data-pipeline-gcp"
+ PROJECT_PATH = os.environ.get("CI_PROJECT_PATH", "rami.al-fahham/football-data-pipeline")
++MAX_AGE = timedelta(days=14)
+ 
+ SCRATCH_NAME = re.compile(r"ci_mr(?P<iid>[0-9]+)(?:_[A-Za-z0-9_]+)?")
+ 
+@@ -43,9 +48,25 @@ def merged_iids(log: str, project_path: str) -> set[int]:
+     return iids
+ 
+ 
+-def to_drop(datasets: list[str], merged: set[int]) -> list[str]:
+-    """Return the scratch datasets whose merge request is merged, sorted."""
+-    return sorted(n for n in datasets if (iid := scratch_iid(n)) is not None and iid in merged)
++def to_drop(
++    datasets: list[str],
++    merged: set[int],
++    created: Callable[[str], datetime | None] = lambda name: None,
++    now: datetime | None = None,
++) -> list[str]:
++    """Return the scratch datasets whose merge request is merged or that are older than MAX_AGE, sorted.
++
++    `created` is asked only for a scratch dataset of a merge request that is not merged.
++    """
++    now = now or datetime.now(timezone.utc)
++    drop: list[str] = []
++    for name in datasets:
++        iid = scratch_iid(name)
++        if iid is None:
++            continue
++        if iid in merged or ((born := created(name)) is not None and now - born > MAX_AGE):
++            drop.append(name)
++    return sorted(drop)
+ 
+ 
+ def main(argv: list[str] | None = None) -> int:
+@@ -64,7 +85,7 @@ def main(argv: list[str] | None = None) -> int:
+ 
+     client = bigquery.Client(project=PROJECT)
+     datasets = [d.dataset_id for d in client.list_datasets(PROJECT)]
+-    drop = to_drop(datasets, merged)
++    drop = to_drop(datasets, merged, lambda name: client.get_dataset(f"{PROJECT}.{name}").created)
+ 
+     def delete(name: str) -> str:
+         client.delete_dataset(f"{PROJECT}.{name}", delete_contents=True, not_found_ok=True)
+diff --git a/scripts/get_new_league_codes.py b/scripts/get_new_league_codes.py
+deleted file mode 100644
+index 90e8a371..00000000
+--- a/scripts/get_new_league_codes.py
++++ /dev/null
+@@ -1,68 +0,0 @@
+-"""Print the comma-separated active league codes missing from RAW_APIF_FIXTURES_NEXT."""
+-
+-from __future__ import annotations
+-
+-import sys
+-from pathlib import Path
+-
+-import yaml
+-
+-REPO_ROOT = Path(__file__).resolve().parents[1]
+-REGISTRY_PATH = REPO_ROOT / "docs" / "competition_registry.yml"
+-GCP_PROJECT_ID = "football-data-pipeline-gcp"
+-DATASET_ID = "raw"
+-UNIFIED_TABLE = f"{GCP_PROJECT_ID}.{DATASET_ID}.RAW_APIF_FIXTURES_NEXT"
+-
+-
+-def _active_ingest_codes() -> list[str]:
+-    data = yaml.safe_load(REGISTRY_PATH.read_text(encoding="utf-8"))
+-    comps = data.get("competitions") or []
+-    out: list[str] = []
+-    for row in comps:
+-        if not isinstance(row, dict):
+-            continue
+-        if row.get("status") not in ("active", "in_progress"):
+-            continue
+-        if not row.get("ingest_active", True):
+-            continue
+-        code = row.get("league_code")
+-        if code:
+-            out.append(str(code))
+-    return out
+-
+-
+-def _existing_codes(client) -> set[str]:
+-    query = f"SELECT DISTINCT league_code FROM `{UNIFIED_TABLE}`"
+-    result = client.query(query).result()
+-    return {row.league_code for row in result}
+-
+-
+-def main() -> int:
+-    try:
+-        from google.cloud import bigquery
+-    except ImportError:
+-        print(
+-            "get_new_league_codes: google-cloud-bigquery not installed", file=sys.stderr
+-        )
+-        return 1
+-
+-    try:
+-        codes = _active_ingest_codes()
+-    except Exception as e:
+-        print(f"get_new_league_codes: failed to read registry — {e}", file=sys.stderr)
+-        return 1
+-
+-    client = bigquery.Client(project=GCP_PROJECT_ID)
+-    existing = _existing_codes(client)
+-    new_codes = [c for c in codes if c not in existing]
+-
+-    if new_codes:
+-        print(",".join(new_codes))
+-    else:
+-        print("", end="")
+-
+-    return 0
+-
+-
+-if __name__ == "__main__":
+-    sys.exit(main())
+diff --git a/scripts/stale_prod_nodes.py b/scripts/stale_prod_nodes.py
+index 3aad8338..e8e086c9 100644
+--- a/scripts/stale_prod_nodes.py
++++ b/scripts/stale_prod_nodes.py
+@@ -8,19 +8,58 @@ not compared; a view or an ephemeral model is passed through to its table parent
+ 
+ Reads the prod manifest the job compiles and the last-modified times in BigQuery's `__TABLES__`
+ metadata (no table data is read). Prints a dbt selection, `<model>+` per stale model, on one line.
++
++Only the nightly (the Cloud Run job fdp-nightly) builds prod, so after a merge prod keeps the
++previous version of every model the merge changed until the next night that builds. Two subcommands
++find those models and the ones a merge request build reads:
++
++`commit <manifest> <target-sha>` prints `<sha> [<model>+ ...]` on one line: the main commit prod's
++models were built from, then the table models that run did not build. The newest last-modified time
++among prod's table models falls inside one fdp-nightly execution, and that execution's image digest
++carries the commit SHA as its tag (build:nightly-image pushes `fdp-nightly:<sha>`). A table model
++older than the execution's start, or missing, was not built by it. Reads `__TABLES__` metadata, the
++Cloud Run executions list and the Artifact Registry image record; no table data.
++
++`reads <manifest> <built> <behind>` prints the nodes in the <behind> file that are ancestors of a
++node in the <built> file and not in it, on one line. Both files hold one name per line, as
++`dbt ls --output name` writes them. <manifest> is the merge request's own, so a model it adds is
++seen with its parents.
++
++Anything that cannot be resolved exits 1: a merge request is never tested against a prod model it
++cannot place.
+ """
+ 
+ from __future__ import annotations
+ 
+ import json
+ import re
++import subprocess
+ import sys
++from datetime import datetime, timezone
+ from pathlib import Path
+ 
+ from google.cloud import bigquery
+ 
+ PASS_THROUGH = frozenset({"view", "ephemeral"})
+ IDENTIFIER = re.compile(r"^[A-Za-z0-9_-]+$")
++GCP_PROJECT_ID = "football-data-pipeline-gcp"
++REGION = "europe-west1"
++JOB = "fdp-nightly"
++EXECUTIONS_URL = (
++    f"https://run.googleapis.com/v2/projects/{GCP_PROJECT_ID}/locations/{REGION}/jobs/{JOB}/executions"
++)
++ARTIFACTS_URL = "https://artifactregistry.googleapis.com/v1/"
++IMAGE = re.compile(
++    r"^(?P<location>[a-z0-9-]+)-docker\.pkg\.dev/(?P<project>[^/]+)/(?P<repo>[^/]+)/"
++    r"(?P<name>[^@:]+)(?:@(?P<digest>sha256:[0-9a-f]{64})|:(?P<tag>[\w.-]+))$"
++)
++COMMIT = re.compile(r"^[0-9a-f]{40}$")
++REQUEST_TIMEOUT_SECONDS = 30
++MAX_PAGES = 20
++
++
++class Unresolved(Exception):
++    """Prod's build cannot be placed; the merge request build stops."""
+ 
+ 
+ def _models(manifest: dict) -> dict[str, dict]:
+@@ -74,8 +113,152 @@ def last_modified(client: bigquery.Client, manifest: dict) -> dict[tuple[str, st
+     return {(r.dataset, r.table_id): int(r.last_modified_time) for r in client.query(sql).result()}
+ 
+ 
+-def main(argv: list[str]) -> int:
+-    manifest = json.loads(Path(argv[1]).read_text(encoding="utf-8"))
++def _ms(stamp: str) -> int:
++    """RFC 3339 (nanoseconds and a trailing Z allowed) to epoch milliseconds."""
++    stamp = re.sub(r"(\.\d{6})\d+", r"\1", stamp).replace("Z", "+00:00")
++    return int(datetime.fromisoformat(stamp).astimezone(timezone.utc).timestamp() * 1000)
++
++
++def table_models(manifest: dict) -> dict[str, tuple[str, str]]:
++    """Model name -> (dataset, table) for every model that is a table in the warehouse."""
++    return {
++        node["name"]: _relation(node)
++        for node in _models(manifest).values()
++        if node["config"].get("materialized") not in PASS_THROUGH
++    }
++
++
++def building_execution(executions: list[dict], newest_ms: int) -> dict | None:
++    """The execution running when prod's newest table was written, the latest-started if several."""
++    holding = [
++        e for e in executions
++        if e.get("startTime") and _ms(e["startTime"]) <= newest_ms
++        and (not e.get("completionTime") or newest_ms <= _ms(e["completionTime"]))
++    ]
++    return max(holding, key=lambda e: _ms(e["startTime"]), default=None)
++
++
++def not_built(tables: dict[str, tuple[str, str]], modified: dict[tuple[str, str], int], since_ms: int) -> list[str]:
++    """The table models missing from prod or last written before `since_ms`."""
++    return sorted(name for name, rel in tables.items() if modified.get(rel, -1) < since_ms)
++
++
++def image_parts(uri: str) -> dict[str, str]:
++    match = IMAGE.match(uri)
++    if not match:
++        raise Unresolved(f"not an Artifact Registry image reference: {uri}")
++    return match.groupdict()
++
++
++def ancestor_commit(tags: list[str], target_sha: str, is_ancestor) -> str:
++    """The one tag that is a commit in the target commit's history."""
++    found = sorted({t for t in tags if COMMIT.match(t) and is_ancestor(t, target_sha)})
++    if not found:
++        raise Unresolved(
++            f"the image's tags {tags} name no commit in {target_sha}'s history. A re-run of "
++            "build:nightly-image moves the commit tag to a new digest and leaves the one prod was "
++            "built from untagged; data:build:mr fails until the next fdp-nightly night that builds. "
++            "See docs/operations_guide.md"
++        )
++    if len(found) > 1:
++        raise Unresolved(f"the image's tags {tags} name {len(found)} commits in {target_sha}'s history, not one")
++    return found[0]
++
++
++def reads(manifest: dict, built: set[str], behind: set[str]) -> list[str]:
++    """Names in `behind` that are ancestors of a node in `built`, excluding `built` itself."""
++    names = {uid: node["name"] for uid, node in manifest["nodes"].items()}
++    by_name: dict[str, str] = {}
++    for uid, name in names.items():
++        if manifest["nodes"][uid]["resource_type"] in ("model", "seed", "snapshot"):
++            if name in by_name:
++                raise Unresolved(f"two nodes are named {name!r}; a selection by name is ambiguous")
++            by_name[name] = uid
++    unknown = sorted((built | behind) - by_name.keys())
++    if unknown:
++        raise Unresolved(f"not in the manifest: {', '.join(unknown[:5])}")
++    parents = manifest["parent_map"]
++    seen: set[str] = set()
++    stack = [by_name[n] for n in built]
++    while stack:
++        for parent in parents.get(stack.pop(), []):
++            if parent in names and parent not in seen:
++                seen.add(parent)
++                stack.append(parent)
++    return sorted(({names[uid] for uid in seen} & behind) - built)
++
++
++def _git_is_ancestor(commit: str, target: str) -> bool:
++    result = subprocess.run(["git", "merge-base", "--is-ancestor", commit, target], capture_output=True)
++    if result.returncode not in (0, 1):
++        raise Unresolved(f"git cannot compare {commit} with {target}: {result.stderr.decode().strip()}")
++    return result.returncode == 0
++
++
++def _session():
++    import google.auth
++    from google.auth.transport.requests import AuthorizedSession
++
++    credentials, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
++    return AuthorizedSession(credentials)
++
++
++def _executions(session) -> list[dict]:
++    found: list[dict] = []
++    params = {"pageSize": 50}
++    for _ in range(MAX_PAGES):
++        response = session.get(EXECUTIONS_URL, params=params, timeout=REQUEST_TIMEOUT_SECONDS)
++        response.raise_for_status()
++        body = response.json()
++        found.extend(body.get("executions", []))
++        if not body.get("nextPageToken"):
++            break
++        params = {"pageSize": 50, "pageToken": body["nextPageToken"]}
++    return found
++
++
++def _image_tags(session, parts: dict[str, str]) -> list[str]:
++    if parts["tag"]:
++        return [parts["tag"]]
++    name = (f"projects/{parts['project']}/locations/{parts['location']}/repositories/{parts['repo']}"
++            f"/dockerImages/{parts['name'].replace('/', '%2F')}@{parts['digest']}")
++    response = session.get(ARTIFACTS_URL + name, timeout=REQUEST_TIMEOUT_SECONDS)
++    response.raise_for_status()
++    return response.json().get("tags", [])
++
++
++def _commit(manifest_path: str, target_sha: str) -> str:
++    manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
++    tables = table_models(manifest)
++    project = next(iter(_models(manifest).values()))["database"]
++    modified = last_modified(bigquery.Client(project=project), manifest)
++    stamps = [modified[rel] for rel in tables.values() if rel in modified]
++    if not stamps:
++        raise Unresolved("prod holds none of the manifest's table models")
++    newest = max(stamps)
++
++    session = _session()
++    execution = building_execution(_executions(session), newest)
++    if execution is None:
++        raise Unresolved(
++            f"prod's newest table was written at {newest} ms, inside no {JOB} execution; "
++            "something other than the nightly wrote prod (a manual GitLab data:nightly run does). "
++            f"data:build:mr fails until the next {JOB} night that builds"
++        )
++    image = execution["template"]["containers"][0]["image"]
++    sha = ancestor_commit(_image_tags(session, image_parts(image)), target_sha, _git_is_ancestor)
++    behind = not_built(tables, modified, _ms(execution["startTime"]))
++    print(f"prod was built from {sha} by {execution['name'].rsplit('/', 1)[-1]}; "
++          f"{len(behind)} table model(s) not built by it: {', '.join(behind) or 'none'}", file=sys.stderr)
++    return " ".join([sha, *(f"{name}+" for name in behind)])
++
++
++def _names(path: str) -> set[str]:
++    return {line.strip() for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()}
++
++
++def _stale(manifest_path: str) -> int:
++    manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+     project = next(iter(_models(manifest).values()))["database"]
+     stale = stale_models(manifest, last_modified(bigquery.Client(project=project), manifest))
+     print(f"{len(stale)} stale prod model(s): {', '.join(stale) or 'none'}", file=sys.stderr)
+@@ -83,5 +266,26 @@ def main(argv: list[str]) -> int:
+     return 0
+ 
+ 
++def main(argv: list[str]) -> int:
++    try:
++        if len(argv) == 2 and argv[1] not in ("commit", "reads"):
++            return _stale(argv[1])
++        if len(argv) == 4 and argv[1] == "commit":
++            print(_commit(argv[2], argv[3]))
++            return 0
++        if len(argv) == 5 and argv[1] == "reads":
++            manifest = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
++            found = reads(manifest, _names(argv[3]), _names(argv[4]))
++            print(f"{len(found)} node(s) behind main that this build reads: {', '.join(found) or 'none'}",
++                  file=sys.stderr)
++            print(" ".join(found))
++            return 0
++    except Unresolved as exc:
++        print(f"stale_prod_nodes: {exc}", file=sys.stderr)
++        return 1
++    print(__doc__, file=sys.stderr)
++    return 2
++
++
+ if __name__ == "__main__":
+     sys.exit(main(sys.argv))
+diff --git a/tests/test_check_yml_vs_projection.py b/tests/test_check_yml_vs_projection.py
+index 4940334d..61d27de3 100644
+--- a/tests/test_check_yml_vs_projection.py
++++ b/tests/test_check_yml_vs_projection.py
+@@ -80,6 +80,83 @@ def test_a_listed_column_missing_from_the_projection_is_red(tmp_path, capsys):
+     assert "marts.yml" in out
+ 
+ 
++def _names(tmp_path, names: list[str], file: str):
++    path = tmp_path / file
++    path.write_text("".join(f"{n}\n" for n in names), encoding="utf-8")
++    return path
++
++
++def _mr_run(tmp_path, prod: dict, mr: dict, selected: list[str], behind: list[str] | None = None) -> int:
++    argv = ["--catalog", str(_catalog(tmp_path, prod, "prod.json")),
++            "--selected", str(_names(tmp_path, selected, "selected.txt")),
++            "--selected-catalog", str(_catalog(tmp_path, mr, "mr.json"))]
++    if behind is not None:
++        argv += ["--behind", str(_names(tmp_path, behind, "behind.txt"))]
++    return gate._cli(argv)
++
++
++def test_a_prod_model_older_than_mains_yml_is_not_judged_in_a_merge_request(tmp_path, capsys):
++    """Main added league_code to mart_thing; prod lacks it until the nightly; this run built nothing."""
++    _project(tmp_path, {"marts.yml": YML})
++    assert _mr_run(tmp_path, prod={"mart_thing": ["thing_sk"]}, mr={}, selected=[]) == 0
++    assert "0 models judged" in capsys.readouterr().out
++
++
++def test_a_table_an_earlier_push_left_behind_is_not_judged(tmp_path):
++    """The merge request's datasets still hold an old mart_thing this run did not build."""
++    _project(tmp_path, {"marts.yml": YML})
++    assert _mr_run(tmp_path, prod={"mart_thing": ["thing_sk", "league_code"]},
++                   mr={"mart_thing": ["thing_sk"]}, selected=[]) == 0
++
++
++def test_a_selected_model_is_judged_from_what_this_run_built(tmp_path, capsys):
++    _project(tmp_path, {"marts.yml": YML})
++    assert _mr_run(tmp_path, prod={"mart_thing": ["thing_sk", "league_code"]},
++                   mr={"mart_thing": ["thing_sk"]}, selected=["mart_thing"]) == 1
++    assert "mart_thing.league_code is listed but not in the model's projection" in capsys.readouterr().out
++    assert _mr_run(tmp_path, prod={"mart_thing": ["thing_sk"]},
++                   mr={"mart_thing": ["thing_sk", "league_code"]}, selected=["mart_thing"]) == 0
++
++
++def test_a_selected_model_this_run_did_not_catalogue_aborts(tmp_path, capsys):
++    _project(tmp_path, {"marts.yml": YML})
++    assert _mr_run(tmp_path, prod={"mart_thing": ["thing_sk", "league_code"]}, mr={},
++                   selected=["mart_thing"]) == 1
++    assert "not in" in capsys.readouterr().out
++
++
++def test_a_merge_request_run_still_refuses_a_model_no_catalogue_holds(tmp_path, capsys):
++    _project(tmp_path, {"marts.yml": YML}, {"mart_thing": "5_marts", "mart_unbuilt": "5_marts"})
++    prod = {"mart_thing": ["thing_sk", "league_code"]}
++    assert _mr_run(tmp_path, prod=prod, mr={}, selected=[]) == 1
++    assert "mart_unbuilt" in capsys.readouterr().out
++    assert _mr_run(tmp_path, prod=prod, mr={}, selected=[], behind=["mart_unbuilt"]) == 0
++
++
++def test_a_selected_name_with_no_model_file_aborts(tmp_path, capsys):
++    _project(tmp_path, {"marts.yml": YML})
++    assert _mr_run(tmp_path, prod={"mart_thing": ["thing_sk", "league_code"]},
++                   mr={"mart_gone": ["x"]}, selected=["mart_gone"]) == 1
++    assert "selected models with no model file on disk: mart_gone" in capsys.readouterr().out
++
++
++def test_a_model_the_merge_request_adds_counts_as_present_from_its_selection(tmp_path, capsys):
++    """Prod has never built mart_new; this run built it, so it is present without a behind list."""
++    _project(tmp_path, {"marts.yml": YML}, {"mart_thing": "5_marts", "mart_new": "5_marts"})
++    assert _mr_run(tmp_path, prod={"mart_thing": ["thing_sk", "league_code"]},
++                   mr={"mart_new": ["x"]}, selected=["mart_new"]) == 0
++    assert "1 models judged" in capsys.readouterr().out
++
++
++def test_the_merge_request_flags_go_together(tmp_path):
++    _project(tmp_path, {"marts.yml": YML})
++    prod = str(_catalog(tmp_path, {"mart_thing": ["thing_sk", "league_code"]}, "prod.json"))
++    with pytest.raises(SystemExit):
++        gate._cli(["--catalog", prod, "--selected", str(_names(tmp_path, [], "s.txt"))])
++    with pytest.raises(SystemExit):
++        gate._cli(["--catalog", prod, "--behind", str(_names(tmp_path, [], "b.txt"))])
++
++
+ def test_every_listed_column_present_is_green(tmp_path, capsys):
+     _project(tmp_path, {"marts.yml": YML})
+     cat = _catalog(tmp_path, {"mart_thing": ["thing_sk", "league_code", "unlisted_extra"]})
+diff --git a/tests/test_ci_data_job_invariants.py b/tests/test_ci_data_job_invariants.py
+index 662f3cfe..29dcda1b 100644
+--- a/tests/test_ci_data_job_invariants.py
++++ b/tests/test_ci_data_job_invariants.py
+@@ -18,8 +18,8 @@ import yaml
+ ROOT = pathlib.Path(__file__).resolve().parents[1]
+ CI_FILE = ROOT / ".gitlab-ci.yml"
+ 
+-# The inputs that can change what dbt COMPILES. A push to main touching any of these
+-# must rebuild the prod warehouse, so .data_paths_prod has to keep covering them.
++# The inputs that can change what dbt COMPILES. A merge request touching any of these
++# must be built against prod, so .data_paths_mr has to keep covering them.
+ DBT_COMPILE_INPUTS = frozenset(
+     {
+         "dbt_project/models/**/*",
+@@ -103,26 +103,45 @@ def test_ci_never_disables_the_ingest_lock():
+     )
+ 
+ 
+-def test_the_prod_trigger_still_covers_every_dbt_compile_input():
+-    config = _ci_config()
+-    mr_paths = config.get(".data_paths_mr")
+-    prod_paths = config.get(".data_paths_prod")
+-
++def test_the_mr_trigger_still_covers_every_dbt_compile_input():
++    mr_paths = _ci_config().get(".data_paths_mr")
+     assert isinstance(mr_paths, list) and mr_paths, ".data_paths_mr is missing or not a list"
+-    assert isinstance(prod_paths, list) and prod_paths, ".data_paths_prod is missing or not a list"
++    missing = DBT_COMPILE_INPUTS - set(mr_paths)
++    assert not missing, f".data_paths_mr no longer covers {sorted(missing)}, so such a change merges unbuilt."
+ 
+-    missing = DBT_COMPILE_INPUTS - set(prod_paths)
+-    assert not missing, (
+-        f".data_paths_prod no longer covers {sorted(missing)}. A push to main touching those "
+-        "would not rebuild the prod warehouse, so prod goes stale — and every MR build defers to "
+-        "prod as its baseline, so the staleness spreads with nothing turning red."
+-    )
+ 
+-    wider = set(prod_paths) - set(mr_paths)
+-    assert not wider, (
+-        f".data_paths_prod contains {sorted(wider)}, which .data_paths_mr does not. The prod "
+-        "build would then fire on a change the MR build never validated."
+-    )
++PROD_WRITE = re.compile(
++    r"\bdbt\s+(build|run|seed|snapshot)\b(?:[^\n]|\\\n)*(?<!\S)(?:--target|-t)(?:\s+|=)prod\b"
++)
++
++
++@pytest.mark.parametrize("line", [
++    "dbt build --select x \\\n  --target prod",
++    "dbt build --target=prod",
++    "dbt run -t prod",
++    "dbt seed -t=prod --full-refresh",
++])
++def test_every_spelling_of_a_prod_write_is_seen(line):
++    assert PROD_WRITE.search(line)
++
++
++@pytest.mark.parametrize("line", [
++    "dbt build --target ci\ndbt docs generate --target prod",
++    "dbt build --target production_like",
++    "dbt build --select x-t prod",
++])
++def test_a_non_prod_target_is_not_a_prod_write(line):
++    assert not PROD_WRITE.search(line)
++
++
++def test_no_ci_job_but_the_nightly_writes_the_prod_warehouse():
++    """The 04:00 nightly is the only prod build; a merge to main builds nothing into prod."""
++    config = _ci_config()
++    assert "data:build:main" not in config
++    writers = sorted(job for job, lines in _script_lines_by_job(config).items()
++                     if PROD_WRITE.search("\n".join(lines)))
++    assert writers == ["data:nightly"], f"jobs that build into prod: {writers}"
++    assert ".data_paths_prod" not in config
+ 
+ 
+ def test_every_worktree_add_is_preceded_by_a_prune():
+@@ -170,8 +189,8 @@ def test_mr_data_build_never_ingests():
+ 
+     assert offenders == [], (
+         "data:build:mr invokes the API-Football ingest. That writes the PRODUCTION `raw` dataset "
+-        "from an unmerged branch — the hazard #73 removed and #33 item 13 named. The post-merge "
+-        "`data:build:main` job already ingests any new league, so nothing needs this here. "
++        "from an unmerged branch. The nightly ingests every active league, a new one included, "
++        "so nothing needs this here. "
+         f"Offending: {offenders}"
+     )
+ 
+@@ -197,7 +216,7 @@ def test_the_mr_data_gate_is_its_lineage_build_alone() -> None:
+         "data:build:mr runs a separate `dbt test` again. It re-reads PRODUCTION for every node the "
+         "merge request did not change, so a failure prod already has turns every merge request red, "
+         "including the one that repairs it, and prod can only be repaired by merging. The full test "
+-        "suite runs in data:build:main and the nightly; a merge request runs the tests of its own "
++        "suite runs in the nightly; a merge request runs the tests of its own "
+         "lineage inside the build."
+     )
+     assert "state:modified+" in build, (
+@@ -244,11 +263,10 @@ def test_the_mr_data_build_rebuilds_the_prod_models_a_prod_build_left_stale() ->
+         "data:build:mr's `dbt build` must select state:modified+ together with $STALE_PROD_MODELS, "
+         f"or the stale prod models are never built into the merge request's datasets. Line: {build}"
+     )
+-    for job in ("data:build:main", "data:nightly"):
+-        assert "scripts/stale_prod_nodes.py" not in " ".join(jobs[job]), (
+-            f"{job} runs the stale-model step. It builds prod itself, and the nightly rebuilds every "
+-            "prod node, so there is nothing stale for it to defer to."
+-        )
++    assert "scripts/stale_prod_nodes.py" not in " ".join(jobs["data:nightly"]), (
++        "data:nightly runs the stale-model step. It rebuilds every prod node, so there is nothing "
++        "stale for it to defer to."
++    )
+ 
+ 
+ def test_the_mr_data_build_triggers_only_on_what_it_builds_or_runs() -> None:
+@@ -282,22 +300,14 @@ def test_the_mr_data_build_triggers_only_on_what_it_builds_or_runs() -> None:
+         assert rule["changes"] == config[".data_paths_mr"], f"{job} no longer triggers on .data_paths_mr"
+ 
+ 
+-def test_main_and_nightly_builds_run_the_full_singular_suite() -> None:
+-    """Dropping the suite from merge requests leaves it to the full prod builds, which must keep it."""
+-    tests = _dbt_lines("data:build:main", "test")
+-    assert any(
+-        "--select test_type:singular" in ln and "--target prod" in ln for ln in tests
+-    ), (
+-        "data:build:main's full build no longer runs the full singular suite against prod. A merge "
+-        "request and a changed main build test only their own lineage, so the full builds are where a "
+-        f"test on an unchanged node runs. `dbt test` lines seen: {tests}"
+-    )
++def test_the_nightly_runs_the_full_suite() -> None:
++    """Dropping the suite from merge requests leaves it to the nightly, which must keep it."""
+     entrypoint = (ROOT / "deploy" / "nightly" / "entrypoint.sh").read_text(encoding="utf-8")
+     nightly = [ln.strip() for ln in entrypoint.splitlines() if ln.strip().startswith("dbt build")]
+     assert nightly == ["dbt build --target prod"], (
+         "the nightly (deploy/nightly/entrypoint.sh) no longer runs the whole project's tests with a "
+         "bare `dbt build --target prod`; a merge request tests only its own lineage, so the nightly "
+-        f"is the other place a test on an unchanged node runs. `dbt build` lines seen: {nightly}"
++        f"is the place a test on an unchanged node runs. `dbt build` lines seen: {nightly}"
+     )
+ 
+ 
+@@ -333,6 +343,8 @@ def test_each_merge_request_builds_into_its_own_datasets() -> None:
+         f"Offending: {shared}"
+     )
+     for line in [ln for ln in lines if ln.startswith("dbt ")]:
++        if line.startswith("dbt docs generate --no-compile --target prod "):
++            continue
+         assert "$DBT_CI_TARGET" in line, (
+             f"a dbt invocation in data:build:mr does not use $DBT_CI_TARGET: {line}"
+         )
+@@ -389,100 +401,82 @@ def test_the_mr_build_rebuilds_every_changed_seed() -> None:
+     )
+ 
+ 
+-def _main_scope_block() -> str:
+-    blocks = [
+-        e for e in _ci_config()["data:build:main"]["script"] if isinstance(e, str) and "BUILD_SCOPE=" in e
+-    ]
+-    assert len(blocks) == 1, f"data:build:main must decide BUILD_SCOPE in exactly one block, saw {len(blocks)}"
+-    return blocks[0]
++def _selection(line: str) -> str:
++    """The `--select ... --exclude ...` part of a dbt line."""
++    return re.search(r"--select (.*?) --exclude tag:freshness_check", line).group(1)
+ 
+ 
+-def _git(repo: pathlib.Path, *args: str) -> str:
+-    return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
++def test_the_mr_build_checks_the_projection_of_what_it_built() -> None:
++    """Judged: this build's own models, from its own datasets' catalogue; prod's guards presence only."""
++    lines = [" ".join(line.split()) for line in _script_lines_by_job(_ci_config())["data:build:mr"]]
++    docs = [ln for ln in lines if ln.startswith("dbt docs generate")]
++    assert docs == [
++        "dbt docs generate --no-compile --target prod --target-path target/catalog-prod",
++        'dbt docs generate --no-compile --target "$DBT_CI_TARGET" --target-path target/catalog-mr',
++    ], f"data:build:mr must write prod's catalogue, then its own: {docs}"
++    check = ('cd "$CI_PROJECT_DIR" && python scripts/check_yml_vs_projection.py '
++             "--catalog dbt_project/target/catalog-prod/catalog.json "
++             "--selected /tmp/mr-selected-models.txt "
++             "--selected-catalog dbt_project/target/catalog-mr/catalog.json "
++             "--behind /tmp/prod-behind.txt")
++    build_at = next(i for i, ln in enumerate(lines) if ln.startswith("dbt build "))
++    selected = [ln for ln in lines if ln.endswith("> /tmp/mr-selected-models.txt")]
++    assert len(selected) == 1 and selected[0].startswith("dbt -q ls "), selected
++    assert _selection(selected[0]) == _selection(lines[build_at]), (
++        "the models judged must be the ones the build selected: the `dbt ls` and the `dbt build` "
++        f"select differently.\n  ls:    {selected[0]}\n  build: {lines[build_at]}"
++    )
++    assert "--resource-type model" in selected[0] and "--state /tmp/main-state" in selected[0]
++    docs_at = [lines.index(d) for d in docs]
++    assert build_at < lines.index(selected[0]) < docs_at[0] < docs_at[1] < lines.index(check), (
++        "the selection list and both catalogues follow the build, and the check follows them"
++    )
+ 
+ 
+-@pytest.fixture()
+-def main_history(tmp_path):
+-    """A repository whose HEAD changes the file named by each case, on top of a previous commit."""
+-    repo = tmp_path / "repo"
+-    (repo / "dbt_project" / "models").mkdir(parents=True)
+-    _git(tmp_path, "init", "-q", str(repo))
+-    _git(repo, "config", "user.email", "ci@example.invalid")
+-    _git(repo, "config", "user.name", "ci")
+-    for name in ("dbt_project/dbt_project.yml", "dbt_project/packages.yml", "dbt_project/models/m.sql"):
+-        (repo / name).write_text("a\n", encoding="utf-8")
+-    _git(repo, "add", "-A")
+-    _git(repo, "commit", "-qm", "previous")
+-    before = _git(repo, "rev-parse", "HEAD")
+-
+-    def head_changing(path: str) -> tuple[pathlib.Path, str]:
+-        (repo / path).write_text("b\n", encoding="utf-8")
+-        _git(repo, "commit", "-qam", "merge")
+-        return repo, before
+-
+-    return head_changing
+-
+-
+-def _scope(repo: pathlib.Path, **env: str) -> str:
+-    bash = shutil.which("bash")
+-    result = subprocess.run(
+-        [bash, "-c", _main_scope_block()],
+-        cwd=repo,
+-        env={"PATH": os.environ["PATH"], **env},
+-        capture_output=True,
+-        text=True,
+-        check=True,
+-    )
+-    return result.stdout.strip().removeprefix("Build scope: ")
+-
+-
+-@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+-@pytest.mark.parametrize(
+-    ("changed", "env", "scope"),
+-    [
+-        ("dbt_project/models/m.sql", {}, "changed"),
+-        ("dbt_project/models/m.sql", {"CI_PIPELINE_SOURCE": "web"}, "full: a web run"),
+-        ("dbt_project/models/m.sql", {"INGESTED": "true"}, "full: this job ingested"),
+-        ("dbt_project/models/m.sql", {"CI_COMMIT_BEFORE_SHA": "0" * 40}, f"full: no previous commit {'0' * 40}"),
+-        ("dbt_project/dbt_project.yml", {}, "full: dbt_project.yml or packages.yml changed"),
+-        ("dbt_project/packages.yml", {}, "full: dbt_project.yml or packages.yml changed"),
+-    ],
+-)
+-def test_the_main_build_falls_back_to_the_full_build_where_state_cannot_see_the_change(
+-    main_history, changed, env, scope
+-) -> None:
+-    """dbt 1.7's state comparison does not see a var change, an ingest or a commit it has no manifest of."""
+-    repo, before = main_history(changed)
+-    assert _scope(repo, **{"CI_PIPELINE_SOURCE": "push", "CI_COMMIT_BEFORE_SHA": before, **env}) == scope
++def test_the_mr_build_builds_what_it_reads_that_prod_holds_behind_main() -> None:
++    """Prod is built only at night, so a model main changed since is built here when this build reads it."""
++    lines = [" ".join(line.split()) for line in _script_lines_by_job(_ci_config())["data:build:mr"]]
+ 
++    def at(text: str) -> int:
++        found = [i for i, ln in enumerate(lines) if text in ln]
++        assert len(found) == 1, f"expected one data:build:mr line with {text!r}, saw {len(found)}"
++        return found[0]
+ 
+-def test_the_main_build_builds_what_the_merge_changed() -> None:
+-    """A push to main builds state:modified+ against the previous main commit, with its tests."""
+-    config = _ci_config()
+-    assert config["data:build:main"]["variables"]["GIT_DEPTH"] == 0, (
+-        "data:build:main needs the previous main commit in its clone to parse it"
+-    )
+-    lines = [" ".join(line.split()) for line in _script_lines_by_job(config)["data:build:main"]]
+-    parse = [ln for ln in lines if "dbt parse" in ln]
+-    assert parse == [
+-        "(cd /tmp/prev-src/dbt_project && dbt deps && dbt parse --target prod --target-path /tmp/prev-state)"
+-    ], f"data:build:main no longer parses the previous commit into /tmp/prev-state: {parse}"
+-    assert 'git worktree add --detach /tmp/prev-src "$CI_COMMIT_BEFORE_SHA"' in lines
+-    builds = [ln for ln in _dbt_lines("data:build:main", "build") if "state:modified+" in ln]
+-    assert builds == [
+-        "dbt build --select state:modified+ $CHANGED_SEEDS --exclude tag:freshness_check "
+-        "--state /tmp/prev-state --target prod"
+-    ], (
+-        "data:build:main's changed build must select state:modified+ and the changed seeds against the "
+-        "previous commit, exclude only freshness_check so its tests run inside the build, and build prod. "
+-        f"Lines seen: {builds}"
+-    )
+-    diff = next(ln for ln in lines if ln.startswith("SEED_DIFF="))
+-    assert '"${CI_COMMIT_BEFORE_SHA:?}" HEAD' in diff and diff.endswith("|| exit 1"), diff
+-    ingest_at = max(i for i, ln in enumerate(lines) if ln == "INGESTED=true")
+-    assert sum(ln == "INGESTED=true" for ln in lines) == 2, "both ingest branches must mark INGESTED"
+-    scope_at = next(i for i, ln in enumerate(lines) if ln.startswith('if [ "$CI_PIPELINE_SOURCE" != "push" ]'))
+-    assert ingest_at < scope_at, "the build scope is decided before the ingest has run"
++    stale = at("STALE_PROD_MODELS=$(python scripts/stale_prod_nodes.py /tmp/main-state/manifest.json)")
++    commit = at('python scripts/stale_prod_nodes.py commit /tmp/main-state/manifest.json "$MR_TARGET_SHA"')
++    split = at("set -- $PROD_BUILT")
++    settings = at('git diff --quiet "$PROD_SHA" "$MR_TARGET_SHA"')
++    src = at('git worktree add --detach /tmp/prod-src "$PROD_SHA"')
++    parse = at("dbt parse --target prod --target-path /tmp/prod-state")
++    built = at("> /tmp/mr-build.txt")
++    behind = at("> /tmp/prod-behind.txt")
++    reads = at("python scripts/stale_prod_nodes.py reads")
++    build = next(i for i, ln in enumerate(lines) if ln.startswith("dbt build "))
++    assert stale < commit < split < settings < src < parse < built < behind < reads < build, (
++        "the prod-behind steps must name prod's commit, parse it, list what this build selects and "
++        "what is behind main, then intersect, all before the dbt build"
++    )
++    assert _selection(lines[built]) == "state:modified+ $CHANGED_SEEDS $STALE_PROD_MODELS"
++    assert "--state /tmp/main-state" in lines[built]
++    assert _selection(lines[build]) == "state:modified+ $CHANGED_SEEDS $STALE_PROD_MODELS $PROD_BEHIND_READ"
++    assert "--select state:modified+ $NOT_BUILT_BY_PROD " in lines[behind]
++    assert "--state /tmp/prod-state" in lines[behind]
++    assert "dbt_project/target/manifest.json /tmp/mr-build.txt /tmp/prod-behind.txt" in lines[reads]
++    assert lines[reads].endswith("|| exit 1") and lines[commit].endswith("|| exit 1"), (
++        "an unresolved prod build must stop the job, not leave an empty selection"
++    )
++
++
++def test_the_nightly_judges_every_model_after_its_build() -> None:
++    """The full projection check, every model against prod, runs in the nightly after the build."""
++    lines = [" ".join(line.split()) for line in _script_lines_by_job(_ci_config())["data:nightly"]]
++    build = lines.index("dbt build --target prod")
++    docs = lines.index("dbt docs generate --no-compile --target prod")
++    check = lines.index("python scripts/check_yml_vs_projection.py --catalog dbt_project/target/catalog.json")
++    assert build < docs < check
++    assert _ci_config()["data:build:mr"]["artifacts"]["paths"] == [
++        "dbt_project/target/catalog-prod/catalog.json", "dbt_project/target/catalog-mr/catalog.json",
++    ]
+ 
+ 
+ def test_the_merge_request_data_gate_runs_once_by_hand_and_blocks_the_merge() -> None:
+@@ -503,7 +497,7 @@ def test_the_merge_request_data_gate_runs_once_by_hand_and_blocks_the_merge() ->
+     assert not build.get("allow_failure"), "data:build:mr may not fail without failing the pipeline"
+ 
+ 
+-def test_only_merged_merge_requests_datasets_are_deleted_and_only_on_main() -> None:
++def test_scratch_datasets_are_deleted_only_by_the_cleanup_job_on_main() -> None:
+     config = _ci_config()
+     jobs = _script_lines_by_job(config)
+     runners = sorted(j for j, lines in jobs.items() if any("drop_merged_mr_datasets.py" in ln for ln in lines))
+@@ -529,11 +523,6 @@ def _selector_paths(criteria: list) -> set[str]:
+ 
+ def test_the_staging_stage_excludes_every_layer_the_downstream_stage_builds() -> None:
+     """A test joins a stage when any parent does, so the staging stage excludes later layers."""
+-    main_build = [ln.strip() for ln in _script_lines_by_job(_ci_config())["data:build:main"]]
+-    stages = [ln.split()[3] for ln in main_build if ln.startswith("dbt build --selector")]
+-    assert stages == ["staging", "downstream"], (
+-        f"data:build:main no longer builds the staging stage, then the downstream stage: {stages}"
+-    )
+     selectors = {
+         s["name"]: s["definition"]
+         for s in yaml.safe_load(SELECTORS_FILE.read_text(encoding="utf-8"))["selectors"]
+@@ -547,3 +536,64 @@ def test_the_staging_stage_excludes_every_layer_the_downstream_stage_builds() ->
+         f"the staging selector does not exclude {sorted(downstream - excluded)}: a test reading one of "
+         "those layers and a staging model would run in the staging stage against the previous build's table"
+     )
++
++
++def _mr_line(prefix: str) -> str:
++    lines = [" ".join(line.split()) for line in _script_lines_by_job(_ci_config())["data:build:mr"]]
++    found = [ln for ln in lines if ln.startswith(prefix)]
++    assert len(found) == 1, f"expected one data:build:mr line starting {prefix!r}, saw {len(found)}"
++    return found[0]
++
++
++def _bash(line: str, cwd: pathlib.Path, **env: str) -> subprocess.CompletedProcess:
++    return subprocess.run([shutil.which("bash"), "-c", line], cwd=cwd, env={**os.environ, **env},
++                          capture_output=True, text=True, timeout=60)
++
++
++@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash to run the CI line")
++@pytest.mark.parametrize("built, sha, not_built", [
++    ("a" * 40 + " fct_c+ fct_d+", "a" * 40, "fct_c+ fct_d+"),
++    ("a" * 40, "a" * 40, ""),
++])
++def test_the_commit_output_splits_into_the_sha_and_the_models_prod_did_not_build(tmp_path, built, sha, not_built):
++    line = _mr_line("set -- $PROD_BUILT")
++    proc = _bash(line + ' && printf "%s|%s" "$PROD_SHA" "$NOT_BUILT_BY_PROD"', tmp_path, PROD_BUILT=built)
++    assert proc.returncode == 0, proc.stderr
++    assert proc.stdout == f"{sha}|{not_built}"
++
++
++def _git(cwd: pathlib.Path, *args: str) -> str:
++    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
++
++
++def _settings_repo(tmp_path: pathlib.Path, changed: str | None) -> tuple[pathlib.Path, str, str]:
++    repo = tmp_path / "repo"
++    (repo / "dbt_project" / "models").mkdir(parents=True)
++    _git(repo, "init", "-q")
++    for name in ("dbt_project.yml", "packages.yml"):
++        (repo / "dbt_project" / name).write_text("a: 1\n", encoding="utf-8")
++    (repo / "dbt_project" / "models" / "m.sql").write_text("select 1\n", encoding="utf-8")
++    _git(repo, "add", "-A")
++    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "prod")
++    prod = _git(repo, "rev-parse", "HEAD")
++    (repo / "dbt_project" / (changed or "models/m.sql")).write_text("a: 2\n", encoding="utf-8")
++    _git(repo, "add", "-A")
++    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "main")
++    return repo, prod, _git(repo, "rev-parse", "HEAD")
++
++
++@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash to run the CI line")
++@pytest.mark.parametrize("changed", ["dbt_project.yml", "packages.yml"])
++def test_a_dbt_settings_change_since_prod_stops_the_merge_request_build(tmp_path, changed):
++    """dbt's state comparison misses a vars or packages change, so no behind list can be trusted."""
++    repo, prod, target = _settings_repo(tmp_path, changed)
++    proc = _bash(_mr_line('git diff --quiet "$PROD_SHA" "$MR_TARGET_SHA"'), repo, PROD_SHA=prod, MR_TARGET_SHA=target)
++    assert proc.returncode == 1
++    assert "dbt settings changed since prod's last build; re-run after the next building nightly" in proc.stdout
++
++
++@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash to run the CI line")
++def test_a_model_change_since_prod_passes_the_settings_check(tmp_path):
++    repo, prod, target = _settings_repo(tmp_path, None)
++    proc = _bash(_mr_line('git diff --quiet "$PROD_SHA" "$MR_TARGET_SHA"'), repo, PROD_SHA=prod, MR_TARGET_SHA=target)
++    assert proc.returncode == 0, proc.stdout + proc.stderr
+diff --git a/tests/test_ci_local.py b/tests/test_ci_local.py
+index 0d192a96..34c36da4 100644
+--- a/tests/test_ci_local.py
++++ b/tests/test_ci_local.py
+@@ -325,7 +325,7 @@ def test_an_mr_never_selects_a_main_only_manual_or_deploy_job(doc):
+     for changed in (["dbt_project/models/a.sql"], ["site_v2/src/a.astro"], [".gitlab-ci.yml"]):
+         run, skipped = changed_run(doc, changed)
+         picked = set(run) | set(skipped)
+-        for name in ("data:build:main", "data:nightly", "deploy:export", "deploy:site-v2",
++        for name in ("data:nightly", "deploy:export", "deploy:site-v2",
+                      "build:nightly-image", "deploy:nightly-image"):
+             assert name not in picked, name
+ 
+diff --git a/tests/test_drop_merged_mr_datasets.py b/tests/test_drop_merged_mr_datasets.py
+index d1ee78b2..6265753e 100644
+--- a/tests/test_drop_merged_mr_datasets.py
++++ b/tests/test_drop_merged_mr_datasets.py
+@@ -4,6 +4,7 @@ from __future__ import annotations
+ 
+ import importlib.util
+ import subprocess
++from datetime import datetime, timedelta, timezone
+ from pathlib import Path
+ 
+ import pytest
+@@ -50,6 +51,36 @@ def test_only_merged_merge_requests_lose_their_datasets():
+     ]
+ 
+ 
++NOW = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
++
++
++def test_a_scratch_dataset_older_than_14_days_goes_without_a_merge():
++    born = {
++        "ci_mr20_aaaaaaaa": NOW - timedelta(days=14, seconds=1),
++        "ci_mr20_aaaaaaaa_marts": NOW - timedelta(days=30),
++        "ci_mr21_bbbbbbbb": NOW - timedelta(days=14),
++        "ci_mr22_cccccccc": NOW - timedelta(days=1),
++    }
++    assert drop_merged.to_drop(list(born), set(), born.get, NOW) == ["ci_mr20_aaaaaaaa", "ci_mr20_aaaaaaaa_marts"]
++
++
++def test_age_never_reaches_a_dataset_outside_the_pattern():
++    asked: list[str] = []
++
++    def created(name: str) -> datetime:
++        asked.append(name)
++        return NOW - timedelta(days=3650)
++
++    assert drop_merged.to_drop(list(NEVER_SCRATCH), set(), created, NOW) == []
++    assert asked == []
++
++
++def test_a_merged_dataset_needs_no_creation_time():
++    asked: list[str] = []
++    assert drop_merged.to_drop(["ci_mr10_aaaaaaaa"], {10}, lambda n: asked.append(n), NOW) == ["ci_mr10_aaaaaaaa"]
++    assert asked == []
++
++
+ def _log(*messages: str) -> str:
+     return "".join(f"\x00{m}\n" for m in messages)
+ 
+@@ -80,7 +111,7 @@ def test_a_history_without_merges_deletes_nothing(monkeypatch):
+         drop_merged.main([])
+ 
+ 
+-def test_main_deletes_exactly_the_merged_scratch_datasets(monkeypatch):
++def test_main_deletes_exactly_the_merged_and_old_scratch_datasets(monkeypatch):
+     from google.cloud import bigquery
+ 
+     log = _log(f"Merge\n\nSee merge request {drop_merged.PROJECT_PATH}!10")
+@@ -96,14 +127,22 @@ def test_main_deletes_exactly_the_merged_scratch_datasets(monkeypatch):
+             pass
+ 
+         def list_datasets(self, project: str):
+-            return [Dataset(n) for n in ("marts", "dbt_analytics", "ci_mr10_aaaaaaaa", "ci_mr11_bbbbbbbb")]
++            names = ("marts", "dbt_analytics", "ci_mr10_aaaaaaaa", "ci_mr11_bbbbbbbb", "ci_mr12_cccccccc")
++            return [Dataset(n) for n in names]
++
++        def get_dataset(self, ref: str):
++            assert ref.split(".")[-1] in ("ci_mr11_bbbbbbbb", "ci_mr12_cccccccc"), ref
++            days = 20 if ref.endswith("ci_mr11_bbbbbbbb") else 2
++            return type("Meta", (), {"created": datetime.now(timezone.utc) - timedelta(days=days)})()
+ 
+         def delete_dataset(self, ref: str, delete_contents: bool, not_found_ok: bool) -> None:
+             deleted.append((ref, delete_contents))
+ 
+     monkeypatch.setattr(bigquery, "Client", Client)
+     assert drop_merged.main([]) == 0
+-    assert deleted == [(f"{drop_merged.PROJECT}.ci_mr10_aaaaaaaa", True)]
++    assert sorted(deleted) == [
++        (f"{drop_merged.PROJECT}.ci_mr10_aaaaaaaa", True), (f"{drop_merged.PROJECT}.ci_mr11_bbbbbbbb", True),
++    ]
+ 
+     deleted.clear()
+     assert drop_merged.main(["--dry-run"]) == 0
+diff --git a/tests/test_governance_hooks.py b/tests/test_governance_hooks.py
+index 39f0322d..284eff02 100644
+--- a/tests/test_governance_hooks.py
++++ b/tests/test_governance_hooks.py
+@@ -2000,15 +2000,10 @@ def test_a_web_dispatch_never_auto_starts_a_warehouse_build():
+             f"expensive build the user did not ask for — make it `when: manual`. "
+             f"rules={job.get('rules')!r}")
+ 
+-    assert checked >= 3, (
++    assert checked >= 2, (
+         f"only {checked} warehouse-spending jobs recognised — this test has probably "
+         f"stopped seeing them, which makes it pass vacuously")
+ 
+-    assert _when_in(ci["data:build:main"], "push_main") == "on_success", (
+-        "data:build:main no longer runs automatically on a push to main. The fix was "
+-        "meant to narrow WEB dispatches only — prod must still rebuild on merge, or it "
+-        "silently goes stale and every MR's state:modified+ baseline drifts.")
+-
+ 
+ def test_the_firebase_deploy_is_reachable_only_by_deliberate_dispatch():
+     """`when: manual` alone excludes nothing by source, so a deploy job must be unreachable except by web dispatch.
+@@ -2235,8 +2230,7 @@ def test_every_job_except_the_nightly_is_guarded_against_schedules():
+         assert not runs_on_a_schedule(job), (
+             f"job {name!r} WILL RUN on a scheduled pipeline. Rules are first-match-wins "
+             f"and a schedule is on main, so `$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH` "
+-            f"matches and `changes:` does not filter it. For data:build:main that means "
+-            f"a SECOND full prod warehouse build every night, silently. Put "
++            f"matches and `changes:` does not filter it, so the job runs every night, silently. Put "
+             f"`*not_on_schedule` first, or scope the job to an explicit source. "
+             f"rules={job.get('rules')!r}")
+ 
+diff --git a/tests/test_merged_result_ci.py b/tests/test_merged_result_ci.py
+index 82b99ce9..542df4be 100644
+--- a/tests/test_merged_result_ci.py
++++ b/tests/test_merged_result_ci.py
+@@ -102,7 +102,7 @@ def test_two_merge_requests_build_at_once_and_one_merge_request_queues():
+ 
+ def test_the_mr_data_build_starts_only_once_no_prod_build_holds_the_warehouse():
+     gate = CI["data:wait-prod-build"]
+-    assert gate["resource_group"] == CI["data:build:main"]["resource_group"] == "prod-warehouse-write"
++    assert gate["resource_group"] == CI["data:nightly"]["resource_group"] == "prod-warehouse-write"
+     assert gate["variables"]["GIT_STRATEGY"] == "none"
+     assert gate["needs"] == []
+     assert CI["data:build:mr"]["needs"] == ["data:wait-prod-build"]
+diff --git a/tests/test_nightly_entrypoint_parity.py b/tests/test_nightly_entrypoint_parity.py
+index 9394dc50..95834ea7 100644
+--- a/tests/test_nightly_entrypoint_parity.py
++++ b/tests/test_nightly_entrypoint_parity.py
+@@ -29,6 +29,8 @@ STEPS = [
+     ("dbt deps", r"^dbt deps"),
+     ("dbt seed prod", r"^dbt seed --target prod"),
+     ("dbt build prod", r"^dbt build --target prod"),
++    ("prod catalogue", r"^dbt docs generate --no-compile --target prod$"),
++    ("projection check", r"^python scripts/check_yml_vs_projection\.py --catalog dbt_project/target/catalog\.json$"),
+ ]
+ 
+ 
+@@ -98,6 +100,9 @@ def _run_entrypoint(tmp_path, new_data: str) -> list[str]:
+     (bindir / "python").write_text(
+         '#!/usr/bin/env bash\n'
+         'echo "python $*" >> "$TRACE"\n'
++        'case "$1" in\n'
++        '  *.py) if [ -f "$1" ]; then echo "found $1"; else echo "missing $1"; fi >> "$SCRIPTS" ;;\n'
++        'esac\n'
+         'case "$*" in\n'
+         '  *ingestion.api_football.main*) echo "new_data=$FAKE_NEW_DATA" >> "$CI_STEP_OUTPUT" ;;\n'
+         'esac\n'
+@@ -115,6 +120,7 @@ def _run_entrypoint(tmp_path, new_data: str) -> list[str]:
+         **os.environ,
+         "PATH": f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}",
+         "TRACE": str(trace),
++        "SCRIPTS": str(tmp_path / "scripts.log"),
+         "CI_STEP_OUTPUT": str(step_output),
+         "FAKE_NEW_DATA": new_data,
+     }
+@@ -143,6 +149,34 @@ def test_a_quiet_night_exits_before_dbt(tmp_path):
+     assert not [line for line in invoked if "check_layer_contract" in line], (
+         f"a quiet night ran the contract checks it claims to skip. Invoked: {invoked}"
+     )
++    assert not [line for line in invoked if "check_yml_vs_projection" in line], (
++        f"a quiet night ran the projection check on a catalogue it never wrote. Invoked: {invoked}"
++    )
++
++
++@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash to execute the entrypoint")
++def test_a_projection_finding_fails_the_nightly(tmp_path):
++    """The check runs after the build, and a finding must fail the run like a failed test."""
++    bindir = tmp_path / "bin"
++    bindir.mkdir()
++    (bindir / "python").write_text(
++        '#!/usr/bin/env bash\n'
++        'case "$*" in\n'
++        '  *ingestion.api_football.main*) echo "new_data=true" >> "$CI_STEP_OUTPUT" ;;\n'
++        '  *check_yml_vs_projection*) exit 1 ;;\n'
++        'esac\n'
++        'exit 0\n',
++        encoding="utf-8", newline="\n",
++    )
++    (bindir / "dbt").write_text('#!/usr/bin/env bash\nexit 0\n', encoding="utf-8", newline="\n")
++    for stub in ("python", "dbt"):
++        (bindir / stub).chmod(0o755)
++    env = {**os.environ, "PATH": f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}",
++           "CI_STEP_OUTPUT": str(tmp_path / "step-output")}
++    proc = subprocess.run([shutil.which("bash"), str(ENTRYPOINT)], cwd=REPO, env=env,
++                          capture_output=True, text=True, timeout=120)
++    assert proc.returncode != 0, "a projection finding left the nightly green"
++    assert "[nightly] done." not in proc.stdout
+ 
+ 
+ @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash to execute the entrypoint")
+@@ -158,6 +192,8 @@ def test_new_data_runs_the_full_prod_build(tmp_path):
+         "dbt deps",
+         "dbt seed --target prod",
+         "dbt build --target prod",
++        "dbt docs generate --no-compile --target prod",
++        "python scripts/check_yml_vs_projection.py --catalog dbt_project/target/catalog.json",
+     ):
+         assert expected in joined, (
+             f"new_data=true did not reach `{expected}`. The nightly would silently do less "
+@@ -165,6 +201,26 @@ def test_new_data_runs_the_full_prod_build(tmp_path):
+         )
+ 
+ 
++@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash to execute the entrypoint")
++def test_every_script_the_nightly_runs_is_found_from_its_working_directory(tmp_path):
++    """The build runs inside dbt_project/, so the check after it must first return to the repo root."""
++    _run_entrypoint(tmp_path, "true")
++    seen = (tmp_path / "scripts.log").read_text(encoding="utf-8").splitlines()
++    assert "found scripts/check_yml_vs_projection.py" in seen, f"the projection check was not found: {seen}"
++    assert not [s for s in seen if s.startswith("missing ")], (
++        f"the nightly runs a script from a directory where it does not exist: {seen}"
++    )
++
++
++def test_data_nightly_returns_to_the_repo_root_before_the_check():
++    lines = _ci_nightly_script()
++    check = next(i for i, ln in enumerate(lines) if "check_yml_vs_projection.py" in ln)
++    last_cd = [ln for ln in lines[:check] if ln.startswith("cd ")][-1]
++    assert last_cd == 'cd "$CI_PROJECT_DIR"', (
++        f"data:nightly runs the projection check after `{last_cd}`; the script path is relative to the repo root"
++    )
++
++
+ def test_the_entrypoint_never_targets_a_non_prod_dataset():
+     """The container ships only the prod profile, so any other target would fail at 04:00."""
+     text = ENTRYPOINT.read_text(encoding="utf-8")
+diff --git a/tests/test_no_decision_history_in_code.py b/tests/test_no_decision_history_in_code.py
+index 23e4d4ae..e9a888e9 100644
+--- a/tests/test_no_decision_history_in_code.py
++++ b/tests/test_no_decision_history_in_code.py
+@@ -20,8 +20,8 @@ HOOKS = os.path.join(REPO, ".claude", "hooks")
+ sys.path.insert(0, HOOKS)
+ import comment_history_gate as gate  # noqa: E402
+ 
+-PINNED_LINES = 260
+-PINNED_FILES = 87
++PINNED_LINES = 259
++PINNED_FILES = 86
+ 
+ HASH = chr(35)
+ 
+diff --git a/tests/test_no_decision_history_in_docs.py b/tests/test_no_decision_history_in_docs.py
+index 1507b5e6..0fa7d2dc 100644
+--- a/tests/test_no_decision_history_in_docs.py
++++ b/tests/test_no_decision_history_in_docs.py
+@@ -36,7 +36,6 @@ PINNED = {
+     "deploy/nightly/README.md": 10,
+     "design-mocks/README.md": 22,
+     "docs/data_contract.md": 19,
+-    "docs/operations_guide.md": 2,
+     "docs/roles/cto.md": 1,
+     "docs/roles/data_engineer.md": 1,
+     "docs/roles/platform_reliability.md": 2,
+diff --git a/tests/test_persist_docs_policy.py b/tests/test_persist_docs_policy.py
+index 95f09b74..eeb18eea 100644
+--- a/tests/test_persist_docs_policy.py
++++ b/tests/test_persist_docs_policy.py
+@@ -12,6 +12,7 @@ import yaml
+ ROOT = pathlib.Path(__file__).resolve().parents[1]
+ DBT_PROJECT = ROOT / "dbt_project" / "dbt_project.yml"
+ CI_FILE = ROOT / ".gitlab-ci.yml"
++ENTRYPOINT = ROOT / "deploy" / "nightly" / "entrypoint.sh"
+ MODELS_DIR = ROOT / "dbt_project" / "models"
+ 
+ WANT = {"relation": True, "columns": True}
+@@ -119,61 +120,57 @@ def _jobs_running(command_fragment: str) -> list[str]:
+     return sorted(hits)
+ 
+ 
+-def test_docs_are_generated_exactly_once_and_only_on_main():
+-    """Docs content comes from the repo, so the nightly would republish identical pages, and the MR
+-    build's catalog covers only what one branch changed."""
++def test_the_catalogue_is_written_by_the_merge_request_build_and_the_nightly():
++    """The merge request build catalogues what it built; the nightly catalogues prod after its build."""
+     jobs = _jobs_running("dbt docs generate")
+-    assert jobs == ["data:build:main"], (
+-        f"`dbt docs generate` runs in {jobs}; it must run in data:build:main and nowhere else. "
+-        "data:nightly and data:build:mr were both explicitly rejected."
++    assert jobs == ["data:build:mr", "data:nightly"], (
++        f"`dbt docs generate` runs in {jobs}; it must run in data:build:mr and data:nightly only."
++    )
++    assert "dbt docs generate --no-compile --target prod" in ENTRYPOINT.read_text(encoding="utf-8"), (
++        "fdp-nightly (deploy/nightly/entrypoint.sh) must catalogue prod after its build."
+     )
+ 
+ 
+-def test_the_docs_command_is_static_and_targets_prod():
+-    """`--static` yields the single self-contained page; prod is the only complete catalog."""
+-    job = _ci()["data:build:main"]
+-    line = next(ln for ln in job["script"] if "dbt docs generate" in str(ln))
+-    assert "--static" in line, f"docs generate must pass --static; found: {line}"
+-    assert "--target prod" in line, f"docs generate must pass --target prod; found: {line}"
+-
+-
+-def test_the_docs_step_may_not_fail_silently():
+-    """The step runs after prod is built and tested, so a failure costs signal, never data."""
+-    job = _ci()["data:build:main"]
++def test_the_catalogue_step_may_not_fail_silently():
++    job = _ci()["data:build:mr"]
+     assert not job.get("allow_failure", False), (
+-        "data:build:main must not set allow_failure — a silently skipped docs build is the "
+-        "'green but did nothing' shape of #904."
++        "data:build:mr must not set allow_failure: a silently skipped check is green but did nothing."
+     )
+ 
+ 
+ def test_the_catalog_is_published():
+     """`catalog.json` alone shows a column that exists in BigQuery but in no .yml."""
+-    job = _ci()["data:build:main"]
+-    paths = job.get("artifacts", {}).get("paths", [])
+-    assert any(p.endswith("catalog.json") for p in paths), (
+-        f"data:build:main must publish catalog.json; artifacts.paths = {paths}. GitLab #82 "
+-        "depends on it."
+-    )
+-    assert any(p.endswith("static_index.html") for p in paths), (
+-        f"data:build:main must publish static_index.html; artifacts.paths = {paths}."
++    paths = _ci()["data:build:mr"].get("artifacts", {}).get("paths", [])
++    assert "dbt_project/target/catalog-prod/catalog.json" in paths, (
++        f"data:build:mr must publish prod's catalog.json; artifacts.paths = {paths}."
+     )
+ 
+ 
+-def test_the_projection_check_runs_in_that_job_after_the_docs_line():
+-    """The check reads the catalog.json the docs line just wrote, complete only in this job."""
+-    assert _jobs_running("check_yml_vs_projection.py") == ["data:build:main"], (
+-        "check_yml_vs_projection.py must run in data:build:main and nowhere else."
+-    )
+-    script = [str(ln) for ln in _ci()["data:build:main"]["script"]]
+-    docs = next(i for i, ln in enumerate(script) if "dbt docs generate" in ln)
+-    check = next(i for i, ln in enumerate(script) if "check_yml_vs_projection.py" in ln)
+-    assert check > docs, "the projection check must come AFTER dbt docs generate writes catalog.json"
+-    assert "--catalog dbt_project/target/catalog.json" in script[check], (
+-        f"the check must read the catalogue the docs line wrote; found: {script[check]}"
+-    )
+-    assert script[check].startswith('cd "$CI_PROJECT_DIR"'), (
+-        "the script ends inside dbt_project/, so the line must return to the repo root first"
++def _check_after_docs(lines: list[str], where: str) -> str:
++    docs = max(i for i, ln in enumerate(lines) if "dbt docs generate" in ln)
++    check = next(i for i, ln in enumerate(lines) if "check_yml_vs_projection.py" in ln)
++    assert check > docs, f"in {where} the projection check must come AFTER dbt docs generate writes the catalogue"
++    return " ".join(lines[check].split())
++
++
++def test_the_projection_check_runs_after_the_docs_lines_in_both_places():
++    """The merge request build judges its own selection; the nightly judges every model against prod."""
++    assert _jobs_running("check_yml_vs_projection.py") == ["data:build:mr", "data:nightly"], (
++        "check_yml_vs_projection.py must run in data:build:mr and data:nightly only."
+     )
++    mr = _check_after_docs([str(ln) for ln in _ci()["data:build:mr"]["script"]], "data:build:mr")
++    assert mr == (
++        'cd "$CI_PROJECT_DIR" && python scripts/check_yml_vs_projection.py'
++        " --catalog dbt_project/target/catalog-prod/catalog.json"
++        " --selected /tmp/mr-selected-models.txt"
++        " --selected-catalog dbt_project/target/catalog-mr/catalog.json"
++        " --behind /tmp/prod-behind.txt"
++    ), f"data:build:mr must judge its selection from its own catalogue, prod's for presence only; found: {mr}"
++    full = "python scripts/check_yml_vs_projection.py --catalog dbt_project/target/catalog.json"
++    nightly_job = "\n".join(str(ln) for ln in _ci()["data:nightly"]["script"]).splitlines()
++    assert _check_after_docs(nightly_job, "data:nightly") == full
++    entrypoint = ENTRYPOINT.read_text(encoding="utf-8").splitlines()
++    assert _check_after_docs(entrypoint, "deploy/nightly/entrypoint.sh") == full
+ 
+ 
+ def test_the_pins_are_not_vacuous():
+diff --git a/tests/test_research_fix_merge_hook.py b/tests/test_research_fix_merge_hook.py
+index 8c6737d1..41c62f7f 100644
+--- a/tests/test_research_fix_merge_hook.py
++++ b/tests/test_research_fix_merge_hook.py
+@@ -449,7 +449,7 @@ def test_ci_runs_the_research_check_from_the_target_branch_copy():
+ def test_the_data_jobs_carry_no_research_fix_rule():
+     ci = _ci()
+     assert "data:build:research-fix" not in ci
+-    for name in ("data:build:mr", "data:wait-prod-build", "data:build:main"):
++    for name in ("data:build:mr", "data:wait-prod-build"):
+         assert not [r for r in ci[name]["rules"] if "research-fix" in json.dumps(r)], name
+ 
+ 
+diff --git a/tests/test_review_tiers.py b/tests/test_review_tiers.py
+index 6ea2b513..14c45125 100644
+--- a/tests/test_review_tiers.py
++++ b/tests/test_review_tiers.py
+@@ -70,7 +70,6 @@ TIER_MAP = {
+     # risk: gate inputs found by test_every_file_a_gate_names_is_a_risk_path
+     "scripts/sync_metric_docs_blocks.py": {PL, CTO},
+     "scripts/sync_dbt_vars.py": {PL, CTO},
+-    "scripts/get_new_league_codes.py": {PL, CTO},
+     "scripts/wait_for_nightly.py": {PL, CTO},
+     "scripts/stale_prod_nodes.py": {PL, CTO},
+     ".ruff-ci.toml": {PL, CTO},
+@@ -211,8 +210,9 @@ NOT_GATE_INPUTS = {
+     ".env.example": "in a CI `changes:` list: a change adds the setup check",
+     "dbt_project/profiles.example.yml": "in a CI `changes:` list: a change adds the setup check",
+     "scripts/bootstrap.py": "the setup script a CI job proves; a check runs it, never reads it",
++    "dbt_project/dbt_project.yml": "the MR build stops when it changed since prod's build; its content is never read",
+     "scripts/list_mr_scratch.py": "named in a CI comment",
+-    "dbt_project/dbt_project.yml": "in data:build:main's scope rule: a change takes the full build",
++    "scripts/declare_missing_columns.py": "named in a CI comment as the reader of a published catalogue",
+     "scripts/snapshot_tracker.py": "named in a refusal message",
+     "scripts/build_match_preview_site.sh": "the frozen legacy site, in a CI `changes:` list",
+     "scripts/build_match_preview_site.ps1": "the frozen legacy site, in a CI `changes:` list",
+diff --git a/tests/test_stale_prod_nodes.py b/tests/test_stale_prod_nodes.py
+index 8f869f7d..ac5c7102 100644
+--- a/tests/test_stale_prod_nodes.py
++++ b/tests/test_stale_prod_nodes.py
+@@ -4,6 +4,7 @@ from __future__ import annotations
+ 
+ import importlib.util
+ import json
++import subprocess
+ from pathlib import Path
+ from types import SimpleNamespace
+ 
+@@ -132,3 +133,264 @@ def test_main_prints_an_empty_selection_when_nothing_is_stale(tmp_path, monkeypa
+     monkeypatch.setattr(stale_prod_nodes.bigquery, "Client", lambda project: object())
+     assert stale_prod_nodes.main(["stale_prod_nodes.py", str(path)]) == 0
+     assert capsys.readouterr().out == "\n"
++
++
++pbn = stale_prod_nodes
++SHA_A = "a" * 40
++SHA_B = "b" * 40
++TARGET = "f" * 40
++DIGEST = "sha256:" + "9" * 64
++IMAGE = f"europe-west1-docker.pkg.dev/football-data-pipeline-gcp/cloud-run-source-deploy/fdp-nightly@{DIGEST}"
++
++
++def _execution(name: str, start: str, end: str | None, image: str = IMAGE) -> dict:
++    found = {"name": f"jobs/fdp-nightly/executions/{name}", "startTime": start,
++             "template": {"containers": [{"image": image}]}}
++    if end:
++        found["completionTime"] = end
++    return found
++
++
++EXECUTIONS = [
++    _execution("today", "2026-11-28T04:01:43.256275Z", "2026-11-28T04:20:00.123456789Z"),
++    _execution("yesterday", "2026-11-27T04:00:10Z", "2026-11-27T05:29:54Z"),
++]
++
++
++def test_the_execution_whose_window_holds_the_newest_table_built_prod():
++    inside_yesterday = pbn._ms("2026-11-27T05:00:00Z")
++    assert pbn.building_execution(EXECUTIONS, inside_yesterday)["name"].endswith("yesterday")
++    inside_today = pbn._ms("2026-11-28T04:10:00Z")
++    assert pbn.building_execution(EXECUTIONS, inside_today)["name"].endswith("today")
++
++
++def test_a_table_written_outside_every_execution_places_nothing():
++    """A quiet night writes no table, so a table from 06:00 came from something else."""
++    assert pbn.building_execution(EXECUTIONS, pbn._ms("2026-11-28T06:00:00Z")) is None
++
++
++def test_a_running_execution_holds_any_later_table():
++    running = [_execution("now", "2026-11-28T04:00:00Z", None)]
++    assert pbn.building_execution(running, pbn._ms("2026-11-28T09:00:00Z"))["name"].endswith("now")
++
++
++def test_nanosecond_stamps_parse():
++    assert pbn._ms("2026-11-28T04:20:00.123456789Z") == pbn._ms("2026-11-28T04:20:00.123456Z")
++
++
++def test_table_models_the_run_did_not_build_are_behind():
++    tables = {"fct_a": ("core", "fct_a"), "fct_b": ("core", "fct_b"), "fct_new": ("core", "fct_new")}
++    modified = {("core", "fct_a"): 2_000, ("core", "fct_b"): 500}
++    assert pbn.not_built(tables, modified, since_ms=1_000) == ["fct_b", "fct_new"]
++
++
++def test_views_and_ephemeral_models_are_not_tables():
++    manifest = {"nodes": {
++        "model.p.t": {"resource_type": "model", "name": "t", "schema": "core", "config": {"materialized": "table"}},
++        "model.p.v": {"resource_type": "model", "name": "v", "schema": "core", "config": {"materialized": "view"}},
++        "seed.p.s": {"resource_type": "seed", "name": "s", "schema": "dbt_analytics", "config": {}},
++    }}
++    assert pbn.table_models(manifest) == {"t": ("core", "t")}
++
++
++def test_the_image_digest_and_a_tagged_reference_both_parse():
++    assert pbn.image_parts(IMAGE)["digest"] == DIGEST
++    tagged = pbn.image_parts(IMAGE.replace(f"@{DIGEST}", f":{SHA_A}"))
++    assert tagged["tag"] == SHA_A and tagged["repo"] == "cloud-run-source-deploy"
++    with pytest.raises(pbn.Unresolved):
++        pbn.image_parts("gcr.io/other/fdp-nightly:latest")
++
++
++def test_the_commit_is_the_one_tag_in_the_target_history():
++    history = {SHA_A}
++    assert pbn.ancestor_commit(["latest", SHA_A, SHA_B], "t", lambda c, t: c in history) == SHA_A
++
++
++@pytest.mark.parametrize("tags", [[], ["latest"], [SHA_A, SHA_B]])
++def test_no_commit_or_two_commits_is_unresolved(tags):
++    with pytest.raises(pbn.Unresolved):
++        pbn.ancestor_commit(tags, "t", lambda c, t: True)
++
++
++def test_an_untagged_digest_names_the_image_rebuild_and_the_runbook():
++    with pytest.raises(pbn.Unresolved, match="re-run of build:nightly-image.*docs/operations_guide.md"):
++        pbn.ancestor_commit(["latest"], "t", lambda c, t: True)
++
++
++class _Response:
++    def __init__(self, body: dict):
++        self._body = body
++
++    def raise_for_status(self) -> None:
++        pass
++
++    def json(self) -> dict:
++        return self._body
++
++
++class _Session:
++    """Cloud Run's executions list in two pages, and one Artifact Registry image record."""
++
++    def __init__(self, executions: list[dict], tags: list[str]):
++        self.pages = [{"executions": executions[:1], "nextPageToken": "p2"}, {"executions": executions[1:]}]
++        self.tags = tags
++        self.image_urls: list[str] = []
++
++    def get(self, url, params=None, timeout=None):
++        if url == pbn.EXECUTIONS_URL:
++            return _Response(self.pages[1] if (params or {}).get("pageToken") == "p2" else self.pages[0])
++        self.image_urls.append(url)
++        return _Response({"tags": self.tags})
++
++
++def _commit_case(monkeypatch, tmp_path, executions: list[dict], times: dict, tags: list[str]) -> tuple[str, _Session]:
++    path = tmp_path / "manifest.json"
++    path.write_text(json.dumps(_manifest()), encoding="utf-8")
++    session = _Session(executions, tags)
++    monkeypatch.setattr(pbn, "last_modified", lambda client, manifest: times)
++    monkeypatch.setattr(pbn.bigquery, "Client", lambda project: object())
++    monkeypatch.setattr(pbn, "_session", lambda: session)
++    monkeypatch.setattr(pbn, "_git_is_ancestor", lambda commit, target: commit == SHA_A and target == TARGET)
++    return str(path), session
++
++
++def test_the_commit_command_prints_the_commit_and_every_table_model_the_run_did_not_build(
++    tmp_path, monkeypatch, capsys
++):
++    """a is prod's newest table, inside today's run; b was written after the run started, so it was
++    built; c is from yesterday and d is missing, so neither was built by today's run."""
++    executions = [
++        _execution("yesterday", "2026-11-27T04:00:00Z", "2026-11-27T05:00:00Z", IMAGE.replace(f"@{DIGEST}", f":{SHA_B}")),
++        _execution("today", "2026-11-28T04:00:00Z", "2026-11-28T05:00:00Z"),
++    ]
++    times = {
++        ("staging", "a"): pbn._ms("2026-11-28T04:30:00Z"),
++        ("core", "b"): pbn._ms("2026-11-28T04:10:00Z"),
++        ("marts", "c"): pbn._ms("2026-11-27T04:30:00Z"),
++    }
++    path, session = _commit_case(monkeypatch, tmp_path, executions, times, ["latest", SHA_A])
++    assert pbn.main(["stale_prod_nodes.py", "commit", path, TARGET]) == 0
++    out = capsys.readouterr()
++    assert out.out == f"{SHA_A} c+ d+\n"
++    assert session.image_urls == [
++        pbn.ARTIFACTS_URL + "projects/football-data-pipeline-gcp/locations/europe-west1/repositories/"
++        f"cloud-run-source-deploy/dockerImages/fdp-nightly@{DIGEST}"
++    ]
++    assert "built from " + SHA_A + " by today; 2 table model(s) not built by it: c, d" in out.err
++
++
++def test_a_tagged_execution_image_names_its_commit_without_a_registry_call(tmp_path, monkeypatch, capsys):
++    """deploy:nightly-image points the job at `fdp-nightly:<sha>`, so an execution can carry the tag form."""
++    tagged = IMAGE.replace(f"@{DIGEST}", f":{SHA_A}")
++    executions = [_execution("today", "2026-11-28T04:00:00Z", "2026-11-28T05:00:00Z", tagged)]
++    times = {
++        ("staging", "a"): pbn._ms("2026-11-28T04:30:00Z"),
++        ("core", "b"): pbn._ms("2026-11-28T04:10:00Z"),
++        ("marts", "c"): pbn._ms("2026-11-28T04:20:00Z"),
++        ("marts", "d"): pbn._ms("2026-11-27T04:20:00Z"),
++    }
++    path, session = _commit_case(monkeypatch, tmp_path, executions, times, [])
++    assert pbn.main(["stale_prod_nodes.py", "commit", path, TARGET]) == 0
++    assert capsys.readouterr().out == f"{SHA_A} d+\n"
++    assert session.image_urls == []
++
++
++def test_the_commit_command_fails_when_prod_holds_no_table_model(tmp_path, monkeypatch, capsys):
++    path, _ = _commit_case(monkeypatch, tmp_path, EXECUTIONS, {}, [SHA_A])
++    assert pbn.main(["stale_prod_nodes.py", "commit", path, TARGET]) == 1
++    assert "prod holds none of the manifest's table models" in capsys.readouterr().err
++
++
++def test_the_commit_command_fails_when_no_nightly_run_wrote_prod(tmp_path, monkeypatch, capsys):
++    executions = [_execution("today", "2026-11-28T04:00:00Z", "2026-11-28T05:00:00Z")]
++    times = {("staging", "a"): pbn._ms("2026-11-28T09:00:00Z")}
++    path, _ = _commit_case(monkeypatch, tmp_path, executions, times, [SHA_A])
++    assert pbn.main(["stale_prod_nodes.py", "commit", path, TARGET]) == 1
++    captured = capsys.readouterr()
++    assert captured.out == ""
++    assert "inside no fdp-nightly execution" in captured.err and "data:nightly" in captured.err
++
++
++def _graph_manifest(edges: dict[str, list[str]], kinds: dict[str, str] | None = None) -> dict:
++    kinds = kinds or {}
++    uid = {n: f"{kinds.get(n, 'model')}.p.{n}" for n in edges}
++    return {
++        "nodes": {uid[n]: {"name": n, "resource_type": kinds.get(n, "model")} for n in edges},
++        "parent_map": {uid[n]: [uid[p] for p in parents] for n, parents in edges.items()},
++    }
++
++
++# seed_s -> a -> b -> c (the merge request's model); x -> d, a child of c; y stands alone.
++GRAPH = {"seed_s": [], "a": ["seed_s"], "b": ["a"], "c": ["b"], "x": [], "d": ["c", "x"], "y": []}
++
++
++def test_a_build_reads_every_behind_ancestor_and_the_path_to_it():
++    manifest = _graph_manifest(GRAPH, {"seed_s": "seed"})
++    behind = {"a", "b", "c", "d", "x", "y", "seed_s"}
++    assert pbn.reads(manifest, built={"c", "d"}, behind=behind) == ["a", "b", "seed_s", "x"]
++
++
++def test_a_build_that_reads_nothing_behind_adds_nothing():
++    assert pbn.reads(_graph_manifest(GRAPH), built={"c", "d"}, behind={"y"}) == []
++    assert pbn.reads(_graph_manifest(GRAPH), built=set(), behind={"a"}) == []
++
++
++def test_two_nodes_with_one_name_are_unresolved():
++    manifest = _graph_manifest({"a": [], "b": ["a"]})
++    manifest["nodes"]["seed.p.a"] = {"name": "a", "resource_type": "seed"}
++    with pytest.raises(pbn.Unresolved, match="two nodes are named 'a'"):
++        pbn.reads(manifest, built={"b"}, behind={"a"})
++
++
++def _ancestry_repo(tmp_path) -> tuple[str, str, str]:
++    def git(*args: str) -> str:
++        return subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True).stdout.strip()
++
++    git("init", "-q")
++    shas = []
++    for name in ("first", "second"):
++        (tmp_path / name).write_text(name, encoding="utf-8")
++        git("add", "-A")
++        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", name)
++        shas.append(git("rev-parse", "HEAD"))
++    git("checkout", "-q", "--orphan", "other")
++    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "other")
++    return shas[0], shas[1], git("rev-parse", "HEAD")
++
++
++def test_git_ancestry_is_read_from_the_exit_code(tmp_path, monkeypatch):
++    first, second, other = _ancestry_repo(tmp_path)
++    monkeypatch.chdir(tmp_path)
++    assert pbn._git_is_ancestor(first, second) is True
++    assert pbn._git_is_ancestor(other, second) is False
++    with pytest.raises(pbn.Unresolved, match="git cannot compare"):
++        pbn._git_is_ancestor("f" * 40, second)
++
++
++@pytest.mark.parametrize("argv", [["x"], ["x", "commit"], ["x", "reads"], ["x", "commit", "m.json"],
++                                  ["x", "reads", "m", "built"]])
++def test_a_malformed_call_prints_the_usage(argv, capsys):
++    assert pbn.main(argv) == 2
++    assert "commit <manifest> <target-sha>" in capsys.readouterr().err
++
++
++def test_a_name_the_manifest_lacks_is_unresolved():
++    with pytest.raises(pbn.Unresolved):
++        pbn.reads(_graph_manifest(GRAPH), built={"c"}, behind={"gone"})
++
++
++def test_the_reads_command_prints_one_line(tmp_path, capsys):
++    (tmp_path / "m.json").write_text(json.dumps(_graph_manifest(GRAPH)), encoding="utf-8")
++    (tmp_path / "built.txt").write_text("c\nd\n", encoding="utf-8")
++    (tmp_path / "behind.txt").write_text("a\ny\n", encoding="utf-8")
++    argv = ["x", "reads", str(tmp_path / "m.json"), str(tmp_path / "built.txt"), str(tmp_path / "behind.txt")]
++    assert pbn.main(argv) == 0
++    assert capsys.readouterr().out == "a\n"
++
++
++def test_an_unresolved_reads_command_fails_the_job(tmp_path):
++    (tmp_path / "m.json").write_text(json.dumps(_graph_manifest(GRAPH)), encoding="utf-8")
++    (tmp_path / "built.txt").write_text("c\n", encoding="utf-8")
++    (tmp_path / "behind.txt").write_text("gone\n", encoding="utf-8")
++    argv = ["x", "reads", str(tmp_path / "m.json"), str(tmp_path / "built.txt"), str(tmp_path / "behind.txt")]
++    assert pbn.main(argv) == 1
+diff --git a/tests/test_wait_for_nightly.py b/tests/test_wait_for_nightly.py
+index 835872aa..5a26d7a2 100644
+--- a/tests/test_wait_for_nightly.py
++++ b/tests/test_wait_for_nightly.py
+@@ -88,13 +88,13 @@ def _seconds(timeout: str) -> int:
+     return sum(int(n) * units[u] for n, u in re.findall(r"(\d+)\s*([hm])", timeout))
+ 
+ 
+-def test_the_main_build_waits_after_auth_and_before_its_first_prod_write():
+-    job = yaml.safe_load((REPO_ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8"))["data:build:main"]
++def test_the_mr_build_waits_after_auth_and_before_its_first_warehouse_read():
++    job = yaml.safe_load((REPO_ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8"))["data:build:mr"]
+     script = job["script"]
+     auth = next(i for i, step in enumerate(script) if "GOOGLE_APPLICATION_CREDENTIALS" in step)
+     wait = script.index("python scripts/wait_for_nightly.py")
+-    first_prod_write = next(i for i, step in enumerate(script) if "--target prod" in step)
+-    assert auth < wait < first_prod_write
++    first_read = next(i for i, step in enumerate(script) if step.startswith("cd dbt_project && dbt deps"))
++    assert auth < wait < first_read
+     assert wait_for_nightly.MAX_WAIT_SECONDS <= _seconds(job["timeout"]) - 30 * 60
+ 
+ 

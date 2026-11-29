@@ -16,8 +16,12 @@ against it would find every model "missing" its columns, or worse, find nothing.
     each of them projects; the two never come from the same file;
   * a catalogue missing any on-disk model is refused outright (the same abort as
     `declare_missing_columns.py`): a partial catalogue is not a smaller answer, it is no answer;
-  * in CI this runs inside `data:build:main`, two lines after the `dbt docs generate` that wrote
-    the file, so the catalogue there is always the whole prod warehouse.
+  * the nightly runs it after its build on prod's catalogue, judging every model;
+  * `data:build:mr` judges only the models its own build selected (`--selected`, from `dbt ls`),
+    from the catalogue of its own datasets (`--selected-catalog`), so neither a prod model older
+    than main's code nor a table an earlier push left behind is judged. Prod's catalogue there
+    serves the guard alone, with the models main changed since prod's build (`--behind`) counted
+    as present, since main may have added one that no catalogue holds yet.
 
 A `parent.field` entry (a struct field, `recent_meetings.goals_for`) is matched by its full
 path: dbt-bigquery's catalogue reads `INFORMATION_SCHEMA.COLUMN_FIELD_PATHS`, so it holds the
@@ -32,6 +36,8 @@ on any finding, on an unreadable or partial catalogue, on an unparseable yml, be
 Fails CLOSED.
 
     python scripts/check_yml_vs_projection.py --catalog dbt_project/target/catalog.json
+    python scripts/check_yml_vs_projection.py --catalog <prod> --selected <models.txt>
+        --selected-catalog <mr> --behind <behind.txt>
 """
 from __future__ import annotations
 
@@ -118,8 +124,26 @@ def catalog_columns(catalog_path: pathlib.Path) -> dict[str, set[str]]:
     return out
 
 
-def check(catalog_path: pathlib.Path) -> tuple[list[str], dict[str, int]]:
-    """(findings, census); every guard that can refuse the run raises Abort here."""
+def model_names(path: pathlib.Path) -> set[str]:
+    """One model name per line, as `dbt ls --output name` writes them."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (UnicodeDecodeError, OSError) as exc:
+        raise Abort(f"{_rel(path)}: cannot read ({exc.__class__.__name__})") from exc
+    return {line.strip() for line in text.splitlines() if line.strip()}
+
+
+def check(
+    catalog_path: pathlib.Path,
+    selected: set[str] | None = None,
+    selected_catalog_path: pathlib.Path | None = None,
+    behind: frozenset[str] | set[str] = frozenset(),
+) -> tuple[list[str], dict[str, int]]:
+    """(findings, census); every guard that can refuse the run raises Abort here.
+
+    With `selected`, only those models are judged, from `selected_catalog_path`; `catalog_path`
+    and `behind` then serve the presence guard alone.
+    """
     models = models_on_disk()
     if len(models) < MIN_MODELS:
         raise Abort(
@@ -129,15 +153,34 @@ def check(catalog_path: pathlib.Path) -> tuple[list[str], dict[str, int]]:
 
     declared = listed_columns()
     catalog = catalog_columns(catalog_path)
+    judged = models
+    if selected is not None:
+        if selected_catalog_path is None:
+            raise Abort("--selected needs --selected-catalog, the catalogue of what was built")
+        stray = sorted(selected - models)
+        if stray:
+            raise Abort(f"selected models with no model file on disk: {', '.join(stray[:5])}")
+        built = catalog_columns(selected_catalog_path)
+        unbuilt = sorted(selected - built.keys())
+        if unbuilt:
+            raise Abort(
+                f"{len(unbuilt)} selected model(s) are not in {_rel(selected_catalog_path)}, the "
+                f"catalogue of what this run built: {', '.join(unbuilt[:5])}"
+            )
+        judged = selected
+        present = catalog.keys() | selected | behind
+        catalog = {**catalog, **{name: built[name] for name in selected}}
+    else:
+        present = catalog.keys()
 
-    absent = sorted(models - catalog.keys())
+    absent = sorted(models - present)
     if absent:
         raise Abort(
             f"the catalogue is missing {len(absent)} of {len(models)} models on disk, so it "
             f"does not describe this warehouse: {', '.join(absent[:5])}"
             f"{' ...' if len(absent) > 5 else ''}\n"
             f"  This is almost always a stale or dev-target catalog.json. Fetch the artifact "
-            f"from the most recent data:build:main. (A model that is `enabled: false` or "
+            f"from the most recent data:build:mr. (A model that is `enabled: false` or "
             f"ephemeral is never in a catalogue; this repo has none, and one would need its "
             f"own rule here.)"
         )
@@ -152,6 +195,8 @@ def check(catalog_path: pathlib.Path) -> tuple[list[str], dict[str, int]]:
             )
             continue
         listed += len(cols)
+        if name not in judged:
+            continue
         projected = catalog[name]
         for col in cols:
             if col.lower() not in projected:
@@ -165,21 +210,29 @@ def check(catalog_path: pathlib.Path) -> tuple[list[str], dict[str, int]]:
             f"expected at least {MIN_LISTED_COLUMNS}. A check that finds nothing always passes."
         )
 
-    return findings, {"models": len(models), "listed": listed, "absent": len(findings)}
+    return findings, {"models": len(models), "listed": listed, "absent": len(findings),
+                      "judged": len(judged)}
 
 
-def main(catalog_path: pathlib.Path) -> int:
+def main(
+    catalog_path: pathlib.Path,
+    selected_path: pathlib.Path | None = None,
+    selected_catalog_path: pathlib.Path | None = None,
+    behind_path: pathlib.Path | None = None,
+) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
     try:
-        findings, census = check(catalog_path)
+        selected = model_names(selected_path) if selected_path else None
+        behind = model_names(behind_path) if behind_path else frozenset()
+        findings, census = check(catalog_path, selected, selected_catalog_path, behind)
     except Abort as exc:
         print(f"ABORT: {exc}")
         return 1
 
     status = "PROJECTION" if findings else "OK"
     print(f"{status}: {census['models']} models, {census['listed']} listed columns, "
-          f"{census['absent']} absent from their projection")
+          f"{census['absent']} absent from their projection, {census['judged']} models judged")
     if findings:
         print()
         for finding in findings:
@@ -196,10 +249,18 @@ def _cli(argv: list[str] | None = None) -> int:
         "--catalog",
         type=pathlib.Path,
         default=DBT_DIR / "target" / "catalog.json",
-        help="dbt catalog.json describing the PRODUCTION warehouse (a data:build:main artifact).",
+        help="dbt catalog.json of the PRODUCTION warehouse; judged in full unless --selected is given.",
     )
+    parser.add_argument("--selected", type=pathlib.Path,
+                        help="the models this run built, one per line; only these are judged.")
+    parser.add_argument("--selected-catalog", type=pathlib.Path,
+                        help="dbt catalog.json of the datasets this run built into.")
+    parser.add_argument("--behind", type=pathlib.Path,
+                        help="models main changed since prod's build, one per line; present though uncatalogued.")
     args = parser.parse_args(argv)
-    return main(args.catalog)
+    if (args.selected is None) != (args.selected_catalog is None) or (args.behind and not args.selected):
+        parser.error("--selected and --selected-catalog go together, and --behind needs them")
+    return main(args.catalog, args.selected, args.selected_catalog, args.behind)
 
 
 if __name__ == "__main__":

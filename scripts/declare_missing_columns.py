@@ -45,13 +45,13 @@ than guess.
 THE CATALOGUE IS A CI ARTIFACT, not a repo file — `dbt_project/target/` is
 ignored, and the copy on a dev machine is usually a stale partial one. Pointed at
 a partial catalogue this script aborts rather than silently declaring almost
-nothing. Get the real one from the most recent `data:build:main`:
+nothing. Get the real one, prod's, from the most recent `data:build:mr`:
 
     glab api "projects/rami.al-fahham%2Ffootball-data-pipeline/jobs?scope=success" \
       | python -c "import json,sys; print([j['id'] for j in json.load(sys.stdin) \
-        if j['name']=='data:build:main'][0])"
+        if j['name']=='data:build:mr'][0])"
     glab api "projects/rami.al-fahham%2Ffootball-data-pipeline/jobs/<id>/artifacts" > a.zip
-    #  then extract dbt_project/target/catalog.json from it
+    #  then extract dbt_project/target/catalog-prod/catalog.json from it
 
 Usage:
 
@@ -212,7 +212,7 @@ def _plan(catalog_path: pathlib.Path) -> dict[str, tuple[pathlib.Path, list[str]
             f"so it does not describe this warehouse: {', '.join(absent[:5])}"
             f"{' ...' if len(absent) > 5 else ''}\n"
             f"  This is almost always a stale or dev-target catalog.json. Fetch the "
-            f"artifact from the most recent data:build:main, see the module docstring."
+            f"artifact from the most recent data:build:mr, see the module docstring."
         )
 
     undeclared = sorted(models - declared.keys())

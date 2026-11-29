@@ -34,5 +34,9 @@ dbt deps
 dbt seed --target prod
 # freshness_check is not excluded: this run ingested first, so freshness is real.
 dbt build --target prod
+# Every column a model yml lists exists in prod's table; the catalogue is a billed metadata query.
+dbt docs generate --no-compile --target prod
+cd ..
+python scripts/check_yml_vs_projection.py --catalog dbt_project/target/catalog.json
 
 echo "[nightly] done."

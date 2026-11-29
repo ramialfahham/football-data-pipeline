@@ -36,7 +36,6 @@ PINNED = {
     "deploy/nightly/README.md": 10,
     "design-mocks/README.md": 22,
     "docs/data_contract.md": 19,
-    "docs/operations_guide.md": 2,
     "docs/roles/cto.md": 1,
     "docs/roles/data_engineer.md": 1,
     "docs/roles/platform_reliability.md": 2,

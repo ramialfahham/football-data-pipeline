@@ -449,7 +449,7 @@ def test_ci_runs_the_research_check_from_the_target_branch_copy():
 def test_the_data_jobs_carry_no_research_fix_rule():
     ci = _ci()
     assert "data:build:research-fix" not in ci
-    for name in ("data:build:mr", "data:wait-prod-build", "data:build:main"):
+    for name in ("data:build:mr", "data:wait-prod-build"):
         assert not [r for r in ci[name]["rules"] if "research-fix" in json.dumps(r)], name
 
 

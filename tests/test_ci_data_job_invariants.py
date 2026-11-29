@@ -18,8 +18,8 @@ import yaml
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CI_FILE = ROOT / ".gitlab-ci.yml"
 
-# The inputs that can change what dbt COMPILES. A push to main touching any of these
-# must rebuild the prod warehouse, so .data_paths_prod has to keep covering them.
+# The inputs that can change what dbt COMPILES. A merge request touching any of these
+# must be built against prod, so .data_paths_mr has to keep covering them.
 DBT_COMPILE_INPUTS = frozenset(
     {
         "dbt_project/models/**/*",
@@ -103,26 +103,45 @@ def test_ci_never_disables_the_ingest_lock():
     )
 
 
-def test_the_prod_trigger_still_covers_every_dbt_compile_input():
-    config = _ci_config()
-    mr_paths = config.get(".data_paths_mr")
-    prod_paths = config.get(".data_paths_prod")
-
+def test_the_mr_trigger_still_covers_every_dbt_compile_input():
+    mr_paths = _ci_config().get(".data_paths_mr")
     assert isinstance(mr_paths, list) and mr_paths, ".data_paths_mr is missing or not a list"
-    assert isinstance(prod_paths, list) and prod_paths, ".data_paths_prod is missing or not a list"
+    missing = DBT_COMPILE_INPUTS - set(mr_paths)
+    assert not missing, f".data_paths_mr no longer covers {sorted(missing)}, so such a change merges unbuilt."
 
-    missing = DBT_COMPILE_INPUTS - set(prod_paths)
-    assert not missing, (
-        f".data_paths_prod no longer covers {sorted(missing)}. A push to main touching those "
-        "would not rebuild the prod warehouse, so prod goes stale — and every MR build defers to "
-        "prod as its baseline, so the staleness spreads with nothing turning red."
-    )
 
-    wider = set(prod_paths) - set(mr_paths)
-    assert not wider, (
-        f".data_paths_prod contains {sorted(wider)}, which .data_paths_mr does not. The prod "
-        "build would then fire on a change the MR build never validated."
-    )
+PROD_WRITE = re.compile(
+    r"\bdbt\s+(build|run|seed|snapshot)\b(?:[^\n]|\\\n)*(?<!\S)(?:--target|-t)(?:\s+|=)prod\b"
+)
+
+
+@pytest.mark.parametrize("line", [
+    "dbt build --select x \\\n  --target prod",
+    "dbt build --target=prod",
+    "dbt run -t prod",
+    "dbt seed -t=prod --full-refresh",
+])
+def test_every_spelling_of_a_prod_write_is_seen(line):
+    assert PROD_WRITE.search(line)
+
+
+@pytest.mark.parametrize("line", [
+    "dbt build --target ci\ndbt docs generate --target prod",
+    "dbt build --target production_like",
+    "dbt build --select x-t prod",
+])
+def test_a_non_prod_target_is_not_a_prod_write(line):
+    assert not PROD_WRITE.search(line)
+
+
+def test_no_ci_job_but_the_nightly_writes_the_prod_warehouse():
+    """The 04:00 nightly is the only prod build; a merge to main builds nothing into prod."""
+    config = _ci_config()
+    assert "data:build:main" not in config
+    writers = sorted(job for job, lines in _script_lines_by_job(config).items()
+                     if PROD_WRITE.search("\n".join(lines)))
+    assert writers == ["data:nightly"], f"jobs that build into prod: {writers}"
+    assert ".data_paths_prod" not in config
 
 
 def test_every_worktree_add_is_preceded_by_a_prune():
@@ -170,8 +189,8 @@ def test_mr_data_build_never_ingests():
 
     assert offenders == [], (
         "data:build:mr invokes the API-Football ingest. That writes the PRODUCTION `raw` dataset "
-        "from an unmerged branch — the hazard #73 removed and #33 item 13 named. The post-merge "
-        "`data:build:main` job already ingests any new league, so nothing needs this here. "
+        "from an unmerged branch. The nightly ingests every active league, a new one included, "
+        "so nothing needs this here. "
         f"Offending: {offenders}"
     )
 
@@ -197,7 +216,7 @@ def test_the_mr_data_gate_is_its_lineage_build_alone() -> None:
         "data:build:mr runs a separate `dbt test` again. It re-reads PRODUCTION for every node the "
         "merge request did not change, so a failure prod already has turns every merge request red, "
         "including the one that repairs it, and prod can only be repaired by merging. The full test "
-        "suite runs in data:build:main and the nightly; a merge request runs the tests of its own "
+        "suite runs in the nightly; a merge request runs the tests of its own "
         "lineage inside the build."
     )
     assert "state:modified+" in build, (
@@ -244,11 +263,10 @@ def test_the_mr_data_build_rebuilds_the_prod_models_a_prod_build_left_stale() ->
         "data:build:mr's `dbt build` must select state:modified+ together with $STALE_PROD_MODELS, "
         f"or the stale prod models are never built into the merge request's datasets. Line: {build}"
     )
-    for job in ("data:build:main", "data:nightly"):
-        assert "scripts/stale_prod_nodes.py" not in " ".join(jobs[job]), (
-            f"{job} runs the stale-model step. It builds prod itself, and the nightly rebuilds every "
-            "prod node, so there is nothing stale for it to defer to."
-        )
+    assert "scripts/stale_prod_nodes.py" not in " ".join(jobs["data:nightly"]), (
+        "data:nightly runs the stale-model step. It rebuilds every prod node, so there is nothing "
+        "stale for it to defer to."
+    )
 
 
 def test_the_mr_data_build_triggers_only_on_what_it_builds_or_runs() -> None:
@@ -282,22 +300,14 @@ def test_the_mr_data_build_triggers_only_on_what_it_builds_or_runs() -> None:
         assert rule["changes"] == config[".data_paths_mr"], f"{job} no longer triggers on .data_paths_mr"
 
 
-def test_main_and_nightly_builds_run_the_full_singular_suite() -> None:
-    """Dropping the suite from merge requests leaves it to the full prod builds, which must keep it."""
-    tests = _dbt_lines("data:build:main", "test")
-    assert any(
-        "--select test_type:singular" in ln and "--target prod" in ln for ln in tests
-    ), (
-        "data:build:main's full build no longer runs the full singular suite against prod. A merge "
-        "request and a changed main build test only their own lineage, so the full builds are where a "
-        f"test on an unchanged node runs. `dbt test` lines seen: {tests}"
-    )
+def test_the_nightly_runs_the_full_suite() -> None:
+    """Dropping the suite from merge requests leaves it to the nightly, which must keep it."""
     entrypoint = (ROOT / "deploy" / "nightly" / "entrypoint.sh").read_text(encoding="utf-8")
     nightly = [ln.strip() for ln in entrypoint.splitlines() if ln.strip().startswith("dbt build")]
     assert nightly == ["dbt build --target prod"], (
         "the nightly (deploy/nightly/entrypoint.sh) no longer runs the whole project's tests with a "
         "bare `dbt build --target prod`; a merge request tests only its own lineage, so the nightly "
-        f"is the other place a test on an unchanged node runs. `dbt build` lines seen: {nightly}"
+        f"is the place a test on an unchanged node runs. `dbt build` lines seen: {nightly}"
     )
 
 
@@ -333,6 +343,8 @@ def test_each_merge_request_builds_into_its_own_datasets() -> None:
         f"Offending: {shared}"
     )
     for line in [ln for ln in lines if ln.startswith("dbt ")]:
+        if line.startswith("dbt docs generate --no-compile --target prod "):
+            continue
         assert "$DBT_CI_TARGET" in line, (
             f"a dbt invocation in data:build:mr does not use $DBT_CI_TARGET: {line}"
         )
@@ -389,100 +401,82 @@ def test_the_mr_build_rebuilds_every_changed_seed() -> None:
     )
 
 
-def _main_scope_block() -> str:
-    blocks = [
-        e for e in _ci_config()["data:build:main"]["script"] if isinstance(e, str) and "BUILD_SCOPE=" in e
+def _selection(line: str) -> str:
+    """The `--select ... --exclude ...` part of a dbt line."""
+    return re.search(r"--select (.*?) --exclude tag:freshness_check", line).group(1)
+
+
+def test_the_mr_build_checks_the_projection_of_what_it_built() -> None:
+    """Judged: this build's own models, from its own datasets' catalogue; prod's guards presence only."""
+    lines = [" ".join(line.split()) for line in _script_lines_by_job(_ci_config())["data:build:mr"]]
+    docs = [ln for ln in lines if ln.startswith("dbt docs generate")]
+    assert docs == [
+        "dbt docs generate --no-compile --target prod --target-path target/catalog-prod",
+        'dbt docs generate --no-compile --target "$DBT_CI_TARGET" --target-path target/catalog-mr',
+    ], f"data:build:mr must write prod's catalogue, then its own: {docs}"
+    check = ('cd "$CI_PROJECT_DIR" && python scripts/check_yml_vs_projection.py '
+             "--catalog dbt_project/target/catalog-prod/catalog.json "
+             "--selected /tmp/mr-selected-models.txt "
+             "--selected-catalog dbt_project/target/catalog-mr/catalog.json "
+             "--behind /tmp/prod-behind.txt")
+    build_at = next(i for i, ln in enumerate(lines) if ln.startswith("dbt build "))
+    selected = [ln for ln in lines if ln.endswith("> /tmp/mr-selected-models.txt")]
+    assert len(selected) == 1 and selected[0].startswith("dbt -q ls "), selected
+    assert _selection(selected[0]) == _selection(lines[build_at]), (
+        "the models judged must be the ones the build selected: the `dbt ls` and the `dbt build` "
+        f"select differently.\n  ls:    {selected[0]}\n  build: {lines[build_at]}"
+    )
+    assert "--resource-type model" in selected[0] and "--state /tmp/main-state" in selected[0]
+    docs_at = [lines.index(d) for d in docs]
+    assert build_at < lines.index(selected[0]) < docs_at[0] < docs_at[1] < lines.index(check), (
+        "the selection list and both catalogues follow the build, and the check follows them"
+    )
+
+
+def test_the_mr_build_builds_what_it_reads_that_prod_holds_behind_main() -> None:
+    """Prod is built only at night, so a model main changed since is built here when this build reads it."""
+    lines = [" ".join(line.split()) for line in _script_lines_by_job(_ci_config())["data:build:mr"]]
+
+    def at(text: str) -> int:
+        found = [i for i, ln in enumerate(lines) if text in ln]
+        assert len(found) == 1, f"expected one data:build:mr line with {text!r}, saw {len(found)}"
+        return found[0]
+
+    stale = at("STALE_PROD_MODELS=$(python scripts/stale_prod_nodes.py /tmp/main-state/manifest.json)")
+    commit = at('python scripts/stale_prod_nodes.py commit /tmp/main-state/manifest.json "$MR_TARGET_SHA"')
+    split = at("set -- $PROD_BUILT")
+    settings = at('git diff --quiet "$PROD_SHA" "$MR_TARGET_SHA"')
+    src = at('git worktree add --detach /tmp/prod-src "$PROD_SHA"')
+    parse = at("dbt parse --target prod --target-path /tmp/prod-state")
+    built = at("> /tmp/mr-build.txt")
+    behind = at("> /tmp/prod-behind.txt")
+    reads = at("python scripts/stale_prod_nodes.py reads")
+    build = next(i for i, ln in enumerate(lines) if ln.startswith("dbt build "))
+    assert stale < commit < split < settings < src < parse < built < behind < reads < build, (
+        "the prod-behind steps must name prod's commit, parse it, list what this build selects and "
+        "what is behind main, then intersect, all before the dbt build"
+    )
+    assert _selection(lines[built]) == "state:modified+ $CHANGED_SEEDS $STALE_PROD_MODELS"
+    assert "--state /tmp/main-state" in lines[built]
+    assert _selection(lines[build]) == "state:modified+ $CHANGED_SEEDS $STALE_PROD_MODELS $PROD_BEHIND_READ"
+    assert "--select state:modified+ $NOT_BUILT_BY_PROD " in lines[behind]
+    assert "--state /tmp/prod-state" in lines[behind]
+    assert "dbt_project/target/manifest.json /tmp/mr-build.txt /tmp/prod-behind.txt" in lines[reads]
+    assert lines[reads].endswith("|| exit 1") and lines[commit].endswith("|| exit 1"), (
+        "an unresolved prod build must stop the job, not leave an empty selection"
+    )
+
+
+def test_the_nightly_judges_every_model_after_its_build() -> None:
+    """The full projection check, every model against prod, runs in the nightly after the build."""
+    lines = [" ".join(line.split()) for line in _script_lines_by_job(_ci_config())["data:nightly"]]
+    build = lines.index("dbt build --target prod")
+    docs = lines.index("dbt docs generate --no-compile --target prod")
+    check = lines.index("python scripts/check_yml_vs_projection.py --catalog dbt_project/target/catalog.json")
+    assert build < docs < check
+    assert _ci_config()["data:build:mr"]["artifacts"]["paths"] == [
+        "dbt_project/target/catalog-prod/catalog.json", "dbt_project/target/catalog-mr/catalog.json",
     ]
-    assert len(blocks) == 1, f"data:build:main must decide BUILD_SCOPE in exactly one block, saw {len(blocks)}"
-    return blocks[0]
-
-
-def _git(repo: pathlib.Path, *args: str) -> str:
-    return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
-
-
-@pytest.fixture()
-def main_history(tmp_path):
-    """A repository whose HEAD changes the file named by each case, on top of a previous commit."""
-    repo = tmp_path / "repo"
-    (repo / "dbt_project" / "models").mkdir(parents=True)
-    _git(tmp_path, "init", "-q", str(repo))
-    _git(repo, "config", "user.email", "ci@example.invalid")
-    _git(repo, "config", "user.name", "ci")
-    for name in ("dbt_project/dbt_project.yml", "dbt_project/packages.yml", "dbt_project/models/m.sql"):
-        (repo / name).write_text("a\n", encoding="utf-8")
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-qm", "previous")
-    before = _git(repo, "rev-parse", "HEAD")
-
-    def head_changing(path: str) -> tuple[pathlib.Path, str]:
-        (repo / path).write_text("b\n", encoding="utf-8")
-        _git(repo, "commit", "-qam", "merge")
-        return repo, before
-
-    return head_changing
-
-
-def _scope(repo: pathlib.Path, **env: str) -> str:
-    bash = shutil.which("bash")
-    result = subprocess.run(
-        [bash, "-c", _main_scope_block()],
-        cwd=repo,
-        env={"PATH": os.environ["PATH"], **env},
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return result.stdout.strip().removeprefix("Build scope: ")
-
-
-@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
-@pytest.mark.parametrize(
-    ("changed", "env", "scope"),
-    [
-        ("dbt_project/models/m.sql", {}, "changed"),
-        ("dbt_project/models/m.sql", {"CI_PIPELINE_SOURCE": "web"}, "full: a web run"),
-        ("dbt_project/models/m.sql", {"INGESTED": "true"}, "full: this job ingested"),
-        ("dbt_project/models/m.sql", {"CI_COMMIT_BEFORE_SHA": "0" * 40}, f"full: no previous commit {'0' * 40}"),
-        ("dbt_project/dbt_project.yml", {}, "full: dbt_project.yml or packages.yml changed"),
-        ("dbt_project/packages.yml", {}, "full: dbt_project.yml or packages.yml changed"),
-    ],
-)
-def test_the_main_build_falls_back_to_the_full_build_where_state_cannot_see_the_change(
-    main_history, changed, env, scope
-) -> None:
-    """dbt 1.7's state comparison does not see a var change, an ingest or a commit it has no manifest of."""
-    repo, before = main_history(changed)
-    assert _scope(repo, **{"CI_PIPELINE_SOURCE": "push", "CI_COMMIT_BEFORE_SHA": before, **env}) == scope
-
-
-def test_the_main_build_builds_what_the_merge_changed() -> None:
-    """A push to main builds state:modified+ against the previous main commit, with its tests."""
-    config = _ci_config()
-    assert config["data:build:main"]["variables"]["GIT_DEPTH"] == 0, (
-        "data:build:main needs the previous main commit in its clone to parse it"
-    )
-    lines = [" ".join(line.split()) for line in _script_lines_by_job(config)["data:build:main"]]
-    parse = [ln for ln in lines if "dbt parse" in ln]
-    assert parse == [
-        "(cd /tmp/prev-src/dbt_project && dbt deps && dbt parse --target prod --target-path /tmp/prev-state)"
-    ], f"data:build:main no longer parses the previous commit into /tmp/prev-state: {parse}"
-    assert 'git worktree add --detach /tmp/prev-src "$CI_COMMIT_BEFORE_SHA"' in lines
-    builds = [ln for ln in _dbt_lines("data:build:main", "build") if "state:modified+" in ln]
-    assert builds == [
-        "dbt build --select state:modified+ $CHANGED_SEEDS --exclude tag:freshness_check "
-        "--state /tmp/prev-state --target prod"
-    ], (
-        "data:build:main's changed build must select state:modified+ and the changed seeds against the "
-        "previous commit, exclude only freshness_check so its tests run inside the build, and build prod. "
-        f"Lines seen: {builds}"
-    )
-    diff = next(ln for ln in lines if ln.startswith("SEED_DIFF="))
-    assert '"${CI_COMMIT_BEFORE_SHA:?}" HEAD' in diff and diff.endswith("|| exit 1"), diff
-    ingest_at = max(i for i, ln in enumerate(lines) if ln == "INGESTED=true")
-    assert sum(ln == "INGESTED=true" for ln in lines) == 2, "both ingest branches must mark INGESTED"
-    scope_at = next(i for i, ln in enumerate(lines) if ln.startswith('if [ "$CI_PIPELINE_SOURCE" != "push" ]'))
-    assert ingest_at < scope_at, "the build scope is decided before the ingest has run"
 
 
 def test_the_merge_request_data_gate_runs_once_by_hand_and_blocks_the_merge() -> None:
@@ -503,7 +497,7 @@ def test_the_merge_request_data_gate_runs_once_by_hand_and_blocks_the_merge() ->
     assert not build.get("allow_failure"), "data:build:mr may not fail without failing the pipeline"
 
 
-def test_only_merged_merge_requests_datasets_are_deleted_and_only_on_main() -> None:
+def test_scratch_datasets_are_deleted_only_by_the_cleanup_job_on_main() -> None:
     config = _ci_config()
     jobs = _script_lines_by_job(config)
     runners = sorted(j for j, lines in jobs.items() if any("drop_merged_mr_datasets.py" in ln for ln in lines))
@@ -529,11 +523,6 @@ def _selector_paths(criteria: list) -> set[str]:
 
 def test_the_staging_stage_excludes_every_layer_the_downstream_stage_builds() -> None:
     """A test joins a stage when any parent does, so the staging stage excludes later layers."""
-    main_build = [ln.strip() for ln in _script_lines_by_job(_ci_config())["data:build:main"]]
-    stages = [ln.split()[3] for ln in main_build if ln.startswith("dbt build --selector")]
-    assert stages == ["staging", "downstream"], (
-        f"data:build:main no longer builds the staging stage, then the downstream stage: {stages}"
-    )
     selectors = {
         s["name"]: s["definition"]
         for s in yaml.safe_load(SELECTORS_FILE.read_text(encoding="utf-8"))["selectors"]
@@ -547,3 +536,64 @@ def test_the_staging_stage_excludes_every_layer_the_downstream_stage_builds() ->
         f"the staging selector does not exclude {sorted(downstream - excluded)}: a test reading one of "
         "those layers and a staging model would run in the staging stage against the previous build's table"
     )
+
+
+def _mr_line(prefix: str) -> str:
+    lines = [" ".join(line.split()) for line in _script_lines_by_job(_ci_config())["data:build:mr"]]
+    found = [ln for ln in lines if ln.startswith(prefix)]
+    assert len(found) == 1, f"expected one data:build:mr line starting {prefix!r}, saw {len(found)}"
+    return found[0]
+
+
+def _bash(line: str, cwd: pathlib.Path, **env: str) -> subprocess.CompletedProcess:
+    return subprocess.run([shutil.which("bash"), "-c", line], cwd=cwd, env={**os.environ, **env},
+                          capture_output=True, text=True, timeout=60)
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash to run the CI line")
+@pytest.mark.parametrize("built, sha, not_built", [
+    ("a" * 40 + " fct_c+ fct_d+", "a" * 40, "fct_c+ fct_d+"),
+    ("a" * 40, "a" * 40, ""),
+])
+def test_the_commit_output_splits_into_the_sha_and_the_models_prod_did_not_build(tmp_path, built, sha, not_built):
+    line = _mr_line("set -- $PROD_BUILT")
+    proc = _bash(line + ' && printf "%s|%s" "$PROD_SHA" "$NOT_BUILT_BY_PROD"', tmp_path, PROD_BUILT=built)
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == f"{sha}|{not_built}"
+
+
+def _git(cwd: pathlib.Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _settings_repo(tmp_path: pathlib.Path, changed: str | None) -> tuple[pathlib.Path, str, str]:
+    repo = tmp_path / "repo"
+    (repo / "dbt_project" / "models").mkdir(parents=True)
+    _git(repo, "init", "-q")
+    for name in ("dbt_project.yml", "packages.yml"):
+        (repo / "dbt_project" / name).write_text("a: 1\n", encoding="utf-8")
+    (repo / "dbt_project" / "models" / "m.sql").write_text("select 1\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "prod")
+    prod = _git(repo, "rev-parse", "HEAD")
+    (repo / "dbt_project" / (changed or "models/m.sql")).write_text("a: 2\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "main")
+    return repo, prod, _git(repo, "rev-parse", "HEAD")
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash to run the CI line")
+@pytest.mark.parametrize("changed", ["dbt_project.yml", "packages.yml"])
+def test_a_dbt_settings_change_since_prod_stops_the_merge_request_build(tmp_path, changed):
+    """dbt's state comparison misses a vars or packages change, so no behind list can be trusted."""
+    repo, prod, target = _settings_repo(tmp_path, changed)
+    proc = _bash(_mr_line('git diff --quiet "$PROD_SHA" "$MR_TARGET_SHA"'), repo, PROD_SHA=prod, MR_TARGET_SHA=target)
+    assert proc.returncode == 1
+    assert "dbt settings changed since prod's last build; re-run after the next building nightly" in proc.stdout
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash to run the CI line")
+def test_a_model_change_since_prod_passes_the_settings_check(tmp_path):
+    repo, prod, target = _settings_repo(tmp_path, None)
+    proc = _bash(_mr_line('git diff --quiet "$PROD_SHA" "$MR_TARGET_SHA"'), repo, PROD_SHA=prod, MR_TARGET_SHA=target)
+    assert proc.returncode == 0, proc.stdout + proc.stderr

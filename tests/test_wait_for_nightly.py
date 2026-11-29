@@ -88,13 +88,13 @@ def _seconds(timeout: str) -> int:
     return sum(int(n) * units[u] for n, u in re.findall(r"(\d+)\s*([hm])", timeout))
 
 
-def test_the_main_build_waits_after_auth_and_before_its_first_prod_write():
-    job = yaml.safe_load((REPO_ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8"))["data:build:main"]
+def test_the_mr_build_waits_after_auth_and_before_its_first_warehouse_read():
+    job = yaml.safe_load((REPO_ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8"))["data:build:mr"]
     script = job["script"]
     auth = next(i for i, step in enumerate(script) if "GOOGLE_APPLICATION_CREDENTIALS" in step)
     wait = script.index("python scripts/wait_for_nightly.py")
-    first_prod_write = next(i for i, step in enumerate(script) if "--target prod" in step)
-    assert auth < wait < first_prod_write
+    first_read = next(i for i, step in enumerate(script) if step.startswith("cd dbt_project && dbt deps"))
+    assert auth < wait < first_read
     assert wait_for_nightly.MAX_WAIT_SECONDS <= _seconds(job["timeout"]) - 30 * 60
 
 
