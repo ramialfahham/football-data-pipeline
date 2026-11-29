@@ -1,0 +1,22 @@
+/* The player image: the masthead of one player and the strip rows. */
+.li .mast .status-word{text-align:center}
+.li .phead2{display:grid;justify-items:center;row-gap:6px;margin-top:10px;text-align:center}
+.li .phead2 .crest{width:52px;height:52px}
+.li .phead2 .pname{font-size:28px;font-weight:700;color:var(--ink);line-height:1.15}
+.li .phead2 .facts-line{justify-content:center;font-size:15px;color:var(--muted)}
+.li .phead2 .facts-line b{color:var(--ink)}
+.li section{padding-top:12px}
+.li .li-note{font-size:13px;line-height:1.5}
+.li .chart-legend{justify-content:center;margin:8px 0 0;font-size:13px}
+.li .rs-k-med{display:inline-block;width:0;height:10px;border-left:1px solid var(--chart-line)}
+.li .rows{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;padding:2px 0 8px}
+.li .rows .rs-row{display:grid;grid-template-columns:minmax(0,11.2rem) minmax(0,1fr) 3.2rem;grid-template-rows:auto;column-gap:14px;row-gap:0;align-items:center;padding:0;margin:0;border:0}
+.li .rows .rs-row>*{grid-row:1;grid-column:auto}
+.li .rows .rs-row>.chart-name{font-size:15px;white-space:nowrap}
+.li .rows .rs-band{position:relative;display:block;height:14px;margin:0}
+.li .rows .rs-band>.chart-axis{position:absolute;left:0;right:0;top:50%;height:1px;background:var(--chart-axis)}
+.li .rows .pdot{position:absolute;top:50%;translate:-50% -50%}
+.li .rows .rs-med{position:absolute;top:2px;bottom:2px;width:0;margin-left:-.5px;border-left:1px solid var(--chart-line)}
+.li .rows .rs-medv{position:absolute;top:15px;translate:-50% 0;font-size:11px;line-height:1;color:var(--muted)}
+.li .rows .rs-val{text-align:right;font-size:15px;font-weight:700;color:var(--chart-team);line-height:1.25;font-variant-numeric:tabular-nums}
+.li .rows .rs-val small{display:block;font-size:13px;font-weight:400;color:var(--muted)}
