@@ -199,6 +199,7 @@ disallows the match page.
 | `www.dfb.de` | DFBP | fetch |
 | `www.cafonline.com` | CAFCL | fetch |
 | `www.concacaf.com` | CNL, WCQCA | fetch |
+| `www.proleague.be` | BPL | fetch |
 
 News outlets serve a result or goals that need two reports on two hosts. Read them by fetch.
 
