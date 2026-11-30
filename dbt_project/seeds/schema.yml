@@ -686,6 +686,7 @@ seeds:
         on_pitch_away: int64
         shootout_home: int64
         shootout_away: int64
+        status_short: string
         source_kind: string
         source: string
         note: string
@@ -725,6 +726,11 @@ seeds:
         description: "The home side's goals in the penalty shoot-out, for a match settled on penalties; NULL otherwise."
       - name: shootout_away
         description: "The away side's goals in the penalty shoot-out, for a match settled on penalties; NULL otherwise."
+      - name: status_short
+        description: "The official status of a match played to its end that the provider files under another status: FT, AET or PEN. NULL where the provider's status stands or the result is awarded."
+        tests:
+          - accepted_values:
+              values: ["FT", "AET", "PEN"]
       - name: source_kind
         description: "official = the league's or federation's decision or match record; match_reports = two independent match reports."
         tests:
@@ -1382,6 +1388,55 @@ seeds:
         description: "URL of the official page that shows the round."
       - name: working
         description: "The team, competition, season and round in words."
+
+  - name: reference_facts
+    description: >
+      Real football facts, one per row, each read from its source: a title or cup won, the first
+      and last team of a final table and the first team's points, a team's whole record in a final
+      table, a season's top scorer and the goals scored. assert_marts_match_reference_facts fails when a
+      mart the site reads shows a different value or none.
+    config:
+      column_types:
+        league_code: string
+        season: int64
+        fact: string
+        table_name: string
+        subject_id: int64
+        expected_value: int64
+        source: string
+        working: string
+    tests:
+      - not_null_columns:
+          name: not_null_columns_reference_facts
+          columns:
+            - league_code
+            - season
+            - fact
+            - subject_id
+            - source
+            - working
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [league_code, season, fact, table_name, subject_id]
+    columns:
+      - name: league_code
+        description: "{{ doc('league_code') }}"
+      - name: season
+        description: "{{ doc('season_api_year') }}"
+      - name: fact
+        description: "title, table_first, table_last, played, wins, draws, losses, goals_for, goals_against, points, top_scorer or goals."
+        tests:
+          - accepted_values:
+              values: ["title", "table_first", "table_last", "played", "wins", "draws", "losses", "goals_for", "goals_against", "points", "top_scorer", "goals"]
+      - name: table_name
+        description: "The final table the fact is about, as the provider names it; NULL for a title or a scorer."
+      - name: subject_id
+        description: "The team's provider id, or the player's for top_scorer and goals."
+      - name: expected_value
+        description: "The real figure; NULL for a title, a table place or a top scorer, where the subject is the fact."
+      - name: source
+        description: "URL of the page that shows the fact."
+      - name: working
+        description: "The fact in words."
 
   - name: team_season_answer_key
     description: >
