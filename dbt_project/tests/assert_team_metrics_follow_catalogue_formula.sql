@@ -1,7 +1,8 @@
 {#
   Every team metric a surface computes equals its metric_catalogue formula, recomputed here from
   int_legs__team_match and int_legs__team_from_players over the surface's own window, under the
-  rules in models/docs/metric_rules.md. The formula is read from the seed at run time, so a surface
+  rules in models/docs/metric_rules.md; a season or page-window surface counts the matches that
+  count in the team-season (counts_in_team_season). The formula is read from the seed at run time, so a surface
   that drifts from the catalogue, or a catalogue change the surfaces did not follow, fails here.
   Floats compare at a relative 1e-9. On int_team_season__metrics a team-season whose results
   disagree with the provider's standings (team_seasons_off_standings) expects every value blank.
@@ -127,6 +128,7 @@ season_rows as (
             order by kickoff_datetime asc, fixture_sk asc
         ) as match_number
     from legs
+    where counts_in_team_season
 ),
 
 momentum_rows as (
@@ -154,7 +156,7 @@ team_window_rows as (
     inner join {{ ref('int_competition_season__club_windows') }} as w
         on f.featured_season_sk = w.anchor_season_sk
     inner join legs
-        on f.team_sk = legs.team_sk and w.season_sk = legs.season_sk
+        on f.team_sk = legs.team_sk and w.season_sk = legs.season_sk and legs.counts_in_team_season
 ),
 
 phase_rows as (

@@ -63,6 +63,7 @@ player_seasons as (
         if(competition_type = 'domestic_league', 0, 1) as type_rank,
         max(kickoff_datetime) as last_match_at
     from {{ ref('int_legs__player_match') }}
+    where counts_in_player_season
     group by player_sk, season_sk, season_api_year, entity_type, competition_type
 ),
 

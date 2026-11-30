@@ -38,6 +38,7 @@ window_rows as (
         on
             w.team_sk = legs.team_sk
             and w.season_sk = legs.season_sk
+            and legs.counts_in_team_season
     left join {{ ref('int_legs__team_from_players') }} as p
         on
             legs.fixture_sk = p.fixture_sk

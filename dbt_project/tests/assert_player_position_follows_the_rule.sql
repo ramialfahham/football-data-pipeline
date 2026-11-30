@@ -1,6 +1,7 @@
 {#
   A player's position is the one played most often, then the one from the most recent match, then
-  the code. This recomputes it where a model picks one: the season on mart_player_profile, the
+  the code. This recomputes it where a model picks one: the season on mart_player_profile (the
+  matches that count in the player's season, counts_in_player_season), the
   season to date on int_player_season_record (its last row), and the form window on
   int_player_momentum__metrics. A position is the rule's pick when no other position beats it.
   Each failing row is a picked position that differs from the rule's.
@@ -9,18 +10,14 @@
 
 with profile_positions as (
     select
-        s.player_sk,
-        f.season_sk,
-        s.position_code,
+        player_sk,
+        season_sk,
+        position_code,
         count(*) as legs,
-        max(f.kickoff_datetime) as last_kickoff
-    from {{ ref('fct_fixture_player_stats') }} as s
-    inner join {{ ref('fct_fixture') }} as f
-        on s.fixture_sk = f.fixture_sk
-    where
-        f.status_short in ('FT', 'AET', 'PEN')
-        and s.position_code is not null
-    group by s.player_sk, f.season_sk, s.position_code
+        max(kickoff_datetime) as last_kickoff
+    from {{ ref('int_legs__player_match') }}
+    where counts_in_player_season and position_code is not null
+    group by player_sk, season_sk, position_code
 ),
 
 profile_expected as (
@@ -79,7 +76,8 @@ season_positions as (
                 or (l.kickoff_datetime = r.kickoff_datetime and l.fixture_sk <= r.fixture_sk)
             )
     where
-        (l.minutes > 0 or l.minutes is null)
+        l.counts_in_player_season
+        and (l.minutes > 0 or l.minutes is null)
         and l.position_code is not null
     group by l.team_sk, l.player_sk, l.league_code, l.season_api_year, l.position_code
 ),

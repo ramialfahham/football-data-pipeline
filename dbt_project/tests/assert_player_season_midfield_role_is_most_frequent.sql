@@ -3,18 +3,23 @@
   whose sheet counts, then the role of his latest match, then the code. Without one, it is his most
   frequent role over his matches in every other season, a tie going to the nearest season, then the
   earlier. Without either, a player who played as a midfielder that season is CM, assumed.
-  midfield_role_from names which. Recomputed here from the line-ups and the player's matches;
-  returns the player-seasons that disagree.
+  midfield_role_from names which. Recomputed here from the line-ups and the player's matches that
+  count in the player's season (counts_in_player_season); returns the player-seasons that disagree.
 #}
 
-with counted as (
+with season_legs as (
+    select * from {{ ref('int_legs__player_match') }}
+    where counts_in_player_season
+),
+
+counted as (
     select
         legs.player_sk,
         legs.season_sk,
         legs.season_api_year,
         legs.kickoff_datetime,
         lineups.midfield_role
-    from {{ ref('int_legs__player_match') }} as legs
+    from season_legs as legs
     inner join {{ ref('fct_fixture_lineup') }} as lineups
         on
             legs.fixture_sk = lineups.fixture_sk
@@ -62,7 +67,7 @@ seasons as (
         player_sk,
         season_sk,
         season_api_year
-    from {{ ref('int_legs__player_match') }}
+    from season_legs
 ),
 
 other_counts as (
@@ -118,7 +123,7 @@ played_midfield as (
     select distinct
         player_sk,
         season_sk
-    from {{ ref('int_legs__player_match') }}
+    from season_legs
     where position_code = 'M' and minutes > 0
 )
 

@@ -27,8 +27,8 @@
     (base_apif__fixture_lines_without_key). No seed fixes the row (seed none); a fetch that carries
     the team id removes it;
   - team_season_off_standings: a team-season's results disagree with the provider's standings
-    (counts_withheld), so every value of the team-season is blank. One row per finished match of the
-    team-season: the results or the standings are wrong and nothing says which, and no seed fixes it
+    (counts_withheld), so every value of the team-season is blank. One row per finished match that
+    counts in the team-season (counts_in_season): the results or the standings are wrong and nothing says which, and no seed fixes it
     (seed none); a result in fixture_result_corrections or a points deduction in
     standings_points_adjustments can settle it. team_sk is the team of the team-season;
   - correction_no_longer_needed: the provider's own data now carries the row's corrected values

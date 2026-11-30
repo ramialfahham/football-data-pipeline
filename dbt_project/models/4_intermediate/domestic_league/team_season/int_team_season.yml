@@ -217,7 +217,8 @@ models:
   - name: int_team_season__standings_primary
     description: >
       A team's table this season, the one its shown rank and form come from: one row per
-      (team_sk, season_sk). It is the section the team's latest played round names, otherwise
+      (team_sk, season_sk). It is the section the team's latest played round that counts in the
+      team-season (counts_in_team_season) names, otherwise
       the section in which it has played most; a ranking is never a team's table, and the
       provider's section order decides what is still tied. mart_team_competitions reads the
       section from here.
@@ -258,8 +259,9 @@ models:
 
   - name: int_team_season__metrics
     description: >
-      A team's whole-season rollup: every metric aggregated over all its finished matches, plus
-      the W/D/L counts. Grain: (league_code, season_api_year, team_sk).
+      A team's whole-season rollup: every metric aggregated over all its finished matches that count
+      in the season, plus the W/D/L counts. A domestic league counts only its league-table rounds.
+      Grain: (league_code, season_api_year, team_sk).
 
       Same sum and rate semantics as the recent-form metrics, without the five-game cap — so a
       season figure and a form figure are directly comparable.

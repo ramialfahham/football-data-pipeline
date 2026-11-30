@@ -3,7 +3,9 @@
   cleaned counts, plus the competition's type/entity classification and the dimensions windows
   need. Cross-competition and cross-type — the shared foundation every player performance
   metric aggregates over, and the base_relation of every player formula in metric_catalogue.csv.
-  Grain: (fixture_sk, player_sk).
+  counts_in_season and counts_in_team_season are the team leg's (int_legs__team_match).
+  counts_in_player_season: a player-season with no played leg (minutes > 0 or unknown) that
+  counts_in_team_season keeps all its legs. Grain: (fixture_sk, player_sk).
 
   Restricted to finished matches (FT/AET/PEN) with a valid scoreline, matching the team leg.
   Note: player stats have large coverage gaps (many competitions lack statistics_players),
@@ -63,6 +65,15 @@ finished as (
         status_short in ('FT', 'AET', 'PEN')
         and goals_home is not null
         and goals_away is not null
+),
+
+team_legs as (
+    select
+        fixture_sk,
+        team_sk,
+        counts_in_season,
+        counts_in_team_season
+    from {{ ref('int_legs__team_match') }}
 )
 
 select
@@ -111,9 +122,19 @@ select
     safe_cast(regexp_extract(f.round_name, r'(\d+)$') as int64) as round_order,
     case when ps.team_sk = f.home_team_sk then f.away_team_sk else f.home_team_sk end
         as opponent_team_sk,
-    case when ps.team_sk = f.home_team_sk then 'home' else 'away' end as home_away
+    case when ps.team_sk = f.home_team_sk then 'home' else 'away' end as home_away,
+    coalesce(tm.counts_in_season, true) as counts_in_season,
+    coalesce(tm.counts_in_team_season, true) as counts_in_team_season,
+    coalesce(tm.counts_in_team_season, true)
+    or not logical_or(
+        coalesce(tm.counts_in_team_season, true) and (ps.minutes > 0 or ps.minutes is null)
+    ) over (
+        partition by ps.player_sk, f.season_sk
+    ) as counts_in_player_season
 from player_roles as ps
 inner join finished as f
     on ps.fixture_sk = f.fixture_sk
 left join competitions as reg
     on ps.league_code = reg.league_code
+left join team_legs as tm
+    on ps.fixture_sk = tm.fixture_sk and ps.team_sk = tm.team_sk

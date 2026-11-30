@@ -128,7 +128,7 @@ window_minutes as (
     inner join {{ ref('int_competition_season__club_windows') }} as w
         on p.featured_season_sk = w.anchor_season_sk
     inner join {{ ref('int_legs__player_match') }} as l
-        on p.player_sk = l.player_sk and w.season_sk = l.season_sk
+        on p.player_sk = l.player_sk and w.season_sk = l.season_sk and l.counts_in_player_season
     group by p.player_sk, w.window_type
 ),
 

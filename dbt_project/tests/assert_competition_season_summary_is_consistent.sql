@@ -1,4 +1,5 @@
--- mart_competition_season_summary reconciles with the finished matches it summarises: the two
+-- mart_competition_season_summary reconciles with the finished matches it summarises, a domestic
+-- league's league-table rounds only: the two
 -- referenced fixtures are finished matches of that competition-season with the scores the row
 -- repeats; the biggest margin is the largest margin among them and the most goals the largest
 -- total; the season's match and goal counts equal the fixture fact's; no run is longer than the
@@ -25,6 +26,13 @@ with finished as (
         status_short in ('FT', 'AET', 'PEN', 'AWD', 'WO')
         and goals_home is not null
         and goals_away is not null
+        and (
+            coalesce(round_stage_kind = 'table', false)
+            or league_code not in (
+                select league_code from {{ ref('dim_league') }}
+                where competition_type = 'domestic_league'
+            )
+        )
 ),
 
 expected as (

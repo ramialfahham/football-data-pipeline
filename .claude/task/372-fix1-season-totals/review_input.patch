@@ -1,0 +1,2765 @@
+diff --git a/.claude/task/372-fix1-season-totals/contract.md b/.claude/task/372-fix1-season-totals/contract.md
+new file mode 100644
+index 00000000..15d2ac2d
+--- /dev/null
++++ b/.claude/task/372-fix1-season-totals/contract.md
+@@ -0,0 +1,285 @@
++# Task contract — season totals count only league-table rounds, every reader handled
++
++objective: >
++  A domestic league's play-off and placement matches count in no team-season or player-season
++  total: games, results, points, goals, every season metric, the season record boards, streaks,
++  longest runs, biggest results, the this-season and last-season page windows, the season's modal
++  position and club, and the featured season a page opens on. They stay match rows: match lists,
++  head-to-head and the form window show them. A finished season's shown counts equal its final
++  table, or the team-season is withheld. A club none of whose matches counts in a season, or a
++  player none of whose played matches counts, keeps every match, so its page, profile and index
++  entry stay as today. One test fails when a season-record row, a biggest win or heaviest defeat,
++  or a team-season, player-season or club-season match count holds a leg that does not count.
++
++refs: >
++  #372, fix 1 (data correctness), finding C1; restarts closed !558 as one merge request with the
++  queued second fix-1 merge request (approved in chat, 30 Nov 2026). The rule is approved in chat,
++  29 Nov 2026; the club keep rule applies the player keep rule of 29 Nov 2026 to clubs (approved in
++  chat, 30 Nov 2026).
++
++scope_paths:
++  - .claude/task/372-fix1-season-totals/
++  - dbt_project/seeds/round_names.csv
++  - dbt_project/seeds/schema.yml
++  - dbt_project/models/3_core/core.yml
++  - dbt_project/models/docs/shared_columns.md
++  - dbt_project/macros/team_seasons_off_standings.sql
++  - dbt_project/macros/team_season_counts_from_legs.sql
++  - dbt_project/macros/team_seasons_without_player_data.sql
++  - dbt_project/macros/completed_domestic_league_seasons.sql
++  - dbt_project/macros/whole_season_table_seasons.sql
++  - dbt_project/models/4_intermediate/shared/int_legs__team_match.sql
++  - dbt_project/models/4_intermediate/shared/int_legs__player_match.sql
++  - dbt_project/models/4_intermediate/shared/int_legs.yml
++  - dbt_project/models/4_intermediate/shared/int_team_season_record.sql
++  - dbt_project/models/4_intermediate/shared/int_player_season_record.sql
++  - dbt_project/models/4_intermediate/shared/int_season_record.yml
++  - dbt_project/models/4_intermediate/shared/int_player_club_season__metrics.sql
++  - dbt_project/models/4_intermediate/shared/int_player_club_season.yml
++  - dbt_project/models/4_intermediate/shared/int_player_profile__contribution.sql
++  - dbt_project/models/4_intermediate/shared/int_player_profile.yml
++  - dbt_project/models/4_intermediate/shared/int_player_season_position__metrics.sql
++  - dbt_project/models/4_intermediate/shared/int_team_profile__streaks.sql
++  - dbt_project/models/4_intermediate/shared/int_team_season__longest_runs.sql
++  - dbt_project/models/4_intermediate/shared/int_team_season__biggest_results.sql
++  - dbt_project/models/4_intermediate/shared/int_team_season_records.yml
++  - dbt_project/models/4_intermediate/shared/int_team__featured_season.sql
++  - dbt_project/models/4_intermediate/shared/int_team_window__metrics.sql
++  - dbt_project/models/4_intermediate/shared/int_team_profile.yml
++  - dbt_project/models/4_intermediate/shared/int_player__page_profile.sql
++  - dbt_project/models/4_intermediate/shared/int_player_window__metrics.sql
++  - dbt_project/models/4_intermediate/shared/int_player_squad_window__metrics.sql
++  - dbt_project/models/4_intermediate/shared/int_player_page.yml
++  - dbt_project/models/4_intermediate/shared/int_player_season__team.sql
++  - dbt_project/models/4_intermediate/shared/int_player_season__team.yml
++  - dbt_project/models/4_intermediate/domestic_league/team_season/int_team_season__metrics.sql
++  - dbt_project/models/4_intermediate/domestic_league/team_season/int_player_season__metrics.sql
++  - dbt_project/models/4_intermediate/domestic_league/team_season/int_team_season__standings_primary.sql
++  - dbt_project/models/4_intermediate/domestic_league/team_season/int_team_season.yml
++  - dbt_project/models/5_marts/shared/mart_competition_season_summary.sql
++  - dbt_project/models/5_marts/shared/mart_competition_research_list.sql
++  - dbt_project/models/5_marts/shared/mart_player_season_record.sql
++  - dbt_project/models/5_marts/shared/mart_player_profile.sql
++  - dbt_project/models/5_marts/shared/mart_player_index.sql
++  - dbt_project/models/5_marts/shared/shared.yml
++  - docs/metrics_context_model.md
++  - tests/test_team_season_withheld_wiring.py
++  - dbt_project/tests/assert_season_totals_count_only_counting_legs.sql
++  - dbt_project/tests/assert_team_season_equals_final_table.sql
++  - dbt_project/tests/assert_team_season_table_counts_part_of_season.sql
++  - dbt_project/tests/assert_domestic_league_rounds_have_a_stage_kind.sql
++  - dbt_project/tests/assert_season_record_holds_table_rounds_only.sql
++  - dbt_project/tests/assert_every_player_with_a_match_has_a_profile.sql
++  - dbt_project/tests/assert_team_season_equals_league_table.sql
++  - dbt_project/tests/assert_team_season_off_standings_answer_key.sql
++  - dbt_project/tests/assert_team_season_blank_exactly_when_withheld.sql
++  - dbt_project/tests/assert_team_metrics_follow_catalogue_formula.sql
++  - dbt_project/tests/assert_player_metrics_follow_catalogue_formula.sql
++  - dbt_project/tests/assert_competition_season_summary_is_consistent.sql
++  - dbt_project/tests/assert_team_form_window_follows_the_rule.sql
++  - dbt_project/tests/assert_played_midfielders_have_a_role.sql
++  - dbt_project/tests/assert_player_position_follows_the_rule.sql
++  - dbt_project/tests/assert_player_page_position_follows_the_rule.sql
++  - dbt_project/tests/assert_player_page_choices_follow_the_rule.sql
++  - dbt_project/tests/assert_player_page_blocks_follow_the_rule.sql
++  - dbt_project/tests/assert_player_page_windows.sql
++  - dbt_project/tests/assert_player_season_midfield_role_is_most_frequent.sql
++  - dbt_project/tests/assert_player_season_midfield_role_assumed_only_without_evidence.sql
++  - dbt_project/tests/assert_player_season_record_board_ranks.sql
++  - dbt_project/tests/assert_player_season_record_window_follows_team_matches.sql
++  - dbt_project/tests/assert_team_goals_equal_players_goals.sql
++  - dbt_project/tests/assert_team_page_window_rates_inputs_covered.sql
++
++impact_map: >
++  THE RULE. A team or player with no counting leg in a league-season keeps all its legs of that
++  league-season. int_legs__team_match carries counts_in_season: false only for a domestic league
++  match whose round_stage_kind is not table. It also carries counts_in_team_season:
++  counts_in_season, or true for every leg of a team-season with no leg that counts_in_season.
++  int_legs__player_match carries both from its team leg, and counts_in_player_season:
++  counts_in_team_season, or true for every leg of a player-season with no leg that
++  counts_in_team_season and that the player played (minutes above 0 or unknown). A team-side total reads
++  counts_in_team_season, a player-side total counts_in_player_season. The table comparisons (the
++  withhold macro, the final-table test, the league-table tests) read counts_in_season, so a club
++  kept by the fallback is not compared with a table it is not in.
++  writers: round_names (seed) gains rows 150-151, which mark the split-season table rounds of APD,
++  BPL and KL1 as table; base_apif__fixture_rounds applies it unchanged. The two leg models gain
++  the columns above; no row leaves either.
++  downstream: `.venv/Scripts/dbt.exe ls --resource-type model --select int_legs__team_match+
++  int_legs__player_match+ --project-dir dbt_project` (71, sorted): int_legs__player_match
++  int_legs__team_from_players int_legs__team_match int_player__national_team_minutes
++  int_player__page_profile int_player_club_season__metrics
++  int_player_competition_benchmark_metrics_long int_player_competition_benchmarks
++  int_player_match__metrics int_player_momentum__metrics int_player_page__window_seasons
++  int_player_profile__contribution int_player_season__metrics int_player_season__team
++  int_player_season_position__metrics int_player_season_record int_player_squad_window__metrics
++  int_player_window__metrics int_standings__official_rank int_team__current_national_competitions
++  int_team__featured_season int_team_competition_benchmark_metrics_long
++  int_team_competition_benchmarks int_team_competition_phase__metrics int_team_momentum__metrics
++  int_team_momentum_window int_team_profile__streaks int_team_season__biggest_results
++  int_team_season__deserved_vs_actual int_team_season__longest_runs int_team_season__metrics
++  int_team_season__metrics_cumulative int_team_season__standings_primary
++  int_team_season__table_by_time int_team_season__table_legs int_team_season__table_state
++  int_team_season_record int_team_window__metrics mart_competition_fixtures mart_competition_index
++  mart_competition_research_list mart_competition_season_summary mart_fixture_standing_context
++  mart_head_to_head mart_home_rotation mart_leaderboards mart_match_days mart_matchday_insights
++  mart_next_matchday mart_player_career mart_player_competition_benchmarks
++  mart_player_fixture_stats mart_player_index mart_player_momentum mart_player_profile
++  mart_player_season_record mart_player_squad_benchmarks mart_player_window_metrics mart_standings
++  mart_team_competition_benchmarks mart_team_competitions mart_team_fixtures mart_team_index
++  mart_team_leaderboards mart_team_momentum_window mart_team_page_window_metrics mart_team_profile
++  mart_team_season mart_team_season_insights mart_team_season_record mart_team_window_metrics.
++  READER TABLE, models. Changes, team side (counts_in_team_season): int_team_season_record
++  (the season's matches, so int_team_season__metrics_cumulative, __metrics, mart_team_season,
++  mart_team_profile and every mart on them follow); int_team_season__metrics (matchdays; the
++  withhold comparison takes only team-seasons with a leg that counts_in_season);
++  int_team_profile__streaks; int_team_season__longest_runs; int_team_season__biggest_results;
++  int_team__featured_season (latest match of the season); int_team_window__metrics (this and
++  last season); int_team_season__standings_primary (the latest round names the table section);
++  mart_player_season_record (team matches); macro team_seasons_without_player_data. Changes,
++  player side (counts_in_player_season): int_player_season__metrics, int_player_club_season__metrics,
++  int_player_season_position__metrics, int_player_season_record, int_player_profile__contribution
++  (its team legs counts_in_team_season), int_player__page_profile (featured season and its
++  position; current_club_team_sk stays the latest club match), int_player_window__metrics,
++  int_player_squad_window__metrics (team matches counts_in_team_season),
++  int_player_season__team (the season's club from counting legs; is_current_team stays the season
++  of the latest match), mart_player_profile (modal position read from int_legs__player_match
++  instead of every fixture), mart_player_index (club_minutes_this_season). Changes, league side
++  (counts_in_season): mart_competition_season_summary; mart_competition_research_list (header
++  text; its rows follow the withhold). Unchanged, follow the models above with no own count:
++  int_team_season__metrics_cumulative, int_team_season__deserved_vs_actual,
++  int_team_competition_benchmark_metrics_long, int_team_competition_benchmarks,
++  int_player_competition_benchmark_metrics_long, int_player_competition_benchmarks,
++  mart_team_season, mart_team_profile, mart_team_season_insights, mart_team_season_record,
++  mart_team_leaderboards, mart_team_window_metrics, mart_team_page_window_metrics,
++  mart_team_competition_benchmarks, mart_player_career, mart_player_window_metrics,
++  mart_player_competition_benchmarks, mart_player_squad_benchmarks, mart_leaderboards (season
++  boards from int_player_season__metrics, match leaders per match), mart_matchday_insights,
++  int_player_page__window_seasons (picks windows from the featured season; its earned national
++  legs are never domestic league). Unchanged, presence follows the fallback: mart_team_index
++  (shown_teams is mart_team_profile), mart_player_index (rows follow mart_player_profile; current
++  club from the latest club match). Unchanged, per match or last N by rule (form window keeps
++  every match): int_legs__team_from_players, int_player_match__metrics, mart_player_fixture_stats,
++  mart_team_fixtures, mart_competition_fixtures, mart_head_to_head, mart_match_days,
++  mart_next_matchday, mart_competition_index, int_team_momentum_window,
++  int_team_momentum__metrics, int_player_momentum__metrics, mart_player_momentum,
++  mart_team_momentum_window. Unchanged, national team only: int_player__national_team_minutes,
++  int_team__current_national_competitions. Unchanged, own table filter: int_team_season__table_legs
++  (table rounds only), __table_state, __table_by_time (its playoff_wins tie-break reads play-off
++  legs by design), int_standings__official_rank, mart_standings, mart_fixture_standing_context,
++  int_team_competition_phase__metrics (international table rounds). Unchanged, league activity
++  and not a team or player total: mart_home_rotation (finished home matches decide whether a
++  league is in season; a play-off is the league playing). Unchanged code, seed effect:
++  mart_team_competitions (reached_round_stage_kind becomes table on the rows-150/151 rounds).
++  READER TABLE, macros: team_season_counts_from_legs and team_seasons_off_standings change
++  (counts_in_season); whole_season_table_seasons and completed_domestic_league_seasons are new;
++  team_seasons_without_player_data changes (counts_in_team_season).
++  READER TABLE, tests that recompute a season total, pick or window: change in step with their
++  model: the two catalogue-formula tests (season, record, contribution, position and window rows;
++  momentum, match and phase rows unchanged), assert_competition_season_summary_is_consistent,
++  assert_team_form_window_follows_the_rule (season legs), assert_player_position_follows_the_rule,
++  assert_player_page_position_follows_the_rule, assert_player_page_choices_follow_the_rule
++  (featured pick only), assert_player_page_blocks_follow_the_rule (window minutes),
++  assert_player_page_windows (the Appearances card against the played counting matches of the
++  window's match list),
++  assert_player_season_midfield_role_is_most_frequent, assert_player_season_record_board_ranks,
++  assert_team_goals_equal_players_goals (team-season goals),
++  assert_team_page_window_rates_inputs_covered (club window branch),
++  assert_team_season_off_standings_answer_key, assert_team_season_equals_league_table,
++  assert_team_season_blank_exactly_when_withheld, assert_played_midfielders_have_a_role,
++  assert_player_season_midfield_role_assumed_only_without_evidence,
++  assert_player_season_record_window_follows_team_matches. New: assert_team_season_equals_final_table
++  (error), assert_team_season_table_counts_part_of_season (warn),
++  assert_domestic_league_rounds_have_a_stage_kind (warn),
++  assert_every_player_with_a_match_has_a_profile,
++  assert_season_totals_count_only_counting_legs (error: the team-season games count and the
++  player-season and club-season appearances equal the count of counting legs; no season-record
++  row, biggest win or heaviest defeat is a leg that does not count). Streaks, longest runs, the
++  featured season, the standings section and the page windows filter their legs in the model; no
++  test recomputes them, and the pre-review comparison against prod measured them.
++  assert_team_goals_equal_players_goals leaves out a player-season kept whole.
++  Unchanged: assert_team_season_games_not_short_of_standings,
++  assert_mart_team_leaderboards_one_leader_per_league, assert_team_table_equals_published_tables
++  (follow the macros); assert_season_rates_inputs_covered (follows int_team_season_record);
++  assert_season_record_within_one_competition (an upper bound that holds); the per-match, last-N,
++  national, international-phase and presence tests (assert_one_featured_season_per_entity,
++  assert_team_index_covers_every_team_page, assert_player_index_covers_every_player_page,
++  assert_player_has_page, the mart_player_index current-club relationship) follow the models.
++  READER TABLE, scripts: every scripts/export_*.py read of the marts above passes the mart's
++  values through and computes no season total, match count or presence (grep of scripts/ and
++  tests/); tests/test_team_season_withheld_wiring.py pins the macro's SQL text and changes with it.
++  generate_metric_sql.py writes select lists only; the leg filter stays in each model's window.
++  measured_before (prod against the branch's changed models simulated in dev_scratch over !558's
++  ci build ci_mr558_78cd1c2c, 30 Nov): 14 clubs (17 team-seasons) have no leg that counts in a
++  season and keep all their legs. 220 player-seasons whose only counting legs are 0-minute bench
++  legs keep all their legs (411 legs): counting a bench leg as a counting leg had dropped a
++  played play-off (player 379311, Cruz Azul, LMX 2026, 12 minutes) from every played-only total,
++  so int_legs__player_match's keep window reads only legs the player played. Presence equals prod: mart_team_index 3,395,
++  mart_player_index 19,828, mart_team_profile and mart_team_season 14,303 keys,
++  mart_player_profile 273,019 keys, no player whose current club lacks a team page.
++  int_knockout_ties (14,216) and mart_home_rotation equal prod. mart_player_season_record equals
++  prod (148,618 rows). mart_player_career loses one row: player 92497's only leg for club 2278 in
++  LMX 2025 is a play-off, and 2278 is not his current club. Every prod season-record and career
++  row of a player-season with no counting leg is on the branch (0 missing).
++  layer_rules: check_layer_contract.py; no new model, no partition_by, no per-competition code;
++  the seed rows are general round-text patterns.
++  deploy_order: models and one seed; the first nightly after the merge rebuilds them.
++  data:build:mr builds the branch's models into its own datasets.
++  blast_radius: team-season and player-season values change wherever a domestic season held a
++  non-table match (13 leagues): totals, rates, season boards, benchmarks, streaks, longest runs,
++  biggest results, the season summary, page windows, the season's position and club. Team and
++  player presence (mart_team_profile and mart_player_profile team and player sets,
++  mart_team_index, mart_player_index) equals prod. int_knockout_ties equals prod.
++  mart_team_competitions equals prod except reached_round_stage_kind NULL to table on the
++  rows-150/151 rounds, and the 8 APD 2026 Clausura quarter-finalists, whose section now comes
++  from their latest counting round, show the Clausura table (group, rank, points).
++  mart_team_index moves on 20 APD clubs, not only those 8: standing_group_name, league_position
++  and club_order follow the 8 moved clubs, and team_order_in_country, the order within the
++  country, follows their table positions for every APD club. Measured before review against
++  prod; the MR head lists the numbers.
++
++approved_design:
++  - none: no page output changes in site_v2 or the export; mart values change as listed above
++
++depends_on:
++  - none: no open merge request; !560 (Pro League halving rows) is merged
++
++shared_files:
++  - none: no design baseline changes
++
++decisions_taken: >
++  Domestic season totals count only league-table rounds, and a finished season's counts equal its
++  final table or are withheld (approved in chat, 29 Nov 2026). A team or player with no counting
++  leg in a league-season keeps all its legs of that league-season (approved in chat, 29 and
++  30 Nov 2026); for a player, a counting leg is one he played (minutes above 0 or unknown), so a
++  bench seat in a league match keeps nothing out (ruled by the coordinating session, 30 Nov 2026).
++  A kept team-season's legs count for its players. For a player kept whole, appearances and
++  minutes hold his play-off legs while team_matches, the board's minutes floor, holds the team's
++  counting legs only. The featured club on a player page stays the latest leg of the featured
++  season, like is_current_team. mart_home_rotation stays as
++  it is; int_team_season__standings_primary picks the section from counting rounds (ruled by the
++  coordinating session, 30 Nov 2026). A round's stage kind comes
++  from round_names. A finished domestic league season is one whose every fixture is finished or
++  cancelled. A table counts the whole season when one of its rows counts at least as many games as
++  the fewest any team of the season played; only there are games_ahead and not_in_table withheld.
++  A team-season split over two tables is compared with the sum of its rows. A table that counts a
++  league-round shoot-out as won by one goal agrees in that form too. is_current_team stays the
++  season of the latest match (ruled by the coordinating session, 29 Nov 2026). The work is one
++  merge request over the 400-line guide (approved in chat, 30 Nov 2026). The sentence in
++  docs/metrics_context_model.md restates the approved rule (working agreement §10, last line).
++  NEW MECHANISM: none. RECURRING COST: two more test queries a night over the leg models and
++  fct_standings (about 0.1 GiB).
++
++decisions_reserved:
++  - none: questions go to the coordinating session, and its rulings on this reader table land before review.
++
++done_when:
++  - dbt parse passes; python -m pytest tests/ -q is green; python scripts/ci_local.py --mr is green.
++  - Before review, the branch's simulated marts compared with prod show only the changes above.
++  - The merge request pipeline's data:build:mr is green, its tests included.
++  - Read from the MR's build: team and player presence equal prod; int_knockout_ties equals prod;
++    mart_team_competitions equals prod except reached_round_stage_kind; VfB Stuttgart BL1 2022
++    34 / 33 points; FC Twente ED 2022 34 / 64; BPL 2024 Antwerp and Charleroi and BPL 2025 Gent
++    and Genk shown; BPL 2023 Genk and Gent and VL 2022 AC Oulu and Inter Turku withheld.
++
++amendments:
++  - 2026-11-30: + dbt_project/tests/assert_player_page_windows.sql — authority: review round 3 approved in chat, 30 Nov 2026; content: the MR build (pipeline 3132011791) failed two tests the pre-review work missed. The reader sweep missed assert_player_page_windows, which compared the club tab's Appearances card with every played row of the window's match list, play-offs included (1,349 players); it now counts played rows whose leg counts_in_player_season. The prod comparison did not cover int_player_profile__contribution's join of player legs to counts_in_team_season team legs, which dropped the play-off legs of a player kept whole (50 catalogue-formula rows); the join now reads every team leg, and team_seasons_without_player_data keeps the counting filter.
+diff --git a/dbt_project/macros/completed_domestic_league_seasons.sql b/dbt_project/macros/completed_domestic_league_seasons.sql
+new file mode 100644
+index 00000000..7cd80c0e
+--- /dev/null
++++ b/dbt_project/macros/completed_domestic_league_seasons.sql
+@@ -0,0 +1,14 @@
++{#
++  The finished domestic league seasons: one row per season_sk of a domestic league whose every
++  fixture is finished or cancelled. A postponed, suspended, abandoned or unplayed fixture keeps the
++  season open. Returns a select, so call it inside a CTE or a subquery.
++#}
++{% macro completed_domestic_league_seasons() -%}
++    select f.season_sk
++    from {{ ref('fct_fixture') }} as f
++    inner join {{ ref('dim_league') }} as l
++        on f.league_code = l.league_code
++    where l.competition_type = 'domestic_league'
++    group by f.season_sk
++    having logical_and(f.is_finished or f.status_short = 'CANC')
++{%- endmacro %}
+diff --git a/dbt_project/macros/team_season_counts_from_legs.sql b/dbt_project/macros/team_season_counts_from_legs.sql
+index b888c927..4436ec85 100644
+--- a/dbt_project/macros/team_season_counts_from_legs.sql
++++ b/dbt_project/macros/team_season_counts_from_legs.sql
+@@ -6,7 +6,8 @@
+   the matches the table counts as won on a shoot-out.
+ 
+   legs: a relation with one row per team-match leg (int_legs__team_match): team_sk, season_sk,
+-      result, goals, goals_against and is_table_shootout_win.
++      result, goals, goals_against, is_table_shootout_win and counts_in_season. Only the legs that
++      count in the season are counted.
+   Returns a select, so call it inside a CTE or a subquery.
+ #}
+ {% macro team_season_counts_from_legs(legs) -%}
+@@ -22,5 +23,6 @@
+         sum(case result when 'W' then 3 when 'D' then 1 else 0 end)
+         + if(logical_and(is_table_shootout_win is not null), countif(is_table_shootout_win), null) as points_won
+     from {{ legs }}
++    where counts_in_season
+     group by team_sk, season_sk
+ {%- endmacro %}
+diff --git a/dbt_project/macros/team_seasons_off_standings.sql b/dbt_project/macros/team_seasons_off_standings.sql
+index 06682b95..89b42f4d 100644
+--- a/dbt_project/macros/team_seasons_off_standings.sql
++++ b/dbt_project/macros/team_seasons_off_standings.sql
+@@ -1,25 +1,58 @@
+ {#
+   The team-seasons whose results disagree with the provider's standings. One row per team-season and
+-  reason, two reasons:
++  reason, four reasons:
+     counts_differ - a standings row that counts the same games as our season (its played equals our
+         games played) carries other wins, draws, losses, goals or goals against, or other points
+-        than ours plus the points the league took, declared in standings_points_adjustments;
++        than ours plus the points the league took, declared in standings_points_adjustments. In a
++        finished season where no single row counts our games, the sum of the team-season's rows is
++        compared the same way: a year of two tournaments, such as Apertura and Clausura, has a
++        table for each. The results and goals also agree when the table counts a league-round
++        shoot-out as a win by one goal for its winner (shootouts), as some providers' tables do;
+     games_short - our games played are fewer than the most any standings row of the team-season
+         counts. The maximum is used because one team-season can hold several standings rows (a
+         group table and a play-off table) that count different numbers of games, and any one of
+-        them says the team played that many.
+-  A standings row that counts other games, a snapshot older than our last match or a section that
+-  counts other games, is not compared: ours being ahead of it is the normal state.
++        them says the team played that many;
++    games_ahead - in a finished season whose table counts the whole season
++        (whole_season_table_seasons), our games played exceed every standings row of the
++        team-season and differ from their sum, so no table holds all our games;
++    not_in_table - in a finished season whose table counts the whole season, the team-season has
++        no standings row.
++  A finished season whose table counts only part of it is compared only where a row or the sum
++  counts our games; assert_team_season_table_counts_part_of_season lists the rest.
++  In a season still running, a standings row that counts other games, a snapshot older than our last
++  match or a section that counts other games, is not compared: ours being ahead of it is the normal
++  state.
+ 
+   counts: a relation with team_sk, season_sk, season_games_played, wins, draws, losses, goals,
+       goals_against and points_won, one row per team-season.
+   standings: a relation with team_sk, season_sk, league_code, season_api_year, team_api_id,
+       group_name, played, wins, draws, losses, goals_scored, goals_conceded and points.
+   adjustments: a relation with league_code, season, team_id, group_name and points_taken.
++  completed: a relation with the season_sk of every finished season the last two reasons and the
++      sum apply to; by default the finished domestic league seasons (completed_domestic_league_seasons).
++  shootouts: a relation with team_sk, season_sk, shootouts and shootout_wins, the league-round
++      shoot-outs of each team-season; by default counted from int_legs__team_match.
+   Returns a select, so call it inside a CTE or a subquery.
+ #}
+-{% macro team_seasons_off_standings(counts, standings, adjustments) -%}
+-    with off_adjusted as (
++{% macro team_seasons_off_standings(counts, standings, adjustments, completed=none, shootouts=none) -%}
++    {%- set completed = completed or 'off_completed' -%}
++    {%- set shootouts = shootouts or 'off_shootouts' -%}
++    with off_completed as (
++        {{ completed_domestic_league_seasons() }}
++    ),
++
++    off_shootouts as (
++        select
++            team_sk,
++            season_sk,
++            countif(is_table_shootout) as shootouts,
++            countif(is_table_shootout_win) as shootout_wins
++        from {{ ref('int_legs__team_match') }}
++        where counts_in_season
++        group by team_sk, season_sk
++    ),
++
++    off_adjusted as (
+         select
+             league_code,
+             season,
+@@ -30,53 +63,175 @@
+         group by league_code, season, team_id, trim(group_name)
+     ),
+ 
+-    off_same_games as (
+-        select distinct
+-            o.team_sk,
+-            o.season_sk,
+-            'counts_differ' as reason
+-        from {{ counts }} as o
+-        inner join {{ standings }} as t
+-            on
+-                o.team_sk = t.team_sk
+-                and o.season_sk = t.season_sk
+-                and o.season_games_played = t.played
++    off_rows as (
++        select
++            t.team_sk,
++            t.season_sk,
++            t.played,
++            t.wins,
++            t.draws,
++            t.losses,
++            t.goals_scored,
++            t.goals_conceded,
++            t.points + coalesce(a.points_taken, 0) as points
++        from {{ standings }} as t
+         left join off_adjusted as a
+             on
+                 t.league_code = a.league_code
+                 and t.season_api_year = a.season
+                 and t.team_api_id = a.team_id
+                 and trim(t.group_name) = a.group_name
+-        where
+-            o.wins is distinct from t.wins
+-            or o.draws is distinct from t.draws
+-            or o.losses is distinct from t.losses
+-            or o.goals is distinct from t.goals_scored
+-            or o.goals_against is distinct from t.goals_conceded
+-            or o.points_won is distinct from t.points + coalesce(a.points_taken, 0)
+     ),
+ 
+-    off_most_played as (
++    off_summed as (
+         select
+             team_sk,
+             season_sk,
+-            max(played) as played
+-        from {{ standings }}
++            max(played) as most_played,
++            sum(played) as played,
++            sum(wins) as wins,
++            sum(draws) as draws,
++            sum(losses) as losses,
++            sum(goals_scored) as goals_scored,
++            sum(goals_conceded) as goals_conceded,
++            sum(points) as points
++        from off_rows
+         group by team_sk, season_sk
+     ),
+ 
+-    off_short as (
++    off_whole_season as (
++        {{ whole_season_table_seasons(counts, 'off_rows') }}
++    ),
++
++    off_compared as (
++        select
++            o.team_sk,
++            o.season_sk,
++            o.season_games_played,
++            o.wins,
++            o.draws,
++            o.losses,
++            o.goals,
++            o.goals_against,
++            o.points_won,
++            r.played,
++            r.wins as table_wins,
++            r.draws as table_draws,
++            r.losses as table_losses,
++            r.goals_scored,
++            r.goals_conceded,
++            r.points
++        from {{ counts }} as o
++        inner join off_rows as r
++            on
++                o.team_sk = r.team_sk
++                and o.season_sk = r.season_sk
++                and o.season_games_played = r.played
++        union all
++        select
++            o.team_sk,
++            o.season_sk,
++            o.season_games_played,
++            o.wins,
++            o.draws,
++            o.losses,
++            o.goals,
++            o.goals_against,
++            o.points_won,
++            s.played,
++            s.wins,
++            s.draws,
++            s.losses,
++            s.goals_scored,
++            s.goals_conceded,
++            s.points
++        from {{ counts }} as o
++        inner join off_summed as s
++            on
++                o.team_sk = s.team_sk
++                and o.season_sk = s.season_sk
++                and o.season_games_played = s.played
++                and o.season_games_played > s.most_played
++        inner join {{ completed }} as c
++            on o.season_sk = c.season_sk
++    ),
++
++    off_same_games as (
+         select distinct
++            x.team_sk,
++            x.season_sk,
++            'counts_differ' as reason
++        from off_compared as x
++        left join {{ shootouts }} as so
++            on x.team_sk = so.team_sk and x.season_sk = so.season_sk
++        where
++            (
++                (
++                    x.wins is distinct from x.table_wins
++                    or x.draws is distinct from x.table_draws
++                    or x.losses is distinct from x.table_losses
++                    or x.goals is distinct from x.goals_scored
++                    or x.goals_against is distinct from x.goals_conceded
++                )
++                and (
++                    x.wins + coalesce(so.shootout_wins, 0) is distinct from x.table_wins
++                    or x.draws - coalesce(so.shootouts, 0) is distinct from x.table_draws
++                    or x.losses + coalesce(so.shootouts, 0) - coalesce(so.shootout_wins, 0)
++                    is distinct from x.table_losses
++                    or x.goals + coalesce(so.shootout_wins, 0) is distinct from x.goals_scored
++                    or x.goals_against + coalesce(so.shootouts, 0) - coalesce(so.shootout_wins, 0)
++                    is distinct from x.goals_conceded
++                )
++            )
++            or x.points_won is distinct from x.points
++    ),
++
++    off_short as (
++        select
+             o.team_sk,
+             o.season_sk,
+             'games_short' as reason
+         from {{ counts }} as o
+-        inner join off_most_played as s
++        inner join off_summed as s
+             on o.team_sk = s.team_sk and o.season_sk = s.season_sk
+-        where s.played is not null and o.season_games_played < s.played
++        where s.most_played is not null and o.season_games_played < s.most_played
++    ),
++
++    off_ahead as (
++        select
++            o.team_sk,
++            o.season_sk,
++            'games_ahead' as reason
++        from {{ counts }} as o
++        inner join off_summed as s
++            on o.team_sk = s.team_sk and o.season_sk = s.season_sk
++        inner join {{ completed }} as c
++            on o.season_sk = c.season_sk
++        inner join off_whole_season as w
++            on o.season_sk = w.season_sk
++        where o.season_games_played > s.most_played and o.season_games_played != s.played
++    ),
++
++    off_missing as (
++        select
++            o.team_sk,
++            o.season_sk,
++            'not_in_table' as reason
++        from {{ counts }} as o
++        inner join {{ completed }} as c
++            on o.season_sk = c.season_sk
++        inner join off_whole_season as w
++            on o.season_sk = w.season_sk
++        left join off_summed as s
++            on o.team_sk = s.team_sk and o.season_sk = s.season_sk
++        where s.team_sk is null
+     )
+ 
+     select * from off_same_games
+     union all
+     select * from off_short
++    union all
++    select * from off_ahead
++    union all
++    select * from off_missing
+ {%- endmacro %}
+diff --git a/dbt_project/macros/team_seasons_without_player_data.sql b/dbt_project/macros/team_seasons_without_player_data.sql
+index 49a3daab..461efdd1 100644
+--- a/dbt_project/macros/team_seasons_without_player_data.sql
++++ b/dbt_project/macros/team_seasons_without_player_data.sql
+@@ -10,5 +10,5 @@
+     from {{ ref('int_legs__team_match') }} as tm
+     left join {{ ref('int_legs__player_match') }} as tp
+         on tm.fixture_sk = tp.fixture_sk and tm.team_sk = tp.team_sk
+-    where not tm.is_awarded_result and tp.fixture_sk is null
++    where tm.counts_in_team_season and not tm.is_awarded_result and tp.fixture_sk is null
+ {% endmacro %}
+diff --git a/dbt_project/macros/whole_season_table_seasons.sql b/dbt_project/macros/whole_season_table_seasons.sql
+new file mode 100644
+index 00000000..fb428f5c
+--- /dev/null
++++ b/dbt_project/macros/whole_season_table_seasons.sql
+@@ -0,0 +1,28 @@
++{#
++  The seasons whose provider table counts the whole season: one standings row of the season counts
++  at least as many games as the fewest any team-season of the season played. A year of two
++  tournaments whose table holds only one of them counts fewer games in every row, so it is not one.
++
++  counts: a relation with team_sk, season_sk and season_games_played, one row per team-season.
++  standings: a relation with season_sk and played.
++  Returns a select of season_sk, so call it inside a CTE or a subquery.
++#}
++{% macro whole_season_table_seasons(counts, standings) -%}
++    select t.season_sk
++    from (
++        select
++            season_sk,
++            max(played) as most_played
++        from {{ standings }}
++        group by season_sk
++    ) as t
++    inner join (
++        select
++            season_sk,
++            min(season_games_played) as fewest_games
++        from {{ counts }}
++        group by season_sk
++    ) as o
++        on t.season_sk = o.season_sk
++    where t.most_played >= o.fewest_games
++{%- endmacro %}
+diff --git a/dbt_project/models/3_core/core.yml b/dbt_project/models/3_core/core.yml
+index 0d181a96..58d7ffef 100644
+--- a/dbt_project/models/3_core/core.yml
++++ b/dbt_project/models/3_core/core.yml
+@@ -857,7 +857,7 @@ models:
+           - accepted_values:
+               values: ["table", "knockout", "final", "placement"]
+       - name: is_table_shootout
+-        description: "True where a shoot-out decided a match in a round played for a table. The shoot-out winner then gets 2 points instead of 1. A shoot-out in a cup or play-off round is false."
++        description: "{{ doc('is_table_shootout') }}"
+       - name: goals_home
+         description: "Final-time goals scored by home team."
+       - name: goals_away
+diff --git a/dbt_project/models/4_intermediate/domestic_league/team_season/int_player_season__metrics.sql b/dbt_project/models/4_intermediate/domestic_league/team_season/int_player_season__metrics.sql
+index 6df8f2e4..a2528d34 100644
+--- a/dbt_project/models/4_intermediate/domestic_league/team_season/int_player_season__metrics.sql
++++ b/dbt_project/models/4_intermediate/domestic_league/team_season/int_player_season__metrics.sql
+@@ -13,6 +13,7 @@
+ 
+ with legs as (
+     select * from {{ ref('int_legs__player_match') }}
++    where counts_in_player_season
+ ),
+ 
+ -- A team match with no player data at all: nobody knows who played or what they did, so every player
+@@ -24,7 +25,7 @@ team_seasons_without_player_data as (
+     from {{ ref('int_legs__team_match') }} as tm
+     left join {{ ref('int_legs__player_match') }} as tp
+         on tm.fixture_sk = tp.fixture_sk and tm.team_sk = tp.team_sk
+-    where not tm.is_awarded_result and tp.fixture_sk is null
++    where tm.counts_in_team_season and not tm.is_awarded_result and tp.fixture_sk is null
+ ),
+ 
+ -- A match's midfield role counts when its team sheet is confirmed or researched, and for a starter
+diff --git a/dbt_project/models/4_intermediate/domestic_league/team_season/int_team_season.yml b/dbt_project/models/4_intermediate/domestic_league/team_season/int_team_season.yml
+index f9197d65..2c90f8f5 100644
+--- a/dbt_project/models/4_intermediate/domestic_league/team_season/int_team_season.yml
++++ b/dbt_project/models/4_intermediate/domestic_league/team_season/int_team_season.yml
+@@ -217,7 +217,8 @@ models:
+   - name: int_team_season__standings_primary
+     description: >
+       A team's table this season, the one its shown rank and form come from: one row per
+-      (team_sk, season_sk). It is the section the team's latest played round names, otherwise
++      (team_sk, season_sk). It is the section the team's latest played round that counts in the
++      team-season (counts_in_team_season) names, otherwise
+       the section in which it has played most; a ranking is never a team's table, and the
+       provider's section order decides what is still tied. mart_team_competitions reads the
+       section from here.
+@@ -258,8 +259,9 @@ models:
+ 
+   - name: int_team_season__metrics
+     description: >
+-      A team's whole-season rollup: every metric aggregated over all its finished matches, plus
+-      the W/D/L counts. Grain: (league_code, season_api_year, team_sk).
++      A team's whole-season rollup: every metric aggregated over all its finished matches that count
++      in the season, plus the W/D/L counts. A domestic league counts only its league-table rounds.
++      Grain: (league_code, season_api_year, team_sk).
+ 
+       Same sum and rate semantics as the recent-form metrics, without the five-game cap — so a
+       season figure and a form figure are directly comparable.
+diff --git a/dbt_project/models/4_intermediate/domestic_league/team_season/int_team_season__metrics.sql b/dbt_project/models/4_intermediate/domestic_league/team_season/int_team_season__metrics.sql
+index 2b56f269..24920cb2 100644
+--- a/dbt_project/models/4_intermediate/domestic_league/team_season/int_team_season__metrics.sql
++++ b/dbt_project/models/4_intermediate/domestic_league/team_season/int_team_season__metrics.sql
+@@ -35,21 +35,34 @@ matchdays as (
+         season_api_year,
+         count(distinct round_name) as season_matchdays_used
+     from {{ ref('int_legs__team_match') }}
++    where counts_in_team_season
+     group by team_sk, league_code, season_api_year
+ ),
+ 
++-- a team-season kept whole because none of its matches counts (counts_in_team_season) is in no
++-- table, so it is not compared with one.
++table_team_seasons as (
++    select distinct
++        team_sk,
++        season_sk
++    from {{ ref('int_legs__team_match') }}
++    where counts_in_season
++),
++
+ season_counts as (
+     select
+-        team_sk,
+-        season_sk,
+-        season_games_played,
+-        wins_sum_season as wins,
+-        draws_sum_season as draws,
+-        losses_sum_season as losses,
+-        goals,
+-        goals_against,
+-        points_won
+-    from season_final
++        sf.team_sk,
++        sf.season_sk,
++        sf.season_games_played,
++        sf.wins_sum_season as wins,
++        sf.draws_sum_season as draws,
++        sf.losses_sum_season as losses,
++        sf.goals,
++        sf.goals_against,
++        sf.points_won
++    from season_final as sf
++    inner join table_team_seasons as tts
++        on sf.team_sk = tts.team_sk and sf.season_sk = tts.season_sk
+ ),
+ 
+ off_standings as (
+diff --git a/dbt_project/models/4_intermediate/domestic_league/team_season/int_team_season__standings_primary.sql b/dbt_project/models/4_intermediate/domestic_league/team_season/int_team_season__standings_primary.sql
+index 9471afb3..18ffa083 100644
+--- a/dbt_project/models/4_intermediate/domestic_league/team_season/int_team_season__standings_primary.sql
++++ b/dbt_project/models/4_intermediate/domestic_league/team_season/int_team_season__standings_primary.sql
+@@ -27,6 +27,7 @@ latest_rounds as (
+         season_sk,
+         round_name
+     from {{ ref('int_legs__team_match') }}
++    where counts_in_team_season
+     qualify row_number() over (
+         partition by team_sk, season_sk
+         order by kickoff_datetime desc, fixture_sk desc
+diff --git a/dbt_project/models/4_intermediate/shared/int_legs.yml b/dbt_project/models/4_intermediate/shared/int_legs.yml
+index 4d084d20..c11c9d90 100644
+--- a/dbt_project/models/4_intermediate/shared/int_legs.yml
++++ b/dbt_project/models/4_intermediate/shared/int_legs.yml
+@@ -19,9 +19,18 @@ models:
+             - result
+             - is_awarded_result
+             - is_table_shootout_win
++            - is_table_shootout
++            - counts_in_season
++            - counts_in_team_season
+       - dbt_utils.unique_combination_of_columns:
+           combination_of_columns: [fixture_sk, team_sk]
+     columns:
++      - name: counts_in_season
++        description: "{{ doc('counts_in_season') }}"
++      - name: counts_in_team_season
++        description: "{{ doc('counts_in_team_season') }}"
++      - name: is_table_shootout
++        description: "{{ doc('is_table_shootout') }}"
+       - name: fixture_sk
+         description: "{{ doc('fixture_sk') }}"
+         tests:
+@@ -155,11 +164,25 @@ models:
+             - team_sk
+             - league_code
+             - entity_type
++            - counts_in_season
++            - counts_in_team_season
++            - counts_in_player_season
+             - league_sk
+             - season_sk
+       - dbt_utils.unique_combination_of_columns:
+           combination_of_columns: [fixture_sk, player_sk]
+     columns:
++      - name: counts_in_season
++        description: "{{ doc('counts_in_season') }}"
++      - name: counts_in_team_season
++        description: "{{ doc('counts_in_team_season') }} Here it is the player's team's leg's."
++      - name: counts_in_player_season
++        description: >
++          True where the match counts in the player's season totals and in the season his page
++          opens on. That is counts_in_team_season, or every match of a player-season that has no
++          played match (minutes above 0, or unknown) with counts_in_team_season. A player who
++          played only play-off matches in a league-season keeps that season, also when he sat
++          on the bench in league matches.
+       - name: fixture_sk
+         description: "{{ doc('fixture_sk') }}"
+         tests:
+diff --git a/dbt_project/models/4_intermediate/shared/int_legs__player_match.sql b/dbt_project/models/4_intermediate/shared/int_legs__player_match.sql
+index 225193d7..684bf444 100644
+--- a/dbt_project/models/4_intermediate/shared/int_legs__player_match.sql
++++ b/dbt_project/models/4_intermediate/shared/int_legs__player_match.sql
+@@ -3,7 +3,9 @@
+   cleaned counts, plus the competition's type/entity classification and the dimensions windows
+   need. Cross-competition and cross-type — the shared foundation every player performance
+   metric aggregates over, and the base_relation of every player formula in metric_catalogue.csv.
+-  Grain: (fixture_sk, player_sk).
++  counts_in_season and counts_in_team_season are the team leg's (int_legs__team_match).
++  counts_in_player_season: a player-season with no played leg (minutes > 0 or unknown) that
++  counts_in_team_season keeps all its legs. Grain: (fixture_sk, player_sk).
+ 
+   Restricted to finished matches (FT/AET/PEN) with a valid scoreline, matching the team leg.
+   Note: player stats have large coverage gaps (many competitions lack statistics_players),
+@@ -63,6 +65,15 @@ finished as (
+         status_short in ('FT', 'AET', 'PEN')
+         and goals_home is not null
+         and goals_away is not null
++),
++
++team_legs as (
++    select
++        fixture_sk,
++        team_sk,
++        counts_in_season,
++        counts_in_team_season
++    from {{ ref('int_legs__team_match') }}
+ )
+ 
+ select
+@@ -111,9 +122,19 @@ select
+     safe_cast(regexp_extract(f.round_name, r'(\d+)$') as int64) as round_order,
+     case when ps.team_sk = f.home_team_sk then f.away_team_sk else f.home_team_sk end
+         as opponent_team_sk,
+-    case when ps.team_sk = f.home_team_sk then 'home' else 'away' end as home_away
++    case when ps.team_sk = f.home_team_sk then 'home' else 'away' end as home_away,
++    coalesce(tm.counts_in_season, true) as counts_in_season,
++    coalesce(tm.counts_in_team_season, true) as counts_in_team_season,
++    coalesce(tm.counts_in_team_season, true)
++    or not logical_or(
++        coalesce(tm.counts_in_team_season, true) and (ps.minutes > 0 or ps.minutes is null)
++    ) over (
++        partition by ps.player_sk, f.season_sk
++    ) as counts_in_player_season
+ from player_roles as ps
+ inner join finished as f
+     on ps.fixture_sk = f.fixture_sk
+ left join competitions as reg
+     on ps.league_code = reg.league_code
++left join team_legs as tm
++    on ps.fixture_sk = tm.fixture_sk and ps.team_sk = tm.team_sk
+diff --git a/dbt_project/models/4_intermediate/shared/int_legs__team_match.sql b/dbt_project/models/4_intermediate/shared/int_legs__team_match.sql
+index 6752aa7f..bd58c6db 100644
+--- a/dbt_project/models/4_intermediate/shared/int_legs__team_match.sql
++++ b/dbt_project/models/4_intermediate/shared/int_legs__team_match.sql
+@@ -9,7 +9,10 @@
+   line, and `is_awarded_result` marks them.
+ 
+   Cross-competition and cross-type — the shared foundation every team performance metric
+-  aggregates over (a metric = a filter + aggregate of these rows). Grain: (fixture_sk, team_sk).
++  aggregates over (a metric = a filter + aggregate of these rows). counts_in_season is false only
++  for a domestic league match outside its league-table rounds (a play-off, a placement match),
++  which stays a match row and is left out of every season total. counts_in_team_season: a
++  team-season with no leg that counts_in_season keeps all its legs. Grain: (fixture_sk, team_sk).
+ #}
+ 
+ select
+@@ -29,6 +32,7 @@ select
+     t.result,
+     t.is_awarded_result,
+     t.is_table_shootout_win,
++    f.is_table_shootout,
+     t.shots_on_target,
+     t.shots,
+     t.shots_inside_box,
+@@ -52,7 +56,15 @@ select
+     t.goals_own,
+     t.goals_own_against,
+     reg.competition_type,
+-    reg.entity_type
++    reg.entity_type,
++    coalesce(reg.competition_type, '') != 'domestic_league'
++    or coalesce(f.round_stage_kind = 'table', false) as counts_in_season,
++    coalesce(reg.competition_type, '') != 'domestic_league'
++    or coalesce(f.round_stage_kind = 'table', false)
++    or not logical_or(
++        coalesce(reg.competition_type, '') != 'domestic_league'
++        or coalesce(f.round_stage_kind = 'table', false)
++    ) over (partition by t.team_sk, f.season_sk) as counts_in_team_season
+ from {{ ref('fct_fixture_team_stats') }} as t
+ inner join {{ ref('fct_fixture') }} as f
+     on t.fixture_sk = f.fixture_sk
+diff --git a/dbt_project/models/4_intermediate/shared/int_player__page_profile.sql b/dbt_project/models/4_intermediate/shared/int_player__page_profile.sql
+index e04fe04a..78efdad3 100644
+--- a/dbt_project/models/4_intermediate/shared/int_player__page_profile.sql
++++ b/dbt_project/models/4_intermediate/shared/int_player__page_profile.sql
+@@ -4,7 +4,8 @@
+ 
+   featured_season_sk is the most recent club season, a domestic league before a cup; a player with no
+   club football falls back to the most recent season of any kind. Two competitions of the same kind
+-  in one year go to the one with the latest match. position_group is the player's most frequent
++  in one year go to the one with the latest match. Both read the matches that count in the
++  player's season (counts_in_player_season). position_group is the player's most frequent
+   position that season, then the one of his latest match, then the code. position_role is that
+   season's midfield_role for a midfielder. current_club_team_sk is the club of the player's latest club match;
+   featured_team_sk the club of the latest match in the featured season's club competitions.
+@@ -35,6 +36,7 @@ seasons as (
+         entity_type,
+         max(kickoff_datetime) as last_match_at
+     from legs
++    where counts_in_player_season
+     group by player_sk, season_sk, league_code, season_api_year, competition_type, entity_type
+ ),
+ 
+@@ -69,7 +71,7 @@ featured_position as (
+     from legs as l
+     inner join featured as fe
+         on l.player_sk = fe.player_sk and l.season_sk = fe.featured_season_sk
+-    where l.position_code in ('G', 'D', 'M', 'F')
++    where l.position_code in ('G', 'D', 'M', 'F') and l.counts_in_player_season
+     group by l.player_sk, l.season_sk, l.position_code
+     qualify row_number() over (
+         partition by l.player_sk
+diff --git a/dbt_project/models/4_intermediate/shared/int_player_club_season__metrics.sql b/dbt_project/models/4_intermediate/shared/int_player_club_season__metrics.sql
+index deec1eee..0e060860 100644
+--- a/dbt_project/models/4_intermediate/shared/int_player_club_season__metrics.sql
++++ b/dbt_project/models/4_intermediate/shared/int_player_club_season__metrics.sql
+@@ -16,6 +16,7 @@
+ 
+ with legs as (
+     select * from {{ ref('int_legs__player_match') }}
++    where counts_in_player_season
+ ),
+ 
+ -- A team match with no player data at all: nobody knows who played or what they did, so every player
+@@ -27,7 +28,7 @@ team_seasons_without_player_data as (
+     from {{ ref('int_legs__team_match') }} as tm
+     left join {{ ref('int_legs__player_match') }} as tp
+         on tm.fixture_sk = tp.fixture_sk and tm.team_sk = tp.team_sk
+-    where not tm.is_awarded_result and tp.fixture_sk is null
++    where tm.counts_in_team_season and not tm.is_awarded_result and tp.fixture_sk is null
+ ),
+ 
+ window_rows as (
+diff --git a/dbt_project/models/4_intermediate/shared/int_player_page.yml b/dbt_project/models/4_intermediate/shared/int_player_page.yml
+index c873df5b..3a2277f9 100644
+--- a/dbt_project/models/4_intermediate/shared/int_player_page.yml
++++ b/dbt_project/models/4_intermediate/shared/int_player_page.yml
+@@ -165,6 +165,7 @@ models:
+     description: >
+       One row per player: the choices the Player page opens on. The featured season, the position,
+       the current club, the club of the featured season, the nation and which tabs the player has.
++      A player who only played matches that count in no season keeps his page and opens on them.
+       Grain: (player_sk).
+     config:
+       tags: ["intermediate", "football", "player"]
+@@ -291,8 +292,9 @@ models:
+   - name: int_player_window__metrics
+     description: >
+       A player's metrics over each window of the page, at any club, each by its metric_catalogue
+-      formula over the window's matches. A window holding a team match with no player data has
+-      blank metrics. Grain: (player_sk, window_type).
++      formula over the window's matches that count in the player-season (counts_in_player_season).
++      A window holding a team match with no player data has blank metrics. Grain:
++      (player_sk, window_type).
+     config:
+       tags: ["intermediate", "football", "player"]
+     tests:
+@@ -413,7 +415,8 @@ models:
+   - name: int_player_squad_window__metrics
+     description: >
+       Every player of each squad a Player page compares against, with their metrics for that team
+-      over the window, each by its metric_catalogue formula. A squad is a club over the club
++      over the window's matches that count (counts_in_player_season, and counts_in_team_season for
++      the team's matches), each by its metric_catalogue formula. A squad is a club over the club
+       competitions of a featured season, or a nation over its current competitions. Grain:
+       (squad_sk, player_sk).
+     config:
+diff --git a/dbt_project/models/4_intermediate/shared/int_player_profile__contribution.sql b/dbt_project/models/4_intermediate/shared/int_player_profile__contribution.sql
+index 850ae133..0c38cae1 100644
+--- a/dbt_project/models/4_intermediate/shared/int_player_profile__contribution.sql
++++ b/dbt_project/models/4_intermediate/shared/int_player_profile__contribution.sql
+@@ -28,6 +28,7 @@ with player_legs as (
+         goals,
+         assists
+     from {{ ref('int_legs__player_match') }}
++    where counts_in_player_season
+ ),
+ 
+ team_legs as (
+@@ -40,6 +41,7 @@ team_legs as (
+         goals,
+         is_awarded_result
+     from {{ ref('int_legs__team_match') }}
++    where counts_in_team_season
+ ),
+ 
+ -- A team match with no player data at all: nobody knows who played or what they did, so every player
+@@ -63,7 +65,7 @@ window_rows as (
+         tl.season_api_year,
+         uncovered.team_sk is null as window_is_complete
+     from player_legs as pl
+-    inner join team_legs as tl
++    inner join {{ ref('int_legs__team_match') }} as tl
+         on pl.fixture_sk = tl.fixture_sk and pl.team_sk = tl.team_sk
+     left join team_seasons_without_player_data as uncovered
+         on tl.team_sk = uncovered.team_sk and tl.season_sk = uncovered.season_sk
+diff --git a/dbt_project/models/4_intermediate/shared/int_player_season__team.sql b/dbt_project/models/4_intermediate/shared/int_player_season__team.sql
+index 6c67b11b..04d8e934 100644
+--- a/dbt_project/models/4_intermediate/shared/int_player_season__team.sql
++++ b/dbt_project/models/4_intermediate/shared/int_player_season__team.sql
+@@ -1,6 +1,6 @@
+ {#
+   GAP-16 — the player's team per competition-season: the club of their MOST RECENT finished match
+-  that season (chosen because it is deterministic and byte-stable, where the roster
++  that counts in that season (counts_in_player_season) (chosen because it is deterministic and byte-stable, where the roster
+   affiliation source has no transfer date so cannot give a stable "latest team that season").
+   is_current_team flags the single season-row holding the player's globally most-recent finished
+   match (their current club). dbt owns "which team is current"; the consumption layer never re-ranks.
+@@ -18,22 +18,26 @@ with legs as (
+         league_code,
+         season_api_year,
+         fixture_sk,
+-        kickoff_datetime
++        kickoff_datetime,
++        counts_in_player_season
+     from {{ ref('int_legs__player_match') }}
+ ),
+ 
+--- Club of the player's most recent finished match in each competition-season.
++-- Club of the player's most recent finished match that counts in each competition-season; the
++-- season's recency is its latest match of any kind.
+ season_team as (
+     select
+         player_sk,
+         league_code,
+         season_api_year,
+         team_sk,
+-        kickoff_datetime as last_match_kickoff
++        max(kickoff_datetime) over (
++            partition by player_sk, league_code, season_api_year
++        ) as last_match_kickoff
+     from legs
+     qualify row_number() over (
+         partition by player_sk, league_code, season_api_year
+-        order by kickoff_datetime desc, fixture_sk desc
++        order by counts_in_player_season desc, kickoff_datetime desc, fixture_sk desc
+     ) = 1
+ ),
+ 
+diff --git a/dbt_project/models/4_intermediate/shared/int_player_season__team.yml b/dbt_project/models/4_intermediate/shared/int_player_season__team.yml
+index 22f3e405..4f3833af 100644
+--- a/dbt_project/models/4_intermediate/shared/int_player_season__team.yml
++++ b/dbt_project/models/4_intermediate/shared/int_player_season__team.yml
+@@ -37,7 +37,7 @@ models:
+       - name: season_api_year
+         description: "{{ doc('season_api_year') }}"
+       - name: team_sk
+-        description: "{{ doc('team_sk') }} Here it is the club of the player's most recent finished match that competition-season."
++        description: "{{ doc('team_sk') }} Here it is the club of the player's most recent finished match that counts in that competition-season (counts_in_player_season)."
+         tests:
+           - relationships:
+               to: ref('dim_team')
+diff --git a/dbt_project/models/4_intermediate/shared/int_player_season_position__metrics.sql b/dbt_project/models/4_intermediate/shared/int_player_season_position__metrics.sql
+index fb8e14ab..4e873211 100644
+--- a/dbt_project/models/4_intermediate/shared/int_player_season_position__metrics.sql
++++ b/dbt_project/models/4_intermediate/shared/int_player_season_position__metrics.sql
+@@ -19,6 +19,7 @@
+ 
+ with legs as (
+     select * from {{ ref('int_legs__player_match') }}
++    where counts_in_player_season
+ ),
+ 
+ -- A team match with no player data at all: nobody knows who played or what they did, so every player
+@@ -30,7 +31,7 @@ team_seasons_without_player_data as (
+     from {{ ref('int_legs__team_match') }} as tm
+     left join {{ ref('int_legs__player_match') }} as tp
+         on tm.fixture_sk = tp.fixture_sk and tm.team_sk = tp.team_sk
+-    where not tm.is_awarded_result and tp.fixture_sk is null
++    where tm.counts_in_team_season and not tm.is_awarded_result and tp.fixture_sk is null
+ ),
+ 
+ season_rows as (
+diff --git a/dbt_project/models/4_intermediate/shared/int_player_season_record.sql b/dbt_project/models/4_intermediate/shared/int_player_season_record.sql
+index 9d076498..dc42f117 100644
+--- a/dbt_project/models/4_intermediate/shared/int_player_season_record.sql
++++ b/dbt_project/models/4_intermediate/shared/int_player_season_record.sql
+@@ -22,7 +22,7 @@
+ 
+ with player_legs as (
+     select * from {{ ref('int_legs__player_match') }}
+-    where minutes > 0 or minutes is null
++    where counts_in_player_season and (minutes > 0 or minutes is null)
+ ),
+ 
+ -- A team match with no player data at all: nobody knows who played or what they did, so every running
+@@ -36,7 +36,7 @@ first_match_without_player_data as (
+     from {{ ref('int_legs__team_match') }} as tm
+     left join {{ ref('int_legs__player_match') }} as tp
+         on tm.fixture_sk = tp.fixture_sk and tm.team_sk = tp.team_sk
+-    where not tm.is_awarded_result and tp.fixture_sk is null
++    where tm.counts_in_team_season and not tm.is_awarded_result and tp.fixture_sk is null
+     group by tm.team_sk, tm.league_code, tm.season_api_year
+ ),
+ 
+diff --git a/dbt_project/models/4_intermediate/shared/int_player_squad_window__metrics.sql b/dbt_project/models/4_intermediate/shared/int_player_squad_window__metrics.sql
+index d5cc88e7..550fd88c 100644
+--- a/dbt_project/models/4_intermediate/shared/int_player_squad_window__metrics.sql
++++ b/dbt_project/models/4_intermediate/shared/int_player_squad_window__metrics.sql
+@@ -69,7 +69,7 @@ squad_totals as (
+         logical_and(u.team_sk is null) as window_is_complete
+     from squad_seasons as s
+     left join {{ ref('int_legs__team_match') }} as tm
+-        on s.team_sk = tm.team_sk and s.season_sk = tm.season_sk
++        on s.team_sk = tm.team_sk and s.season_sk = tm.season_sk and tm.counts_in_team_season
+     left join without_player_data as u
+         on s.team_sk = u.team_sk and s.season_sk = u.season_sk
+     group by s.squad_sk
+@@ -91,7 +91,7 @@ window_rows as (
+         t.window_is_complete
+     from squad_seasons as s
+     inner join {{ ref('int_legs__player_match') }} as legs
+-        on s.team_sk = legs.team_sk and s.season_sk = legs.season_sk
++        on s.team_sk = legs.team_sk and s.season_sk = legs.season_sk and legs.counts_in_player_season
+     inner join squad_totals as t
+         on s.squad_sk = t.squad_sk
+ ),
+diff --git a/dbt_project/models/4_intermediate/shared/int_player_window__metrics.sql b/dbt_project/models/4_intermediate/shared/int_player_window__metrics.sql
+index 4652af00..c628bfb5 100644
+--- a/dbt_project/models/4_intermediate/shared/int_player_window__metrics.sql
++++ b/dbt_project/models/4_intermediate/shared/int_player_window__metrics.sql
+@@ -22,6 +22,7 @@ window_legs as (
+             w.player_sk = legs.player_sk
+             and w.season_sk = legs.season_sk
+             and (w.team_sk is null or w.team_sk = legs.team_sk)
++            and legs.counts_in_player_season
+ ),
+ 
+ without_player_data as (
+diff --git a/dbt_project/models/4_intermediate/shared/int_team__featured_season.sql b/dbt_project/models/4_intermediate/shared/int_team__featured_season.sql
+index 6ef3cfdf..9b364435 100644
+--- a/dbt_project/models/4_intermediate/shared/int_team__featured_season.sql
++++ b/dbt_project/models/4_intermediate/shared/int_team__featured_season.sql
+@@ -23,6 +23,7 @@ latest_matches as (
+         season_sk,
+         max(kickoff_datetime) as latest_match_at
+     from {{ ref('int_legs__team_match') }}
++    where counts_in_team_season
+     group by team_sk, season_sk
+ ),
+ 
+diff --git a/dbt_project/models/4_intermediate/shared/int_team_profile.yml b/dbt_project/models/4_intermediate/shared/int_team_profile.yml
+index e50edce9..203f22b2 100644
+--- a/dbt_project/models/4_intermediate/shared/int_team_profile.yml
++++ b/dbt_project/models/4_intermediate/shared/int_team_profile.yml
+@@ -55,7 +55,8 @@ models:
+   - name: int_team__featured_season
+     description: >
+       The season a team's page opens on: its most recent domestic league season, or, for a team
+-      with no league season, its most recent season of any type. Grain: (team_sk).
++      with no league season, its most recent season of any type. A season's recency is its latest
++      match that counts in the team-season (counts_in_team_season). Grain: (team_sk).
+     config:
+       tags: ["intermediate", "football", "team"]
+     tests:
+@@ -88,8 +89,9 @@ models:
+     description: >
+       A team's metrics over each season window of its page, each by its metric_catalogue formula
+       over the window's matches. this_season is every club competition of the featured season,
+-      last_season every one of the season before, by the Player page's season rule. A national team
+-      has no club window and no row. Grain: (team_sk, window_type).
++      last_season every one of the season before, by the Player page's season rule. Only matches
++      that count in the team-season (counts_in_team_season). A national team has no club window and
++      no row. Grain: (team_sk, window_type).
+     config:
+       tags: ["intermediate", "football", "team"]
+     tests:
+diff --git a/dbt_project/models/4_intermediate/shared/int_team_profile__streaks.sql b/dbt_project/models/4_intermediate/shared/int_team_profile__streaks.sql
+index 8c2e9f0c..87ced838 100644
+--- a/dbt_project/models/4_intermediate/shared/int_team_profile__streaks.sql
++++ b/dbt_project/models/4_intermediate/shared/int_team_profile__streaks.sql
+@@ -25,6 +25,7 @@ with legs as (
+         goals,
+         goals_against
+     from {{ ref('int_legs__team_match') }}
++    where counts_in_team_season
+ ),
+ 
+ ranked as (
+diff --git a/dbt_project/models/4_intermediate/shared/int_team_season__biggest_results.sql b/dbt_project/models/4_intermediate/shared/int_team_season__biggest_results.sql
+index b2e0c22b..0349b042 100644
+--- a/dbt_project/models/4_intermediate/shared/int_team_season__biggest_results.sql
++++ b/dbt_project/models/4_intermediate/shared/int_team_season__biggest_results.sql
+@@ -20,6 +20,7 @@ with legs as (
+         goals_against,
+         result
+     from {{ ref('int_legs__team_match') }}
++    where counts_in_team_season
+ ),
+ 
+ teams as (
+diff --git a/dbt_project/models/4_intermediate/shared/int_team_season__longest_runs.sql b/dbt_project/models/4_intermediate/shared/int_team_season__longest_runs.sql
+index ea49cf70..6f2bb5ef 100644
+--- a/dbt_project/models/4_intermediate/shared/int_team_season__longest_runs.sql
++++ b/dbt_project/models/4_intermediate/shared/int_team_season__longest_runs.sql
+@@ -18,6 +18,7 @@ with legs as (
+         kickoff_datetime,
+         result
+     from {{ ref('int_legs__team_match') }}
++    where counts_in_team_season
+ ),
+ 
+ ordered_legs as (
+diff --git a/dbt_project/models/4_intermediate/shared/int_team_season_record.sql b/dbt_project/models/4_intermediate/shared/int_team_season_record.sql
+index 4f00fd5b..ec460808 100644
+--- a/dbt_project/models/4_intermediate/shared/int_team_season_record.sql
++++ b/dbt_project/models/4_intermediate/shared/int_team_season_record.sql
+@@ -6,7 +6,9 @@
+   int_team_season__metrics is the final matchday. The complement to the form window
+   (int_team_momentum_window): this answers "what have they done in this competition this season?".
+ 
+-  Grain: (team_sk, league_code, season_api_year, fixture_sk).
++  Grain: (team_sk, league_code, season_api_year, fixture_sk). Only matches that count in the
++  team-season (counts_in_team_season): a domestic league's play-off and placement matches are left
++  out, unless the team-season has no other match.
+ 
+   Ordered by kickoff. Carries round_order (the matchday number parsed from round_name)
+   and match_number (the team's Nth match that season).
+@@ -21,6 +23,7 @@
+ 
+ with team_legs as (
+     select * from {{ ref('int_legs__team_match') }}
++    where counts_in_team_season
+ ),
+ 
+ player_legs as (
+diff --git a/dbt_project/models/4_intermediate/shared/int_team_season_records.yml b/dbt_project/models/4_intermediate/shared/int_team_season_records.yml
+index e79da7ad..322a5770 100644
+--- a/dbt_project/models/4_intermediate/shared/int_team_season_records.yml
++++ b/dbt_project/models/4_intermediate/shared/int_team_season_records.yml
+@@ -48,7 +48,8 @@ models:
+       Each team's biggest win and heaviest defeat in a season across every competition it played:
+       the finished match with the widest margin, a tie going to the match with more goals, then the
+       earlier kickoff, then the fixture id. A shoot-out after a level score has no margin, so it is
+-      neither. Grain: (team_sk, season_api_year).
++      neither. Only matches that count in their team-season (counts_in_team_season). Grain:
++      (team_sk, season_api_year).
+     config:
+       tags: ["intermediate", "football", "team_season"]
+     tests:
+diff --git a/dbt_project/models/4_intermediate/shared/int_team_window__metrics.sql b/dbt_project/models/4_intermediate/shared/int_team_window__metrics.sql
+index 994a6265..b9e7fd02 100644
+--- a/dbt_project/models/4_intermediate/shared/int_team_window__metrics.sql
++++ b/dbt_project/models/4_intermediate/shared/int_team_window__metrics.sql
+@@ -38,6 +38,7 @@ window_rows as (
+         on
+             w.team_sk = legs.team_sk
+             and w.season_sk = legs.season_sk
++            and legs.counts_in_team_season
+     left join {{ ref('int_legs__team_from_players') }} as p
+         on
+             legs.fixture_sk = p.fixture_sk
+diff --git a/dbt_project/models/5_marts/shared/mart_competition_research_list.sql b/dbt_project/models/5_marts/shared/mart_competition_research_list.sql
+index 22ff679b..6e5daff3 100644
+--- a/dbt_project/models/5_marts/shared/mart_competition_research_list.sql
++++ b/dbt_project/models/5_marts/shared/mart_competition_research_list.sql
+@@ -27,8 +27,8 @@
+     (base_apif__fixture_lines_without_key). No seed fixes the row (seed none); a fetch that carries
+     the team id removes it;
+   - team_season_off_standings: a team-season's results disagree with the provider's standings
+-    (counts_withheld), so every value of the team-season is blank. One row per finished match of the
+-    team-season: the results or the standings are wrong and nothing says which, and no seed fixes it
++    (counts_withheld), so every value of the team-season is blank. One row per finished match that
++    counts in the team-season (counts_in_season): the results or the standings are wrong and nothing says which, and no seed fixes it
+     (seed none); a result in fixture_result_corrections or a points deduction in
+     standings_points_adjustments can settle it. team_sk is the team of the team-season;
+   - correction_no_longer_needed: the provider's own data now carries the row's corrected values
+diff --git a/dbt_project/models/5_marts/shared/mart_competition_season_summary.sql b/dbt_project/models/5_marts/shared/mart_competition_season_summary.sql
+index abfe6178..40d453d0 100644
+--- a/dbt_project/models/5_marts/shared/mart_competition_season_summary.sql
++++ b/dbt_project/models/5_marts/shared/mart_competition_season_summary.sql
+@@ -5,7 +5,8 @@
+   longest unbeaten and winless runs of the season with the teams that hold them.
+ 
+   Built over the finished legs of int_legs__team_match (the one definition of a finished match,
+-  both scores known), so every count here reconciles with the team-season rollups. These are
++  both scores known) that count in the season, so every count here reconciles with the
++  team-season rollups. These are
+   tallies of match results at competition grain, not catalogue metrics: no team or player is
+   being measured, and a page renders them as facts of the season next to the table.
+ 
+@@ -40,6 +41,7 @@ with legs as (
+         competition_type,
+         entity_type
+     from {{ ref('int_legs__team_match') }}
++    where counts_in_season
+ ),
+ 
+ -- One row per finished match, seen from the home side.
+diff --git a/dbt_project/models/5_marts/shared/mart_player_index.sql b/dbt_project/models/5_marts/shared/mart_player_index.sql
+index b1338501..b3fc3ad2 100644
+--- a/dbt_project/models/5_marts/shared/mart_player_index.sql
++++ b/dbt_project/models/5_marts/shared/mart_player_index.sql
+@@ -71,6 +71,7 @@ club_minutes as (
+         on
+             p.player_sk = l.player_sk
+             and w.season_sk = l.season_sk
++            and l.counts_in_player_season
+     group by p.player_sk
+ ),
+ 
+diff --git a/dbt_project/models/5_marts/shared/mart_player_profile.sql b/dbt_project/models/5_marts/shared/mart_player_profile.sql
+index 5d885b0c..b44f083c 100644
+--- a/dbt_project/models/5_marts/shared/mart_player_profile.sql
++++ b/dbt_project/models/5_marts/shared/mart_player_profile.sql
+@@ -30,20 +30,16 @@ players as (
+     from {{ ref('dim_player') }}
+ ),
+ 
+--- Most-frequent position that season (role badge); nulls excluded. On a tie, the position of
+--- the most recent match, then the code.
++-- Most-frequent position over the season's matches that count (role badge); nulls excluded. On a
++-- tie, the position of the most recent match, then the code.
+ positions as (
+     select
+-        s.player_sk,
+-        f.season_sk,
+-        s.position_code,
+-        f.kickoff_datetime
+-    from {{ ref('fct_fixture_player_stats') }} as s
+-    inner join {{ ref('fct_fixture') }} as f
+-        on s.fixture_sk = f.fixture_sk
+-    where
+-        f.status_short in ('FT', 'AET', 'PEN')
+-        and s.position_code is not null
++        player_sk,
++        season_sk,
++        position_code,
++        kickoff_datetime
++    from {{ ref('int_legs__player_match') }}
++    where counts_in_player_season and position_code is not null
+ ),
+ 
+ modal_position as (
+diff --git a/dbt_project/models/5_marts/shared/mart_player_season_record.sql b/dbt_project/models/5_marts/shared/mart_player_season_record.sql
+index cf2b75db..e2baaf5f 100644
+--- a/dbt_project/models/5_marts/shared/mart_player_season_record.sql
++++ b/dbt_project/models/5_marts/shared/mart_player_season_record.sql
+@@ -173,6 +173,7 @@ team_matches as (
+         season_api_year,
+         count(distinct if(not is_awarded_result, fixture_sk, null)) as team_matches
+     from {{ ref('int_legs__team_match') }}
++    where counts_in_team_season
+     group by team_sk, league_code, season_api_year
+ ),
+ 
+diff --git a/dbt_project/models/docs/shared_columns.md b/dbt_project/models/docs/shared_columns.md
+index 00b1413f..b482ad4d 100644
+--- a/dbt_project/models/docs/shared_columns.md
++++ b/dbt_project/models/docs/shared_columns.md
+@@ -211,6 +211,24 @@ team by then.
+ {% enddocs %}
+ 
+ 
++{% docs counts_in_season %}
++True where the match counts in the season totals of its competition. Every match of a cup or a
++tournament counts. A domestic league match counts only in a league-table round. A relegation
++play-off or a placement match is false, and stays in every match list and in the form window.
++{% enddocs %}
++
++{% docs counts_in_team_season %}
++True where the match counts in its team-season's totals. That is counts_in_season, or every match
++of a team-season that has no match with counts_in_season. A club that played only play-off matches
++in a league-season keeps that season.
++{% enddocs %}
++
++{% docs is_table_shootout %}
++True where a shoot-out decided a match in a round played for a table. The shoot-out winner then gets
++2 points instead of 1. A shoot-out in a cup or play-off round is false. The match stays a draw in
++our counts; some providers' tables count it as won by one goal by the shoot-out winner.
++{% enddocs %}
++
+ {% docs is_table_shootout_win %}
+ True where the team won a shoot-out after a drawn match in a league table round. Such a win gives
+ the team 2 points instead of 1. A shoot-out in a cup or play-off round is false.
+diff --git a/dbt_project/seeds/round_names.csv b/dbt_project/seeds/round_names.csv
+index 96262bad..a52c7f4a 100644
+--- a/dbt_project/seeds/round_names.csv
++++ b/dbt_project/seeds/round_names.csv
+@@ -104,3 +104,5 @@ KL1,,146,^championship group - (\d+)$,roundVlChampionshipMatchday,Championship g
+ KL1,,147,^relegation group - (\d+)$,roundVlRelegationMatchday,Relegation group · Matchday {n},(\d+)$,,table
+ CDF,2026,144,^1/128-finals$,roundSeventhRound,Seventh round,,,knockout
+ CDF,2026,145,^round of 128$,roundEighthRound,Eighth round,,,knockout
++,,150,^(1st|2nd) phase - (\d+)$,,,,,table
++,,151,^(championship|relegation|conference league play-off|conference league) (round|group) - (\d+)$,,,,,table
+diff --git a/dbt_project/seeds/schema.yml b/dbt_project/seeds/schema.yml
+index c6528e0b..d9ce3755 100644
+--- a/dbt_project/seeds/schema.yml
++++ b/dbt_project/seeds/schema.yml
+@@ -208,7 +208,7 @@ seeds:
+       - name: pattern
+         description: A BigQuery regular expression matched against the whole lower-cased, trimmed round text.
+       - name: label_i18n_key
+-        description: "The copy key the round is named by on a page. Empty on a competition row for a cup round whose name follows each season's format: such a round shows no name until its season's row is added, and assert_every_round_text_resolves reports it."
++        description: "The copy key the round is named by on a page. Empty on a competition row for a cup round whose name follows each season's format: such a round shows no name until its season's row is added, and assert_every_round_text_resolves reports it. Empty also on a general row that sets only a round's stage kind."
+       - name: label_en
+         description: The name in English, for a reader of the seed; the site's copy is in strings.ts.
+       - name: n_regex
+diff --git a/dbt_project/tests/assert_competition_season_summary_is_consistent.sql b/dbt_project/tests/assert_competition_season_summary_is_consistent.sql
+index cac189ec..d48f537e 100644
+--- a/dbt_project/tests/assert_competition_season_summary_is_consistent.sql
++++ b/dbt_project/tests/assert_competition_season_summary_is_consistent.sql
+@@ -1,4 +1,5 @@
+--- mart_competition_season_summary reconciles with the finished matches it summarises: the two
++-- mart_competition_season_summary reconciles with the finished matches it summarises, a domestic
++-- league's league-table rounds only: the two
+ -- referenced fixtures are finished matches of that competition-season with the scores the row
+ -- repeats; the biggest margin is the largest margin among them and the most goals the largest
+ -- total; the season's match and goal counts equal the fixture fact's; no run is longer than the
+@@ -25,6 +26,13 @@ with finished as (
+         status_short in ('FT', 'AET', 'PEN', 'AWD', 'WO')
+         and goals_home is not null
+         and goals_away is not null
++        and (
++            coalesce(round_stage_kind = 'table', false)
++            or league_code not in (
++                select league_code from {{ ref('dim_league') }}
++                where competition_type = 'domestic_league'
++            )
++        )
+ ),
+ 
+ expected as (
+diff --git a/dbt_project/tests/assert_domestic_league_rounds_have_a_stage_kind.sql b/dbt_project/tests/assert_domestic_league_rounds_have_a_stage_kind.sql
+new file mode 100644
+index 00000000..6ccfb0c2
+--- /dev/null
++++ b/dbt_project/tests/assert_domestic_league_rounds_have_a_stage_kind.sql
+@@ -0,0 +1,19 @@
++-- Every round of a domestic league season with a finished match has a stage kind (round_names), in
++-- every season. A round with no kind counts in no season total and builds no tie: right for a
++-- play-off, wrong for a table round. The rows name each round a round_names row is missing for:
++-- the work list of the round-type merge request that follows.
++{{ config(store_failures = true, severity = 'warn') }}
++
++select
++    f.league_code,
++    f.season_api_year,
++    f.round_name,
++    count(*) as finished_matches
++from {{ ref('fct_fixture') }} as f
++inner join {{ ref('dim_league') }} as l
++    on f.league_code = l.league_code
++where
++    l.competition_type = 'domestic_league'
++    and f.is_finished
++    and f.round_stage_kind is null
++group by f.league_code, f.season_api_year, f.round_name
+diff --git a/dbt_project/tests/assert_every_player_with_a_match_has_a_profile.sql b/dbt_project/tests/assert_every_player_with_a_match_has_a_profile.sql
+new file mode 100644
+index 00000000..71b2b4cf
+--- /dev/null
++++ b/dbt_project/tests/assert_every_player_with_a_match_has_a_profile.sql
+@@ -0,0 +1,9 @@
++-- Every player with a match row has a profile row, so a season rule that leaves out some of his
++-- matches never takes his profile away. Returns the players without one.
++{{ config(store_failures = true, severity = 'error') }}
++
++select distinct legs.player_sk
++from {{ ref('int_legs__player_match') }} as legs
++left join {{ ref('mart_player_profile') }} as profile
++    on legs.player_sk = profile.player_sk
++where profile.player_sk is null
+diff --git a/dbt_project/tests/assert_played_midfielders_have_a_role.sql b/dbt_project/tests/assert_played_midfielders_have_a_role.sql
+index 88fbc757..1204816e 100644
+--- a/dbt_project/tests/assert_played_midfielders_have_a_role.sql
++++ b/dbt_project/tests/assert_played_midfielders_have_a_role.sql
+@@ -22,7 +22,7 @@ played_featured as (
+     from {{ ref('int_legs__player_match') }} as legs
+     inner join {{ ref('int_player__page_profile') }} as page
+         on legs.player_sk = page.player_sk and legs.season_sk = page.featured_season_sk
+-    where legs.position_code = 'M' and legs.minutes > 0
++    where legs.position_code = 'M' and legs.minutes > 0 and legs.counts_in_player_season
+ ),
+ 
+ page_players as (
+diff --git a/dbt_project/tests/assert_player_metrics_follow_catalogue_formula.sql b/dbt_project/tests/assert_player_metrics_follow_catalogue_formula.sql
+index 9e349618..440d2329 100644
+--- a/dbt_project/tests/assert_player_metrics_follow_catalogue_formula.sql
++++ b/dbt_project/tests/assert_player_metrics_follow_catalogue_formula.sql
+@@ -1,7 +1,9 @@
+ {#
+   Every player metric a surface computes equals its metric_catalogue formula, recomputed here from
+   int_legs__player_match over the surface's own window, under the rules in
+-  models/docs/metric_rules.md. The formula is read from the seed at run time, so a surface that
++  models/docs/metric_rules.md; a season or page-window surface counts the matches that count in
++  the player's season (counts_in_player_season), and a team match without player data blanks it
++  only when it counts in its team-season (counts_in_team_season). The formula is read from the seed at run time, so a surface that
+   drifts from the catalogue, or a catalogue change the surfaces did not follow, fails here. Floats
+   compare at a relative 1e-9.
+ 
+@@ -29,7 +31,7 @@
+ {% set surfaces = [
+     {'model': 'int_player_club_season__metrics', 'rows': 'club_season_rows',
+      'grain': ['player_sk', 'team_sk', 'season_sk'], 'windowed': false},
+-    {'model': 'int_player_season__metrics', 'rows': 'season_rows',
++    {'model': 'int_player_season__metrics', 'rows': 'player_season_rows',
+      'grain': ['player_sk', 'season_sk'], 'windowed': false},
+     {'model': 'int_player_season_position__metrics', 'rows': 'position_rows',
+      'grain': ['player_sk', 'season_sk', 'position_group'], 'windowed': false},
+@@ -103,21 +105,32 @@ team_matches_without_player_data as (
+         tm.season_sk,
+         tm.league_code,
+         tm.season_api_year,
+-        tm.kickoff_datetime
++        tm.kickoff_datetime,
++        tm.counts_in_team_season
+     from {{ ref('int_legs__team_match') }} as tm
+     left join {{ ref('int_legs__player_match') }} as tp
+         on tm.fixture_sk = tp.fixture_sk and tm.team_sk = tp.team_sk
+     where not tm.is_awarded_result and tp.fixture_sk is null
+ ),
+ 
++season_legs as (
++    select * from legs
++    where counts_in_player_season
++),
++
++season_matches_without_player_data as (
++    select * from team_matches_without_player_data
++    where counts_in_team_season
++),
++
+ club_season_rows as (
+     select
+-        legs.*,
++        season_legs.*,
+         not exists (
+-            select 1 from team_matches_without_player_data as u
+-            where u.team_sk = legs.team_sk and u.season_sk = legs.season_sk
++            select 1 from season_matches_without_player_data as u
++            where u.team_sk = season_legs.team_sk and u.season_sk = season_legs.season_sk
+         ) as window_is_complete
+-    from legs
++    from season_legs
+ ),
+ 
+ season_rows as (
+@@ -127,6 +140,22 @@ season_rows as (
+     from club_season_rows
+ ),
+ 
++player_season_rows as (
++    select
++        * except (window_is_complete),
++        logical_and(window_is_complete) over (partition by player_sk, season_sk) as window_is_complete
++    from (
++        select
++            legs.*,
++            not exists (
++                select 1 from season_matches_without_player_data as u
++                where u.team_sk = legs.team_sk and u.season_sk = legs.season_sk
++            ) as window_is_complete
++        from legs
++        where legs.counts_in_player_season
++    )
++),
++
+ -- A midfielder's matches sit in his season role's pool, MID without one.
+ position_rows as (
+     select
+@@ -163,28 +192,29 @@ momentum_rows as (
+ 
+ record_rows as (
+     select
+-        legs.*,
++        season_legs.*,
+         not exists (
+-            select 1 from team_matches_without_player_data as u
++            select 1 from season_matches_without_player_data as u
+             where
+-                u.team_sk = legs.team_sk and u.league_code = legs.league_code
+-                and u.season_api_year = legs.season_api_year and u.kickoff_datetime <= legs.kickoff_datetime
++                u.team_sk = season_legs.team_sk and u.league_code = season_legs.league_code
++                and u.season_api_year = season_legs.season_api_year
++                and u.kickoff_datetime <= season_legs.kickoff_datetime
+         ) as window_is_complete
+-    from legs
+-    where legs.minutes > 0 or legs.minutes is null
++    from season_legs
++    where season_legs.minutes > 0 or season_legs.minutes is null
+ ),
+ 
+ contribution_rows as (
+     select
+-        legs.* except (season_sk),
++        season_legs.* except (season_sk),
+         tm.season_sk,
+         not exists (
+-            select 1 from team_matches_without_player_data as u
+-            where u.team_sk = legs.team_sk and u.season_sk = tm.season_sk
++            select 1 from season_matches_without_player_data as u
++            where u.team_sk = season_legs.team_sk and u.season_sk = tm.season_sk
+         ) as window_is_complete
+-    from legs
++    from season_legs
+     inner join {{ ref('int_legs__team_match') }} as tm
+-        on legs.fixture_sk = tm.fixture_sk and legs.team_sk = tm.team_sk
++        on season_legs.fixture_sk = tm.fixture_sk and season_legs.team_sk = tm.team_sk
+ ),
+ 
+ match_rows as (
+@@ -208,6 +238,7 @@ page_window_legs as (
+             w.player_sk = legs.player_sk
+             and w.season_sk = legs.season_sk
+             and (w.team_sk is null or w.team_sk = legs.team_sk)
++            and legs.counts_in_player_season
+ ),
+ 
+ page_window_gaps as (
+@@ -217,7 +248,7 @@ page_window_gaps as (
+     from page_window_legs as l
+     inner join page_window_seasons as w
+         on l.player_sk = w.player_sk and l.window_type = w.window_type
+-    inner join team_matches_without_player_data as u
++    inner join season_matches_without_player_data as u
+         on l.team_sk = u.team_sk and w.season_sk = u.season_sk
+ ),
+ 
+@@ -262,7 +293,7 @@ squad_seasons as (
+ squad_gaps as (
+     select distinct s.squad_sk
+     from squad_seasons as s
+-    inner join team_matches_without_player_data as u
++    inner join season_matches_without_player_data as u
+         on s.team_sk = u.team_sk and s.season_sk = u.season_sk
+ ),
+ 
+@@ -273,7 +304,7 @@ squad_window_rows as (
+         g.squad_sk is null as window_is_complete
+     from squad_seasons as s
+     inner join legs
+-        on s.team_sk = legs.team_sk and s.season_sk = legs.season_sk
++        on s.team_sk = legs.team_sk and s.season_sk = legs.season_sk and legs.counts_in_player_season
+     left join squad_gaps as g
+         on s.squad_sk = g.squad_sk
+ ),
+diff --git a/dbt_project/tests/assert_player_page_blocks_follow_the_rule.sql b/dbt_project/tests/assert_player_page_blocks_follow_the_rule.sql
+index 7cf777f7..8a523202 100644
+--- a/dbt_project/tests/assert_player_page_blocks_follow_the_rule.sql
++++ b/dbt_project/tests/assert_player_page_blocks_follow_the_rule.sql
+@@ -128,7 +128,7 @@ window_minutes as (
+     inner join {{ ref('int_competition_season__club_windows') }} as w
+         on p.featured_season_sk = w.anchor_season_sk
+     inner join {{ ref('int_legs__player_match') }} as l
+-        on p.player_sk = l.player_sk and w.season_sk = l.season_sk
++        on p.player_sk = l.player_sk and w.season_sk = l.season_sk and l.counts_in_player_season
+     group by p.player_sk, w.window_type
+ ),
+ 
+diff --git a/dbt_project/tests/assert_player_page_choices_follow_the_rule.sql b/dbt_project/tests/assert_player_page_choices_follow_the_rule.sql
+index d5931a0d..5db1f835 100644
+--- a/dbt_project/tests/assert_player_page_choices_follow_the_rule.sql
++++ b/dbt_project/tests/assert_player_page_choices_follow_the_rule.sql
+@@ -63,6 +63,7 @@ player_seasons as (
+         if(competition_type = 'domestic_league', 0, 1) as type_rank,
+         max(kickoff_datetime) as last_match_at
+     from {{ ref('int_legs__player_match') }}
++    where counts_in_player_season
+     group by player_sk, season_sk, season_api_year, entity_type, competition_type
+ ),
+ 
+diff --git a/dbt_project/tests/assert_player_page_position_follows_the_rule.sql b/dbt_project/tests/assert_player_page_position_follows_the_rule.sql
+index 77a7a9ad..605f932d 100644
+--- a/dbt_project/tests/assert_player_page_position_follows_the_rule.sql
++++ b/dbt_project/tests/assert_player_page_position_follows_the_rule.sql
+@@ -22,7 +22,7 @@ code_counts as (
+     from {{ ref('int_legs__player_match') }} as legs
+     inner join page
+         on legs.player_sk = page.player_sk and legs.season_sk = page.featured_season_sk
+-    where legs.position_code in ('G', 'D', 'M', 'F')
++    where legs.position_code in ('G', 'D', 'M', 'F') and legs.counts_in_player_season
+     group by legs.player_sk, legs.position_code
+ ),
+ 
+diff --git a/dbt_project/tests/assert_player_page_windows.sql b/dbt_project/tests/assert_player_page_windows.sql
+index dc90bae7..c9acac9a 100644
+--- a/dbt_project/tests/assert_player_page_windows.sql
++++ b/dbt_project/tests/assert_player_page_windows.sql
+@@ -75,12 +75,14 @@ squad_under_floor as (
+ 
+ played_in_window as (
+     select
+-        player_sk,
+-        page_tab,
+-        countif(match_involvement = 'played') as played
+-    from {{ ref('mart_player_fixture_stats') }}
+-    where is_in_page_window
+-    group by player_sk, page_tab
++        s.player_sk,
++        s.page_tab,
++        countif(s.match_involvement = 'played' and l.counts_in_player_season) as played
++    from {{ ref('mart_player_fixture_stats') }} as s
++    left join {{ ref('int_legs__player_match') }} as l
++        on s.fixture_sk = l.fixture_sk and s.player_sk = l.player_sk
++    where s.is_in_page_window
++    group by s.player_sk, s.page_tab
+ ),
+ 
+ played_differs_from_card as (
+diff --git a/dbt_project/tests/assert_player_position_follows_the_rule.sql b/dbt_project/tests/assert_player_position_follows_the_rule.sql
+index 0c182f6b..1950506e 100644
+--- a/dbt_project/tests/assert_player_position_follows_the_rule.sql
++++ b/dbt_project/tests/assert_player_position_follows_the_rule.sql
+@@ -1,6 +1,7 @@
+ {#
+   A player's position is the one played most often, then the one from the most recent match, then
+-  the code. This recomputes it where a model picks one: the season on mart_player_profile, the
++  the code. This recomputes it where a model picks one: the season on mart_player_profile (the
++  matches that count in the player's season, counts_in_player_season), the
+   season to date on int_player_season_record (its last row), and the form window on
+   int_player_momentum__metrics. A position is the rule's pick when no other position beats it.
+   Each failing row is a picked position that differs from the rule's.
+@@ -9,18 +10,14 @@
+ 
+ with profile_positions as (
+     select
+-        s.player_sk,
+-        f.season_sk,
+-        s.position_code,
++        player_sk,
++        season_sk,
++        position_code,
+         count(*) as legs,
+-        max(f.kickoff_datetime) as last_kickoff
+-    from {{ ref('fct_fixture_player_stats') }} as s
+-    inner join {{ ref('fct_fixture') }} as f
+-        on s.fixture_sk = f.fixture_sk
+-    where
+-        f.status_short in ('FT', 'AET', 'PEN')
+-        and s.position_code is not null
+-    group by s.player_sk, f.season_sk, s.position_code
++        max(kickoff_datetime) as last_kickoff
++    from {{ ref('int_legs__player_match') }}
++    where counts_in_player_season and position_code is not null
++    group by player_sk, season_sk, position_code
+ ),
+ 
+ profile_expected as (
+@@ -79,7 +76,8 @@ season_positions as (
+                 or (l.kickoff_datetime = r.kickoff_datetime and l.fixture_sk <= r.fixture_sk)
+             )
+     where
+-        (l.minutes > 0 or l.minutes is null)
++        l.counts_in_player_season
++        and (l.minutes > 0 or l.minutes is null)
+         and l.position_code is not null
+     group by l.team_sk, l.player_sk, l.league_code, l.season_api_year, l.position_code
+ ),
+diff --git a/dbt_project/tests/assert_player_season_midfield_role_assumed_only_without_evidence.sql b/dbt_project/tests/assert_player_season_midfield_role_assumed_only_without_evidence.sql
+index d9d25be2..2b724750 100644
+--- a/dbt_project/tests/assert_player_season_midfield_role_assumed_only_without_evidence.sql
++++ b/dbt_project/tests/assert_player_season_midfield_role_assumed_only_without_evidence.sql
+@@ -1,6 +1,6 @@
+ {#
+   A season midfield_role is assumed only for a player no counted match gives a role, in any season.
+-  A match counts when its team sheet is confirmed or researched, or for a starter whose sheet failed
++  A match counts when it counts in the player's season (counts_in_player_season) and its team sheet is confirmed or researched, or for a starter whose sheet failed
+   only the substitutions or squad_lists checks. Returns the assumed player-seasons that have one.
+ #}
+ 
+@@ -13,7 +13,8 @@ with evidence as (
+             and legs.team_sk = lineups.team_sk
+             and legs.player_sk = lineups.player_sk
+     where
+-        lineups.midfield_role is not null
++        legs.counts_in_player_season
++        and lineups.midfield_role is not null
+         and (
+             lineups.lineup_state in ('confirmed', 'researched')
+             or (
+diff --git a/dbt_project/tests/assert_player_season_midfield_role_is_most_frequent.sql b/dbt_project/tests/assert_player_season_midfield_role_is_most_frequent.sql
+index 4cdf9a19..80e3946f 100644
+--- a/dbt_project/tests/assert_player_season_midfield_role_is_most_frequent.sql
++++ b/dbt_project/tests/assert_player_season_midfield_role_is_most_frequent.sql
+@@ -3,18 +3,23 @@
+   whose sheet counts, then the role of his latest match, then the code. Without one, it is his most
+   frequent role over his matches in every other season, a tie going to the nearest season, then the
+   earlier. Without either, a player who played as a midfielder that season is CM, assumed.
+-  midfield_role_from names which. Recomputed here from the line-ups and the player's matches;
+-  returns the player-seasons that disagree.
++  midfield_role_from names which. Recomputed here from the line-ups and the player's matches that
++  count in the player's season (counts_in_player_season); returns the player-seasons that disagree.
+ #}
+ 
+-with counted as (
++with season_legs as (
++    select * from {{ ref('int_legs__player_match') }}
++    where counts_in_player_season
++),
++
++counted as (
+     select
+         legs.player_sk,
+         legs.season_sk,
+         legs.season_api_year,
+         legs.kickoff_datetime,
+         lineups.midfield_role
+-    from {{ ref('int_legs__player_match') }} as legs
++    from season_legs as legs
+     inner join {{ ref('fct_fixture_lineup') }} as lineups
+         on
+             legs.fixture_sk = lineups.fixture_sk
+@@ -62,7 +67,7 @@ seasons as (
+         player_sk,
+         season_sk,
+         season_api_year
+-    from {{ ref('int_legs__player_match') }}
++    from season_legs
+ ),
+ 
+ other_counts as (
+@@ -118,7 +123,7 @@ played_midfield as (
+     select distinct
+         player_sk,
+         season_sk
+-    from {{ ref('int_legs__player_match') }}
++    from season_legs
+     where position_code = 'M' and minutes > 0
+ )
+ 
+diff --git a/dbt_project/tests/assert_player_season_record_board_ranks.sql b/dbt_project/tests/assert_player_season_record_board_ranks.sql
+index 52e0ea46..f6bd1e1d 100644
+--- a/dbt_project/tests/assert_player_season_record_board_ranks.sql
++++ b/dbt_project/tests/assert_player_season_record_board_ranks.sql
+@@ -10,6 +10,7 @@ with played as (
+         season_api_year,
+         countif(not is_awarded_result) as team_matches
+     from {{ ref('int_legs__team_match') }}
++    where counts_in_team_season
+     group by team_sk, league_code, season_api_year
+ ),
+ 
+diff --git a/dbt_project/tests/assert_player_season_record_window_follows_team_matches.sql b/dbt_project/tests/assert_player_season_record_window_follows_team_matches.sql
+index 3b53bb16..ac705d6d 100644
+--- a/dbt_project/tests/assert_player_season_record_window_follows_team_matches.sql
++++ b/dbt_project/tests/assert_player_season_record_window_follows_team_matches.sql
+@@ -1,5 +1,5 @@
+ -- A side shows the previous season only before its team has played the fixture's competition this
+--- season, awarded results not counted; once it has, the side shows this season or nothing. One row
++-- season, awarded results and matches outside the team-season totals (counts_in_team_season) not counted; once it has, the side shows this season or nothing. One row
+ -- per side that shows the previous season although its team has played.
+ with played as (
+     select distinct
+@@ -7,7 +7,7 @@ with played as (
+         league_code,
+         season_api_year
+     from {{ ref('int_legs__team_match') }}
+-    where not is_awarded_result
++    where counts_in_team_season and not is_awarded_result
+ ),
+ 
+ previous_season_sides as (
+diff --git a/dbt_project/tests/assert_season_totals_count_only_counting_legs.sql b/dbt_project/tests/assert_season_totals_count_only_counting_legs.sql
+new file mode 100644
+index 00000000..18a10a51
+--- /dev/null
++++ b/dbt_project/tests/assert_season_totals_count_only_counting_legs.sql
+@@ -0,0 +1,123 @@
++{#
++  A season total counts only the matches that count in its season: a team's those with
++  counts_in_team_season, a player's those with counts_in_player_season. A domestic league's
++  play-off or placement match stays a match row and counts in no season total, unless its
++  team-season or player-season has no other match (docs/metrics_context_model.md section 4).
++  Returns every season-record row and biggest win or heaviest defeat of a match that does not
++  count, and every shown team-season
++  games count, player-season appearance count and club-season appearance count that differs from
++  the count of its counting matches.
++#}
++{{ config(store_failures = true, severity = 'error') }}
++
++with team_legs as (
++    select
++        team_sk,
++        season_sk,
++        count(*) as matches
++    from {{ ref('int_legs__team_match') }}
++    where counts_in_team_season
++    group by team_sk, season_sk
++),
++
++player_legs as (
++    select
++        player_sk,
++        team_sk,
++        season_sk,
++        countif(minutes > 0) as appearances
++    from {{ ref('int_legs__player_match') }}
++    where counts_in_player_season
++    group by player_sk, team_sk, season_sk
++),
++
++player_season_legs as (
++    select
++        player_sk,
++        season_sk,
++        sum(appearances) as appearances
++    from player_legs
++    group by player_sk, season_sk
++)
++
++select
++    'int_team_season_record' as model_name,
++    r.team_sk,
++    cast(null as int64) as player_sk,
++    r.fixture_sk,
++    cast(null as int64) as shown,
++    cast(null as int64) as counted
++from {{ ref('int_team_season_record') }} as r
++inner join {{ ref('int_legs__team_match') }} as l
++    on r.fixture_sk = l.fixture_sk and r.team_sk = l.team_sk
++where not l.counts_in_team_season
++union all
++select
++    'int_player_season_record',
++    r.team_sk,
++    r.player_sk,
++    r.fixture_sk,
++    null,
++    null
++from {{ ref('int_player_season_record') }} as r
++inner join {{ ref('int_legs__player_match') }} as l
++    on r.fixture_sk = l.fixture_sk and r.player_sk = l.player_sk
++where not l.counts_in_player_season
++union all
++select
++    'int_team_season__metrics',
++    m.team_sk,
++    null,
++    null,
++    m.season_games_played,
++    l.matches
++from {{ ref('int_team_season__metrics') }} as m
++left join team_legs as l
++    on m.team_sk = l.team_sk and m.season_sk = l.season_sk
++where not m.counts_withheld and m.season_games_played is distinct from l.matches
++union all
++select
++    'int_player_season__metrics',
++    null,
++    m.player_sk,
++    null,
++    m.appearances,
++    l.appearances
++from {{ ref('int_player_season__metrics') }} as m
++left join player_season_legs as l
++    on m.player_sk = l.player_sk and m.season_sk = l.season_sk
++where m.appearances is not null and m.appearances is distinct from l.appearances
++union all
++select
++    'int_player_club_season__metrics',
++    m.team_sk,
++    m.player_sk,
++    null,
++    m.appearances,
++    l.appearances
++from {{ ref('int_player_club_season__metrics') }} as m
++left join player_legs as l
++    on m.player_sk = l.player_sk and m.team_sk = l.team_sk and m.season_sk = l.season_sk
++where m.appearances is not null and m.appearances is distinct from l.appearances
++union all
++select
++    'int_team_season__biggest_results',
++    b.team_sk,
++    null,
++    b.fixture_sk,
++    null,
++    null
++from (
++    select
++        team_sk,
++        biggest_win_fixture_sk as fixture_sk
++    from {{ ref('int_team_season__biggest_results') }}
++    union all
++    select
++        team_sk,
++        heaviest_defeat_fixture_sk
++    from {{ ref('int_team_season__biggest_results') }}
++) as b
++inner join {{ ref('int_legs__team_match') }} as l
++    on b.fixture_sk = l.fixture_sk and b.team_sk = l.team_sk
++where not l.counts_in_team_season
+diff --git a/dbt_project/tests/assert_team_form_window_follows_the_rule.sql b/dbt_project/tests/assert_team_form_window_follows_the_rule.sql
+index 9a436419..928dce9d 100644
+--- a/dbt_project/tests/assert_team_form_window_follows_the_rule.sql
++++ b/dbt_project/tests/assert_team_form_window_follows_the_rule.sql
+@@ -171,6 +171,7 @@ season_legs as (
+             s.team_sk = l.team_sk
+             and s.league_code = l.league_code
+             and l.season_api_year in (s.season_api_year, s.season_api_year - 1)
++            and l.counts_in_team_season
+     left join disagreeing as d
+         on l.team_sk = d.team_sk and l.season_sk = d.season_sk
+     group by s.upcoming_fixture_sk, s.team_sk
+diff --git a/dbt_project/tests/assert_team_goals_equal_players_goals.sql b/dbt_project/tests/assert_team_goals_equal_players_goals.sql
+index 770e4fab..ec628570 100644
+--- a/dbt_project/tests/assert_team_goals_equal_players_goals.sql
++++ b/dbt_project/tests/assert_team_goals_equal_players_goals.sql
+@@ -32,16 +32,30 @@ team_seasons as (
+     from {{ ref('int_legs__team_match') }} as t
+     left join players_by_match as p
+         on t.fixture_sk = p.fixture_sk and t.team_sk = p.team_sk
++    where t.counts_in_team_season
+     group by t.team_sk, t.season_sk
+ ),
+ 
++-- a player-season kept whole (no counting match he played) holds goals the team-season leaves
++-- out, so it is not compared; its counting matches are 0-minute ones and hold none of the team's goals.
++kept_whole_player_seasons as (
++    select distinct
++        player_sk,
++        season_sk
++    from {{ ref('int_legs__player_match') }}
++    where counts_in_player_season and not counts_in_team_season
++),
++
+ club_seasons as (
+     select
+-        team_sk,
+-        season_sk,
+-        if(logical_and(goals_player is not null), sum(goals_player), null) as players_goals
+-    from {{ ref('int_player_club_season__metrics') }}
+-    group by team_sk, season_sk
++        c.team_sk,
++        c.season_sk,
++        if(logical_and(c.goals_player is not null), sum(c.goals_player), null) as players_goals
++    from {{ ref('int_player_club_season__metrics') }} as c
++    left join kept_whole_player_seasons as k
++        on c.player_sk = k.player_sk and c.season_sk = k.season_sk
++    where k.player_sk is null
++    group by c.team_sk, c.season_sk
+ )
+ 
+ select
+diff --git a/dbt_project/tests/assert_team_metrics_follow_catalogue_formula.sql b/dbt_project/tests/assert_team_metrics_follow_catalogue_formula.sql
+index 15fed019..91ea6991 100644
+--- a/dbt_project/tests/assert_team_metrics_follow_catalogue_formula.sql
++++ b/dbt_project/tests/assert_team_metrics_follow_catalogue_formula.sql
+@@ -1,7 +1,8 @@
+ {#
+   Every team metric a surface computes equals its metric_catalogue formula, recomputed here from
+   int_legs__team_match and int_legs__team_from_players over the surface's own window, under the
+-  rules in models/docs/metric_rules.md. The formula is read from the seed at run time, so a surface
++  rules in models/docs/metric_rules.md; a season or page-window surface counts the matches that
++  count in the team-season (counts_in_team_season). The formula is read from the seed at run time, so a surface
+   that drifts from the catalogue, or a catalogue change the surfaces did not follow, fails here.
+   Floats compare at a relative 1e-9. On int_team_season__metrics a team-season whose results
+   disagree with the provider's standings (team_seasons_off_standings) expects every value blank.
+@@ -127,6 +128,7 @@ season_rows as (
+             order by kickoff_datetime asc, fixture_sk asc
+         ) as match_number
+     from legs
++    where counts_in_team_season
+ ),
+ 
+ momentum_rows as (
+@@ -154,7 +156,7 @@ team_window_rows as (
+     inner join {{ ref('int_competition_season__club_windows') }} as w
+         on f.featured_season_sk = w.anchor_season_sk
+     inner join legs
+-        on f.team_sk = legs.team_sk and w.season_sk = legs.season_sk
++        on f.team_sk = legs.team_sk and w.season_sk = legs.season_sk and legs.counts_in_team_season
+ ),
+ 
+ phase_rows as (
+diff --git a/dbt_project/tests/assert_team_page_window_rates_inputs_covered.sql b/dbt_project/tests/assert_team_page_window_rates_inputs_covered.sql
+index 22f42edf..267b89cc 100644
+--- a/dbt_project/tests/assert_team_page_window_rates_inputs_covered.sql
++++ b/dbt_project/tests/assert_team_page_window_rates_inputs_covered.sql
+@@ -96,7 +96,7 @@ with window_games as (
+     inner join {{ ref('int_competition_season__club_windows') }} as w
+         on f.featured_season_sk = w.anchor_season_sk
+     inner join {{ ref('int_legs__team_match') }} as l
+-        on f.team_sk = l.team_sk and w.season_sk = l.season_sk
++        on f.team_sk = l.team_sk and w.season_sk = l.season_sk and l.counts_in_team_season
+     union all
+     select
+         'int_team_competition_phase__metrics' as surface,
+diff --git a/dbt_project/tests/assert_team_season_blank_exactly_when_withheld.sql b/dbt_project/tests/assert_team_season_blank_exactly_when_withheld.sql
+index 4342cfa3..f6e304c7 100644
+--- a/dbt_project/tests/assert_team_season_blank_exactly_when_withheld.sql
++++ b/dbt_project/tests/assert_team_season_blank_exactly_when_withheld.sql
+@@ -195,4 +195,4 @@ left join {{ ref('mart_competition_research_list') }} as l
+         g.fixture_sk = l.fixture_sk
+         and g.team_sk = l.team_sk
+         and l.check_name = 'team_season_off_standings'
+-where l.fixture_sk is null
++where g.counts_in_season and l.fixture_sk is null
+diff --git a/dbt_project/tests/assert_team_season_equals_final_table.sql b/dbt_project/tests/assert_team_season_equals_final_table.sql
+new file mode 100644
+index 00000000..1e1ef7b2
+--- /dev/null
++++ b/dbt_project/tests/assert_team_season_equals_final_table.sql
+@@ -0,0 +1,163 @@
++{#
++  In a finished domestic league season whose table counts the whole season
++  (whole_season_table_seasons), every team-season we show equals the final table. Its games, wins, draws, losses and points equal one standings row of the team-season, or the
++  sum of its rows when the season holds a table per tournament (Apertura and Clausura). A table
++  that counts a league-round shoot-out as a win and a loss agrees in that form too. Points are
++  the table's plus the points the league took (standings_points_adjustments). A team-season that is
++  withheld (counts_withheld) shows nothing and is not compared, nor is a team-season none of whose
++  matches counts in the season (counts_in_season). Every team of the table also has a
++  team-season. Read from the model's shown values and fct_standings directly, never from the
++  withhold flag's own comparison.
++
++  Returns one row per shown team-season that equals no table, and one per table team without a
++  team-season.
++#}
++{{ config(store_failures = true, severity = 'error') }}
++
++with leg_counts as (
++    {{ team_season_counts_from_legs(ref('int_legs__team_match')) }}
++),
++
++completed as (
++    (
++        {{ completed_domestic_league_seasons() }}
++    )
++    intersect distinct
++    (
++        {{ whole_season_table_seasons('leg_counts', ref('fct_standings')) }}
++    )
++),
++
++adjustments as (
++    select
++        league_code,
++        season,
++        team_id,
++        trim(group_name) as group_name,
++        sum(points_taken) as points_taken
++    from {{ ref('standings_points_adjustments') }}
++    group by league_code, season, team_id, trim(group_name)
++),
++
++table_rows as (
++    select
++        s.team_sk,
++        s.season_sk,
++        s.played,
++        s.wins,
++        s.draws,
++        s.losses,
++        s.points + coalesce(a.points_taken, 0) as points
++    from {{ ref('fct_standings') }} as s
++    inner join completed as c
++        on s.season_sk = c.season_sk
++    left join adjustments as a
++        on
++            s.league_code = a.league_code
++            and s.season_api_year = a.season
++            and s.team_api_id = a.team_id
++            and trim(s.group_name) = a.group_name
++),
++
++tables as (
++    select * from table_rows
++    union all
++    select
++        team_sk,
++        season_sk,
++        sum(played),
++        sum(wins),
++        sum(draws),
++        sum(losses),
++        sum(points)
++    from table_rows
++    group by team_sk, season_sk
++),
++
++shootouts as (
++    select
++        team_sk,
++        season_sk,
++        countif(is_table_shootout) as shootouts,
++        countif(is_table_shootout_win) as shootout_wins
++    from {{ ref('int_legs__team_match') }}
++    where counts_in_season
++    group by team_sk, season_sk
++),
++
++shown as (
++    select
++        m.team_sk,
++        m.season_sk,
++        m.season_games_played,
++        m.wins_sum_season,
++        m.draws_sum_season,
++        m.losses_sum_season,
++        m.points_won
++    from {{ ref('int_team_season__metrics') }} as m
++    inner join (select distinct season_sk from table_rows) as w
++        on m.season_sk = w.season_sk
++    inner join (
++        select distinct
++            team_sk,
++            season_sk
++        from {{ ref('int_legs__team_match') }}
++        where counts_in_season
++    ) as c
++        on m.team_sk = c.team_sk and m.season_sk = c.season_sk
++    where not m.counts_withheld
++),
++
++unequal as (
++    select
++        sh.team_sk,
++        sh.season_sk,
++        'shown_counts_equal_no_table' as failure,
++        sh.season_games_played,
++        sh.wins_sum_season,
++        sh.draws_sum_season,
++        sh.losses_sum_season,
++        sh.points_won
++    from shown as sh
++    left join shootouts as so
++        on sh.team_sk = so.team_sk and sh.season_sk = so.season_sk
++    left join tables as t
++        on
++            sh.team_sk = t.team_sk
++            and sh.season_sk = t.season_sk
++            and sh.season_games_played = t.played
++            and (
++                (
++                    sh.wins_sum_season = t.wins
++                    and sh.draws_sum_season = t.draws
++                    and sh.losses_sum_season = t.losses
++                )
++                or (
++                    sh.wins_sum_season + coalesce(so.shootout_wins, 0) = t.wins
++                    and sh.draws_sum_season - coalesce(so.shootouts, 0) = t.draws
++                    and sh.losses_sum_season + coalesce(so.shootouts, 0) - coalesce(so.shootout_wins, 0) = t.losses
++                )
++            )
++            and sh.points_won = t.points
++    where t.team_sk is null
++),
++
++missing as (
++    select distinct
++        t.team_sk,
++        t.season_sk,
++        'table_team_without_team_season' as failure,
++        cast(null as int64) as season_games_played,
++        cast(null as int64) as wins_sum_season,
++        cast(null as int64) as draws_sum_season,
++        cast(null as int64) as losses_sum_season,
++        cast(null as int64) as points_won
++    from table_rows as t
++    left join {{ ref('int_team_season__metrics') }} as m
++        on t.team_sk = m.team_sk and t.season_sk = m.season_sk
++    where m.team_sk is null
++)
++
++select * from unequal
++union all
++select * from missing
+diff --git a/dbt_project/tests/assert_team_season_equals_league_table.sql b/dbt_project/tests/assert_team_season_equals_league_table.sql
+index a126119a..d8eb1f6d 100644
+--- a/dbt_project/tests/assert_team_season_equals_league_table.sql
++++ b/dbt_project/tests/assert_team_season_equals_league_table.sql
+@@ -3,8 +3,11 @@
+   section counts the same games as our season (its played equals our games played), our wins,
+   draws, losses, goals and goals against must equal the section's, and our points must equal the
+   section's points plus the points the league took, declared with its source in
+-  seeds/standings_points_adjustments.csv. A table row with a different played count (a snapshot
+-  older than our last match, a section that counts other games) is not compared. Where they differ
++  seeds/standings_points_adjustments.csv. In a season still running, a table row with a different
++  played count (a snapshot older than our last match, a section that counts other games) is not
++  compared. In a finished domestic league season whose table counts the whole season
++  (whole_season_table_seasons), our games must equal a table row or the sum of the team-season's
++  rows, and a team-season must have a table row. Where they differ
+   the results or the table are wrong and nothing says which, so int_team_season__metrics holds the
+   team-season withheld: counts_withheld true and every season value blank.
+ 
+@@ -40,7 +43,7 @@ from disagreeing as d
+ left join {{ ref('int_team_season__metrics') }} as m
+     on d.team_sk = m.team_sk and d.season_sk = m.season_sk
+ where
+-    d.reason = 'counts_differ'
++    d.reason in ('counts_differ', 'games_ahead', 'not_in_table')
+     and (
+         m.team_sk is null
+         or not coalesce(m.counts_withheld, false)
+diff --git a/dbt_project/tests/assert_team_season_off_standings_answer_key.sql b/dbt_project/tests/assert_team_season_off_standings_answer_key.sql
+index 161a155f..618332ed 100644
+--- a/dbt_project/tests/assert_team_season_off_standings_answer_key.sql
++++ b/dbt_project/tests/assert_team_season_off_standings_answer_key.sql
+@@ -22,6 +22,22 @@
+   21 the standings row is of another season               -> nothing
+   22 a table row that differs in a count but counts other games than ours -> nothing
+   23 two adjustments of 3 whose group names differ by a space, table points 12 -> nothing
++  Cases 24 to 31 are in season S3, which is finished; S1 is still running.
++  24 agrees                                               -> nothing
++  25 the table counts 8 games, ours 10                    -> games_ahead
++  26 two tables of 4 and 6 games whose sums agree         -> nothing
++  27 two tables of 4 and 6 games, their sum has 6 wins    -> counts_differ
++  28 no standings row, other teams of S3 have one         -> not_in_table
++  29 rows of 8 and 12 games                               -> games_short
++  30 a row of 10 games that agrees and a play-off row of 6 games -> nothing (the sum is not used)
++  31 two tables of 4 and 6 games, 3 points taken on one, their adjusted sum agrees -> nothing
++  Cases 32 and 33 are in season S4, finished, whose only table counts 5 games of our 10.
++  32 the table counts 5 games, ours 10                    -> nothing (the table counts part of the season)
++  33 no standings row                                     -> nothing
++  Cases 34 to 36 have 2 league-round shoot-outs, 1 won, in S1.
++  34 the table counts each as won by one goal: 6 wins, 1 draw, 3 losses, 17 goals, 10 against -> nothing
++  35 the table has 7 wins, 1 draw, 2 losses, 16 goals, 9 against -> counts_differ
++  36 as 34, table points 20                               -> counts_differ (points agree in both forms)
+   Returns every case where the macro's rows differ from the expected rows.
+ #}
+ {{ config(store_failures = true, severity = 'error') }}
+@@ -50,7 +66,34 @@ with counts as (
+         (20, 'S1', 10, 5, 3, 2, 16, 9, 18),
+         (21, 'S2', 10, 5, 3, 2, 16, 9, 18),
+         (22, 'S1', 10, 5, 3, 2, 16, 9, 18),
+-        (23, 'S1', 10, 5, 3, 2, 16, 9, 18)
++        (23, 'S1', 10, 5, 3, 2, 16, 9, 18),
++        (24, 'S3', 10, 5, 3, 2, 16, 9, 18),
++        (25, 'S3', 10, 5, 3, 2, 16, 9, 18),
++        (26, 'S3', 10, 5, 3, 2, 16, 9, 18),
++        (27, 'S3', 10, 5, 3, 2, 16, 9, 18),
++        (28, 'S3', 10, 5, 3, 2, 16, 9, 18),
++        (29, 'S3', 10, 5, 3, 2, 16, 9, 18),
++        (30, 'S3', 10, 5, 3, 2, 16, 9, 18),
++        (31, 'S3', 10, 5, 3, 2, 16, 9, 18),
++        (32, 'S4', 10, 5, 3, 2, 16, 9, 18),
++        (33, 'S4', 10, 5, 3, 2, 16, 9, 18),
++        (34, 'S1', 10, 5, 3, 2, 16, 9, 18),
++        (35, 'S1', 10, 5, 3, 2, 16, 9, 18),
++        (36, 'S1', 10, 5, 3, 2, 16, 9, 18)
++    ])
++),
++
++completed as (
++    select 'S3' as season_sk
++    union all
++    select 'S4'
++),
++
++shootouts as (
++    select * from unnest([
++        struct(34 as team_sk, 'S1' as season_sk, 2 as shootouts, 1 as shootout_wins),
++        (35, 'S1', 2, 1),
++        (36, 'S1', 2, 1)
+     ])
+ ),
+ 
+@@ -81,7 +124,23 @@ standings as (
+         (20, 'S1', 'XX', 2025, 20, 'Play-off', 11, 1, 1, 1, 1, 1, 1),
+         (21, 'S1', 'XX', 2025, 21, 'Main', 99, 9, 9, 9, 9, 9, 9),
+         (22, 'S1', 'XX', 2025, 22, 'Main', 7, 1, 1, 1, 1, 1, 1),
+-        (23, 'S1', 'XX', 2025, 23, 'Main', 10, 5, 3, 2, 16, 9, 12)
++        (23, 'S1', 'XX', 2025, 23, 'Main', 10, 5, 3, 2, 16, 9, 12),
++        (34, 'S1', 'XX', 2025, 34, 'Main', 10, 6, 1, 3, 17, 10, 18),
++        (35, 'S1', 'XX', 2025, 35, 'Main', 10, 7, 1, 2, 16, 9, 18),
++        (36, 'S1', 'XX', 2025, 36, 'Main', 10, 6, 1, 3, 17, 10, 20),
++        (24, 'S3', 'XX', 2026, 24, 'Main', 10, 5, 3, 2, 16, 9, 18),
++        (25, 'S3', 'XX', 2026, 25, 'Main', 8, 4, 2, 2, 12, 8, 14),
++        (26, 'S3', 'XX', 2026, 26, 'Apertura', 4, 2, 1, 1, 6, 4, 7),
++        (26, 'S3', 'XX', 2026, 26, 'Clausura', 6, 3, 2, 1, 10, 5, 11),
++        (27, 'S3', 'XX', 2026, 27, 'Apertura', 4, 3, 1, 0, 6, 4, 10),
++        (27, 'S3', 'XX', 2026, 27, 'Clausura', 6, 3, 2, 1, 10, 5, 11),
++        (29, 'S3', 'XX', 2026, 29, 'Main', 8, 4, 2, 2, 12, 8, 14),
++        (29, 'S3', 'XX', 2026, 29, 'Play-off', 12, 6, 3, 3, 20, 10, 21),
++        (30, 'S3', 'XX', 2026, 30, 'Main', 10, 5, 3, 2, 16, 9, 18),
++        (30, 'S3', 'XX', 2026, 30, 'Play-off', 6, 1, 1, 4, 3, 8, 4),
++        (31, 'S3', 'XX', 2026, 31, 'Apertura', 4, 2, 1, 1, 6, 4, 7),
++        (31, 'S3', 'XX', 2026, 31, 'Clausura', 6, 3, 2, 1, 10, 5, 8),
++        (32, 'S4', 'XX', 2027, 32, 'Clausura', 5, 3, 1, 1, 8, 4, 10)
+     ])
+ ),
+ 
+@@ -94,7 +153,8 @@ adjustments as (
+         ('XX', 2025, 12, 'Main', 3),
+         ('XX', 2025, 12, 'Main', 3),
+         ('XX', 2025, 23, 'Main', 3),
+-        ('XX', 2025, 23, 'Main ', 3)
++        ('XX', 2025, 23, 'Main ', 3),
++        ('XX', 2026, 31, 'Clausura', 3)
+     ])
+ ),
+ 
+@@ -113,12 +173,18 @@ expected as (
+         (17, 'S1', 'counts_differ'),
+         (18, 'S1', 'counts_differ'),
+         (20, 'S1', 'counts_differ'),
+-        (20, 'S1', 'games_short')
++        (20, 'S1', 'games_short'),
++        (25, 'S3', 'games_ahead'),
++        (27, 'S3', 'counts_differ'),
++        (28, 'S3', 'not_in_table'),
++        (29, 'S3', 'games_short'),
++        (35, 'S1', 'counts_differ'),
++        (36, 'S1', 'counts_differ')
+     ])
+ ),
+ 
+ found as (
+-    {{ team_seasons_off_standings('counts', 'standings', 'adjustments') }}
++    {{ team_seasons_off_standings('counts', 'standings', 'adjustments', 'completed', 'shootouts') }}
+ )
+ 
+ select
+diff --git a/dbt_project/tests/assert_team_season_table_counts_part_of_season.sql b/dbt_project/tests/assert_team_season_table_counts_part_of_season.sql
+new file mode 100644
+index 00000000..8217334f
+--- /dev/null
++++ b/dbt_project/tests/assert_team_season_table_counts_part_of_season.sql
+@@ -0,0 +1,64 @@
++{#
++  The team-seasons of a finished domestic league season whose provider table counts only part of
++  the season (not in whole_season_table_seasons), and that no standings row and no sum of rows can
++  be compared with: the team-season has no row, or our games exceed every row and differ from their
++  sum. Such a year holds two tournaments and the table holds one. Nothing is withheld; the list
++  says which seasons the final-table check cannot reach.
++
++  One row per team-season: league, season, team, our games, the most games a row counts, and the
++  games of all its rows.
++#}
++{{ config(store_failures = true, severity = 'warn') }}
++
++with leg_counts as (
++    {{ team_season_counts_from_legs(ref('int_legs__team_match')) }}
++),
++
++completed as (
++    {{ completed_domestic_league_seasons() }}
++),
++
++whole as (
++    {{ whole_season_table_seasons('leg_counts', ref('fct_standings')) }}
++),
++
++seasons as (
++    select distinct
++        season_sk,
++        league_code,
++        season_api_year
++    from {{ ref('fct_standings') }}
++),
++
++team_rows as (
++    select
++        team_sk,
++        season_sk,
++        max(played) as most_played,
++        sum(played) as all_played
++    from {{ ref('fct_standings') }}
++    group by team_sk, season_sk
++)
++
++select
++    s.league_code,
++    s.season_api_year,
++    o.team_sk,
++    o.season_games_played,
++    r.most_played,
++    r.all_played
++from leg_counts as o
++inner join completed as c
++    on o.season_sk = c.season_sk
++inner join seasons as s
++    on o.season_sk = s.season_sk
++left join whole as w
++    on o.season_sk = w.season_sk
++left join team_rows as r
++    on o.team_sk = r.team_sk and o.season_sk = r.season_sk
++where
++    w.season_sk is null
++    and (
++        r.team_sk is null
++        or (o.season_games_played > r.most_played and o.season_games_played != r.all_played)
++    )
+diff --git a/docs/metrics_context_model.md b/docs/metrics_context_model.md
+index 43e38c6e..5f55b25a 100644
+--- a/docs/metrics_context_model.md
++++ b/docs/metrics_context_model.md
+@@ -162,7 +162,10 @@ matches. The two are separate, and both live in the **intermediate** layer.
+ - **Match window.** It holds one played match, for that match's own page. Its `window_type` is
+   `match`, and the same formulas apply to a window of one.
+ - **Season record.** It is cumulative within one competition through each match of the season. One
+-  model gives the record to date and the full season.
++  model gives the record to date and the full season. For a domestic league, it holds only the
++  matches of the league-table rounds; a play-off match stays a match row and stays in the form
++  window. A team or player with no league-table match in a league-season keeps all its matches of
++  that league-season.
+ 
+ Each form window carries a descriptor for the UI's window meta line: `window_type`,
+ `games_in_window`, `contributing_competitions`, `phase`.
+diff --git a/tests/test_team_season_withheld_wiring.py b/tests/test_team_season_withheld_wiring.py
+index a37c042d..296d1c0e 100644
+--- a/tests/test_team_season_withheld_wiring.py
++++ b/tests/test_team_season_withheld_wiring.py
+@@ -79,41 +79,108 @@ def _names(entries):
+ 
+ def test_the_macro_finds_counts_that_differ_where_the_standings_count_the_same_games():
+     body = _macro("team_seasons_off_standings", "team_seasons_off_standings")
+-    assert body.lstrip().startswith("(counts, standings, adjustments) -%}")
++    assert body.lstrip().startswith("(counts, standings, adjustments, completed=none, shootouts=none) -%}")
++    assert "{%- set completed = completed or 'off_completed' -%}" in body
++    assert "{%- set shootouts = shootouts or 'off_shootouts' -%}" in body
++    assert (
++        "off_shootouts as ( select team_sk, season_sk, countif(is_table_shootout) as shootouts, "
++        "countif(is_table_shootout_win) as shootout_wins from {{ ref('int_legs__team_match') }} "
++        "where counts_in_season group by team_sk, season_sk )"
++    ) in body
++    assert "with off_completed as ( {{ completed_domestic_league_seasons() }} )" in body
+     assert (
+         "off_adjusted as ( select league_code, season, team_id, trim(group_name) as group_name, "
+         "sum(points_taken) as points_taken from {{ adjustments }} "
+         "group by league_code, season, team_id, trim(group_name) )"
+     ) in body
+     assert (
+-        "off_same_games as ( select distinct o.team_sk, o.season_sk, 'counts_differ' as reason "
+-        "from {{ counts }} as o inner join {{ standings }} as t on o.team_sk = t.team_sk "
+-        "and o.season_sk = t.season_sk and o.season_games_played = t.played "
++        "t.points + coalesce(a.points_taken, 0) as points from {{ standings }} as t "
+         "left join off_adjusted as a on t.league_code = a.league_code and t.season_api_year = a.season "
+-        "and t.team_api_id = a.team_id and trim(t.group_name) = a.group_name "
+-        "where o.wins is distinct from t.wins or o.draws is distinct from t.draws "
+-        "or o.losses is distinct from t.losses or o.goals is distinct from t.goals_scored "
+-        "or o.goals_against is distinct from t.goals_conceded "
+-        "or o.points_won is distinct from t.points + coalesce(a.points_taken, 0) )"
++        "and t.team_api_id = a.team_id and trim(t.group_name) = a.group_name )"
++    ) in body
++    assert (
++        "from {{ counts }} as o inner join off_rows as r on o.team_sk = r.team_sk "
++        "and o.season_sk = r.season_sk and o.season_games_played = r.played union all"
++    ) in body
++    assert (
++        "from {{ counts }} as o inner join off_summed as s on o.team_sk = s.team_sk "
++        "and o.season_sk = s.season_sk and o.season_games_played = s.played "
++        "and o.season_games_played > s.most_played inner join {{ completed }} as c "
++        "on o.season_sk = c.season_sk )"
++    ) in body
++    assert (
++        "off_same_games as ( select distinct x.team_sk, x.season_sk, 'counts_differ' as reason "
++        "from off_compared as x left join {{ shootouts }} as so "
++        "on x.team_sk = so.team_sk and x.season_sk = so.season_sk where ( ( "
++        "x.wins is distinct from x.table_wins or x.draws is distinct from x.table_draws "
++        "or x.losses is distinct from x.table_losses or x.goals is distinct from x.goals_scored "
++        "or x.goals_against is distinct from x.goals_conceded ) and ( "
++        "x.wins + coalesce(so.shootout_wins, 0) is distinct from x.table_wins "
++        "or x.draws - coalesce(so.shootouts, 0) is distinct from x.table_draws "
++        "or x.losses + coalesce(so.shootouts, 0) - coalesce(so.shootout_wins, 0) "
++        "is distinct from x.table_losses "
++        "or x.goals + coalesce(so.shootout_wins, 0) is distinct from x.goals_scored "
++        "or x.goals_against + coalesce(so.shootouts, 0) - coalesce(so.shootout_wins, 0) "
++        "is distinct from x.goals_conceded ) ) or x.points_won is distinct from x.points )"
+     ) in body
+ 
+ 
+-def test_the_macro_finds_games_played_below_the_most_any_standings_row_counts():
++def test_the_macro_finds_games_played_below_or_beyond_every_standings_row():
+     body = _macro("team_seasons_off_standings", "team_seasons_off_standings")
++    assert "max(played) as most_played, sum(played) as played," in body
+     assert (
+-        "off_most_played as ( select team_sk, season_sk, max(played) as played "
+-        "from {{ standings }} group by team_sk, season_sk )"
++        "off_short as ( select o.team_sk, o.season_sk, 'games_short' as reason "
++        "from {{ counts }} as o inner join off_summed as s on o.team_sk = s.team_sk "
++        "and o.season_sk = s.season_sk "
++        "where s.most_played is not null and o.season_games_played < s.most_played )"
+     ) in body
++    assert "off_whole_season as ( {{ whole_season_table_seasons(counts, 'off_rows') }} )" in body
+     assert (
+-        "off_short as ( select distinct o.team_sk, o.season_sk, 'games_short' as reason "
+-        "from {{ counts }} as o inner join off_most_played as s on o.team_sk = s.team_sk "
+-        "and o.season_sk = s.season_sk where s.played is not null and o.season_games_played < s.played )"
++        "inner join {{ completed }} as c on o.season_sk = c.season_sk "
++        "inner join off_whole_season as w on o.season_sk = w.season_sk "
++        "where o.season_games_played > s.most_played and o.season_games_played != s.played )"
++    ) in body
++    assert (
++        "off_missing as ( select o.team_sk, o.season_sk, 'not_in_table' as reason "
++        "from {{ counts }} as o inner join {{ completed }} as c on o.season_sk = c.season_sk "
++        "inner join off_whole_season as w on o.season_sk = w.season_sk "
++        "left join off_summed as s on o.team_sk = s.team_sk and o.season_sk = s.season_sk "
++        "where s.team_sk is null )"
+     ) in body
+     assert body.rstrip().endswith(
+-        "select * from off_same_games union all select * from off_short"
++        "select * from off_same_games union all select * from off_short "
++        "union all select * from off_ahead union all select * from off_missing"
+     )
+ 
+ 
++def test_a_table_counts_the_whole_season_when_a_row_reaches_the_fewest_games_of_the_season():
++    body = _macro("whole_season_table_seasons", "whole_season_table_seasons")
++    assert (
++        "select t.season_sk from ( select season_sk, max(played) as most_played from {{ standings }} "
++        "group by season_sk ) as t inner join ( select season_sk, min(season_games_played) as fewest_games "
++        "from {{ counts }} group by season_sk ) as o on t.season_sk = o.season_sk "
++        "where t.most_played >= o.fewest_games"
++    ) in body
++    final = _sql(TESTS / "assert_team_season_equals_final_table.sql")
++    assert _stays_at_error(final)
++    assert (
++        "( {{ completed_domestic_league_seasons() }} ) intersect distinct "
++        "( {{ whole_season_table_seasons('leg_counts', ref('fct_standings')) }} )"
++    ) in final
++    listed = _sql(TESTS / "assert_team_season_table_counts_part_of_season.sql")
++    assert "{{ config(store_failures = true, severity = 'warn') }}" in listed
++    assert "where w.season_sk is null and ( r.team_sk is null or" in listed
++
++
++def test_a_finished_season_is_one_whose_every_domestic_league_fixture_is_finished_or_cancelled():
++    body = _macro("completed_domestic_league_seasons", "completed_domestic_league_seasons")
++    assert (
++        "select f.season_sk from {{ ref('fct_fixture') }} as f inner join {{ ref('dim_league') }} as l "
++        "on f.league_code = l.league_code where l.competition_type = 'domestic_league' "
++        "group by f.season_sk having logical_and(f.is_finished or f.status_short = 'CANC')"
++    ) in body
++
++
+ def test_the_macro_that_counts_from_the_legs_follows_the_season_rules():
+     body = _macro("team_season_counts_from_legs", "team_season_counts_from_legs")
+     assert body.lstrip().startswith("(legs) -%}")
+@@ -124,16 +191,21 @@ def test_the_macro_that_counts_from_the_legs_follows_the_season_rules():
+         "if(logical_and(goals_against is not null), sum(goals_against), null) as goals_against, "
+         "sum(case result when 'W' then 3 when 'D' then 1 else 0 end) "
+         "+ if(logical_and(is_table_shootout_win is not null), countif(is_table_shootout_win), null) as points_won "
+-        "from {{ legs }} group by team_sk, season_sk"
++        "from {{ legs }} where counts_in_season group by team_sk, season_sk"
+     ) in body
+ 
+ 
+ def test_the_model_flags_the_disagreeing_team_seasons_and_blanks_every_value():
+     text = _sql(SEASON / "int_team_season__metrics.sql")
+     assert (
+-        "season_counts as ( select team_sk, season_sk, season_games_played, wins_sum_season as wins, "
+-        "draws_sum_season as draws, losses_sum_season as losses, goals, goals_against, points_won "
+-        "from season_final )"
++        "table_team_seasons as ( select distinct team_sk, season_sk "
++        "from {{ ref('int_legs__team_match') }} where counts_in_season )"
++    ) in text
++    assert (
++        "season_counts as ( select sf.team_sk, sf.season_sk, sf.season_games_played, "
++        "sf.wins_sum_season as wins, sf.draws_sum_season as draws, sf.losses_sum_season as losses, "
++        "sf.goals, sf.goals_against, sf.points_won from season_final as sf "
++        "inner join table_team_seasons as tts on sf.team_sk = tts.team_sk and sf.season_sk = tts.season_sk )"
+     ) in text
+     assert (
+         "off_standings as ( {{ team_seasons_off_standings('season_counts', ref('fct_standings'), "
+@@ -206,7 +278,7 @@ def test_a_withheld_team_season_stays_in_the_field_of_teams_that_played():
+     assert "where season_games_played >= 1 or counts_withheld group by league_code, season_api_year" in coverage
+ 
+ 
+-def test_the_research_list_carries_every_finished_match_of_a_withheld_team_season():
++def test_the_research_list_carries_every_counted_match_of_a_withheld_team_season():
+     text = _sql(MART / "mart_competition_research_list.sql")
+     assert (
+         "off_standings_items as ( select 'team_season_off_standings' as check_name, 'none' as seed, "
+@@ -224,8 +296,8 @@ def test_the_research_list_carries_every_finished_match_of_a_withheld_team_seaso
+ 
+ def test_the_two_disagreement_tests_derive_the_disagreement_from_the_legs_and_stay_at_error():
+     for name, reason in (
+-        ("assert_team_season_equals_league_table", "counts_differ"),
+-        ("assert_team_season_games_not_short_of_standings", "games_short"),
++        ("assert_team_season_equals_league_table", "in ('counts_differ', 'games_ahead', 'not_in_table')"),
++        ("assert_team_season_games_not_short_of_standings", "= 'games_short'"),
+     ):
+         text = _sql(TESTS / f"{name}.sql")
+         assert _stays_at_error(text), name
+@@ -237,7 +309,7 @@ def test_the_two_disagreement_tests_derive_the_disagreement_from_the_legs_and_st
+         assert (
+             "from disagreeing as d left join {{ ref('int_team_season__metrics') }} as m "
+             "on d.team_sk = m.team_sk and d.season_sk = m.season_sk "
+-            f"where d.reason = '{reason}' and ( m.team_sk is null or not coalesce(m.counts_withheld, false) "
++            f"where d.reason {reason} and ( m.team_sk is null or not coalesce(m.counts_withheld, false) "
+             "or m.season_games_played is not null or m.wins_sum_season is not null "
+             "or m.draws_sum_season is not null or m.losses_sum_season is not null "
+             "or m.goals is not null or m.goals_against is not null or m.points_won is not null )"
+@@ -265,7 +337,7 @@ def test_the_reverse_test_holds_the_flag_the_values_the_marts_and_the_listing_to
+     for model in ("mart_team_season", "mart_team_season_insights", "mart_team_season_record"):
+         assert f"'{model}' as model" in text, model
+     assert "where l.check_name = 'team_season_off_standings' and d.team_sk is null" in text
+-    assert "and l.check_name = 'team_season_off_standings' where l.fixture_sk is null" in text
++    assert "and l.check_name = 'team_season_off_standings' where g.counts_in_season and l.fixture_sk is null" in text
+     assert "raise_compiler_error" in text
+     assert "{% if values | length == 0 %} {{ exceptions.raise_compiler_error(" in text
+     assert (
+@@ -374,17 +446,21 @@ def test_the_flag_is_no_metric_of_the_catalogue():
+     assert "'games_expecting_team_stats', 'entity_type', 'counts_withheld'," in text
+ 
+ 
+-def test_the_answer_key_of_the_macro_runs_both_reasons_and_the_cases_beside_them():
++def test_the_answer_key_of_the_macro_runs_every_reason_and_the_cases_beside_them():
+     text = _sql(TESTS / "assert_team_season_off_standings_answer_key.sql")
+     assert _stays_at_error(text)
+-    assert "{{ team_seasons_off_standings('counts', 'standings', 'adjustments') }}" in text
++    assert "{{ team_seasons_off_standings('counts', 'standings', 'adjustments', 'completed', 'shootouts') }}" in text
++    assert "(35, 'S1', 'XX', 2025, 35, 'Main', 10, 7, 1, 2, 16, 9, 18)," in text
++    assert "completed as ( select 'S3' as season_sk union all select 'S4' )" in text
++    assert "(32, 'S4', 'XX', 2027, 32, 'Clausura', 5, 3, 1, 1, 8, 4, 10) ])" in text
+     assert (
+         "expected as ( select * from unnest([ struct(2 as team_sk, 'S1' as season_sk, 'counts_differ' as reason), "
+         "(3, 'S1', 'counts_differ'), (4, 'S1', 'counts_differ'), (5, 'S1', 'counts_differ'), "
+         "(6, 'S1', 'counts_differ'), (7, 'S1', 'counts_differ'), (9, 'S1', 'counts_differ'), "
+         "(10, 'S1', 'counts_differ'), (14, 'S1', 'games_short'), (16, 'S1', 'games_short'), "
+         "(17, 'S1', 'counts_differ'), (18, 'S1', 'counts_differ'), (20, 'S1', 'counts_differ'), "
+-        "(20, 'S1', 'games_short') ]) )"
++        "(20, 'S1', 'games_short'), (25, 'S3', 'games_ahead'), (27, 'S3', 'counts_differ'), "
++        "(28, 'S3', 'not_in_table'), (29, 'S3', 'games_short'), (35, 'S1', 'counts_differ'), (36, 'S1', 'counts_differ') ]) )"
+     ) in text
+     assert (
+         "from found as f full outer join expected as e on f.team_sk = e.team_sk and f.season_sk = e.season_sk "
+@@ -392,8 +468,9 @@ def test_the_answer_key_of_the_macro_runs_both_reasons_and_the_cases_beside_them
+     ) in text
+     assert "('XX', 2025, 11, 'Main ', 3)," in text
+     assert "(18, 'S1', 10, 5, 3, 2, cast(null as int64), 9, 18)," in text
+-    assert "('XX', 2025, 23, 'Main', 3), ('XX', 2025, 23, 'Main ', 3) ])" in text
+-    assert "(23, 'S1', 'XX', 2025, 23, 'Main', 10, 5, 3, 2, 16, 9, 12) ])" in text
++    assert "('XX', 2025, 23, 'Main', 3), ('XX', 2025, 23, 'Main ', 3), ('XX', 2026, 31, 'Clausura', 3) ])" in text
++    assert "(23, 'S1', 'XX', 2025, 23, 'Main', 10, 5, 3, 2, 16, 9, 12), " in text
++    assert "(31, 'S3', 'XX', 2026, 31, 'Clausura', 6, 3, 2, 1, 10, 5, 8)," in text
+ 
+ 
+ def test_the_published_table_test_leaves_out_only_the_withheld_team_seasons():
+
+# ============================================================================
+# NOT SHOWN (review_exclude_paths) — BUT THESE FILES *ARE* EDITED
+# ============================================================================
+# The files below changed on this branch and are DELIBERATELY kept out of the
+# diff: they are the review's own paperwork or the handover, which reviewers do
+# not judge (CPO 2026-08-01).
+#
+# THEIR ABSENCE ABOVE IS THEREFORE NOT EVIDENCE THAT A FILE WAS LEFT UNEDITED,
+# and a path that appears in `scope_paths` but not in the diff is not, by itself,
+# a scope defect. Read them directly with Read/Grep if a claim in contract.md
+# depends on one.
+#
+#   .claude/task/372-fix1-season-totals/review.md      |   24 +
+#    .../task/372-fix1-season-totals/review_input.patch | 2710 ++++++++++++++++++++
+#    2 files changed, 2734 insertions(+)
+# ============================================================================

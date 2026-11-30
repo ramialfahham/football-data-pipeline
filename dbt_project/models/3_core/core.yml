@@ -857,7 +857,7 @@ models:
           - accepted_values:
               values: ["table", "knockout", "final", "placement"]
       - name: is_table_shootout
-        description: "True where a shoot-out decided a match in a round played for a table. The shoot-out winner then gets 2 points instead of 1. A shoot-out in a cup or play-off round is false."
+        description: "{{ doc('is_table_shootout') }}"
       - name: goals_home
         description: "Final-time goals scored by home team."
       - name: goals_away

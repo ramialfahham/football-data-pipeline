@@ -4,7 +4,8 @@
 
   featured_season_sk is the most recent club season, a domestic league before a cup; a player with no
   club football falls back to the most recent season of any kind. Two competitions of the same kind
-  in one year go to the one with the latest match. position_group is the player's most frequent
+  in one year go to the one with the latest match. Both read the matches that count in the
+  player's season (counts_in_player_season). position_group is the player's most frequent
   position that season, then the one of his latest match, then the code. position_role is that
   season's midfield_role for a midfielder. current_club_team_sk is the club of the player's latest club match;
   featured_team_sk the club of the latest match in the featured season's club competitions.
@@ -35,6 +36,7 @@ seasons as (
         entity_type,
         max(kickoff_datetime) as last_match_at
     from legs
+    where counts_in_player_season
     group by player_sk, season_sk, league_code, season_api_year, competition_type, entity_type
 ),
 
@@ -69,7 +71,7 @@ featured_position as (
     from legs as l
     inner join featured as fe
         on l.player_sk = fe.player_sk and l.season_sk = fe.featured_season_sk
-    where l.position_code in ('G', 'D', 'M', 'F')
+    where l.position_code in ('G', 'D', 'M', 'F') and l.counts_in_player_season
     group by l.player_sk, l.season_sk, l.position_code
     qualify row_number() over (
         partition by l.player_sk

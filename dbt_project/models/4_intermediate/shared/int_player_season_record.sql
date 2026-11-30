@@ -22,7 +22,7 @@
 
 with player_legs as (
     select * from {{ ref('int_legs__player_match') }}
-    where minutes > 0 or minutes is null
+    where counts_in_player_season and (minutes > 0 or minutes is null)
 ),
 
 -- A team match with no player data at all: nobody knows who played or what they did, so every running
@@ -36,7 +36,7 @@ first_match_without_player_data as (
     from {{ ref('int_legs__team_match') }} as tm
     left join {{ ref('int_legs__player_match') }} as tp
         on tm.fixture_sk = tp.fixture_sk and tm.team_sk = tp.team_sk
-    where not tm.is_awarded_result and tp.fixture_sk is null
+    where tm.counts_in_team_season and not tm.is_awarded_result and tp.fixture_sk is null
     group by tm.team_sk, tm.league_code, tm.season_api_year
 ),
 

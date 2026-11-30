@@ -37,7 +37,7 @@ models:
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: team_sk
-        description: "{{ doc('team_sk') }} Here it is the club of the player's most recent finished match that competition-season."
+        description: "{{ doc('team_sk') }} Here it is the club of the player's most recent finished match that counts in that competition-season (counts_in_player_season)."
         tests:
           - relationships:
               to: ref('dim_team')

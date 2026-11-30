@@ -6,7 +6,8 @@
   the matches the table counts as won on a shoot-out.
 
   legs: a relation with one row per team-match leg (int_legs__team_match): team_sk, season_sk,
-      result, goals, goals_against and is_table_shootout_win.
+      result, goals, goals_against, is_table_shootout_win and counts_in_season. Only the legs that
+      count in the season are counted.
   Returns a select, so call it inside a CTE or a subquery.
 #}
 {% macro team_season_counts_from_legs(legs) -%}
@@ -22,5 +23,6 @@
         sum(case result when 'W' then 3 when 'D' then 1 else 0 end)
         + if(logical_and(is_table_shootout_win is not null), countif(is_table_shootout_win), null) as points_won
     from {{ legs }}
+    where counts_in_season
     group by team_sk, season_sk
 {%- endmacro %}

@@ -22,7 +22,7 @@ code_counts as (
     from {{ ref('int_legs__player_match') }} as legs
     inner join page
         on legs.player_sk = page.player_sk and legs.season_sk = page.featured_season_sk
-    where legs.position_code in ('G', 'D', 'M', 'F')
+    where legs.position_code in ('G', 'D', 'M', 'F') and legs.counts_in_player_season
     group by legs.player_sk, legs.position_code
 ),
 

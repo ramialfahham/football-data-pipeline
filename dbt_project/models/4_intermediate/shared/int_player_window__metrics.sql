@@ -22,6 +22,7 @@ window_legs as (
             w.player_sk = legs.player_sk
             and w.season_sk = legs.season_sk
             and (w.team_sk is null or w.team_sk = legs.team_sk)
+            and legs.counts_in_player_season
 ),
 
 without_player_data as (

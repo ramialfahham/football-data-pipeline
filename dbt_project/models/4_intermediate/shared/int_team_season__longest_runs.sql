@@ -18,6 +18,7 @@ with legs as (
         kickoff_datetime,
         result
     from {{ ref('int_legs__team_match') }}
+    where counts_in_team_season
 ),
 
 ordered_legs as (

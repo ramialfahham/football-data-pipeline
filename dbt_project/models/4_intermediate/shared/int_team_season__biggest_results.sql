@@ -20,6 +20,7 @@ with legs as (
         goals_against,
         result
     from {{ ref('int_legs__team_match') }}
+    where counts_in_team_season
 ),
 
 teams as (

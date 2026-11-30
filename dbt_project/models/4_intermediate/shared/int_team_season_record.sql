@@ -6,7 +6,9 @@
   int_team_season__metrics is the final matchday. The complement to the form window
   (int_team_momentum_window): this answers "what have they done in this competition this season?".
 
-  Grain: (team_sk, league_code, season_api_year, fixture_sk).
+  Grain: (team_sk, league_code, season_api_year, fixture_sk). Only matches that count in the
+  team-season (counts_in_team_season): a domestic league's play-off and placement matches are left
+  out, unless the team-season has no other match.
 
   Ordered by kickoff. Carries round_order (the matchday number parsed from round_name)
   and match_number (the team's Nth match that season).
@@ -21,6 +23,7 @@
 
 with team_legs as (
     select * from {{ ref('int_legs__team_match') }}
+    where counts_in_team_season
 ),
 
 player_legs as (

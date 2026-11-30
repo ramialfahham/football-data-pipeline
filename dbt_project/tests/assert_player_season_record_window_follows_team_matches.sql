@@ -1,5 +1,5 @@
 -- A side shows the previous season only before its team has played the fixture's competition this
--- season, awarded results not counted; once it has, the side shows this season or nothing. One row
+-- season, awarded results and matches outside the team-season totals (counts_in_team_season) not counted; once it has, the side shows this season or nothing. One row
 -- per side that shows the previous season although its team has played.
 with played as (
     select distinct
@@ -7,7 +7,7 @@ with played as (
         league_code,
         season_api_year
     from {{ ref('int_legs__team_match') }}
-    where not is_awarded_result
+    where counts_in_team_season and not is_awarded_result
 ),
 
 previous_season_sides as (

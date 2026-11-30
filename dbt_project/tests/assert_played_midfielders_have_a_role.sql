@@ -22,7 +22,7 @@ played_featured as (
     from {{ ref('int_legs__player_match') }} as legs
     inner join {{ ref('int_player__page_profile') }} as page
         on legs.player_sk = page.player_sk and legs.season_sk = page.featured_season_sk
-    where legs.position_code = 'M' and legs.minutes > 0
+    where legs.position_code = 'M' and legs.minutes > 0 and legs.counts_in_player_season
 ),
 
 page_players as (
