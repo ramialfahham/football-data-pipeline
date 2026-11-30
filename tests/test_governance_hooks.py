@@ -128,6 +128,18 @@ def test_forbidden_git_commands_denied(repo, cmd):
     assert denied(out)
 
 
+@pytest.mark.parametrize("cmd", [
+    "git config core.hooksPath",
+    "git config --get core.hooksPath",
+    "git config --get-all core.hooksPath",
+    "git config --list",
+    "git config get core.hooksPath",
+])
+def test_reading_the_hooks_path_is_allowed(repo, cmd):
+    out, _ = run_hook("git_discipline.py", bash_event(cmd), repo)
+    assert not denied(out)
+
+
 def test_commit_message_mentioning_flags_not_denied(repo):
     cmd = 'git commit -m "docs: explain why --amend and --no-verify are blocked"'
     out, _ = run_hook("git_discipline.py", bash_event(cmd), repo)
