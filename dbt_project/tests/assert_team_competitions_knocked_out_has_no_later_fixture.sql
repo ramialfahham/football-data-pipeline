@@ -1,6 +1,6 @@
 -- A team knocked out of a competition has no fixture in a later round of it that season, and a
--- winner neither; a third-place match is not a later round, as the mart leaves it out of the
--- round reached. Returns each such team with the later fixture.
+-- winner neither; a third-place match and an unsplit play-off are not later rounds, as the mart
+-- leaves them out of the round reached. Returns each such team with the later fixture.
 
 {{ config(store_failures = true) }}
 

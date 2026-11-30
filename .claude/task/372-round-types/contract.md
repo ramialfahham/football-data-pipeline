@@ -65,7 +65,8 @@ impact_map: >
   site_v2). Changes: base_apif__fixture_rounds and int_round_names (new column);
   int_knockout_ties (builds ties for the newly kinded knockout, final and placement rounds);
   mart_team_competitions (the title rule; the reached round leaves out playoff_unsplit as it
-  leaves out placement); tests assert_cup_status_follows_the_reached_tie and
+  leaves out placement, unless the unsplit play-off is the only round the team played, so a club
+  in the league only for its play-off keeps its row, its reached stage kind NULL as on prod); tests assert_cup_status_follows_the_reached_tie and
   assert_team_competitions_knocked_out_has_no_later_fixture (mirror the reached-round rule; the
   first accepts winners or through for a won tie, so the title rule needs no change there).
   Unchanged, because they compare the kind only with table and no round gains or loses table:
@@ -84,7 +85,8 @@ impact_map: >
   mart_next_matchday, assert_every_round_text_resolves (no label changes). Unchanged, hold:
   assert_team_competitions_one_winner, team_competitions_winners_only_in_a_final,
   team_competitions_cup_status_only_in_a_round_of_ties, the accepted_values on
-  reached_round_stage_kind (playoff_unsplit never reaches the mart), assert_knockout_tie_has_one_winner
+  reached_round_stage_kind (the mart shows playoff_unsplit as NULL), assert_team_index_covers_every_team_page
+  (the play-off-only clubs keep their row), assert_knockout_tie_has_one_winner
   and the int_knockout_ties grain (simulated: 0 failures on the new ties; the only ties of more than
   two legs are the MLS best-of-three series, left without a kind). Unchanged, null check:
   assert_domestic_league_rounds_have_a_stage_kind (warn; after this MR it lists only MLS 2023-24
@@ -92,7 +94,8 @@ impact_map: >
   TeamCompetitions.astro (read reached_round_stage_kind and cup_status).
   WHO GAINS / WHO LOSES, mart_team_competitions, measured against prod (a SQL simulation of the
   seed match and the mart on prod's fixtures; its "before" side equals prod on every domestic row,
-  0 mismatches over 2,925 rows):
+  0 mismatches over 2,925 rows; re-measured with the mart run on the merge request's build tables,
+  the same rows):
     | change | rows | who |
     | loses Winners, shows Through | 6 | BL1 2025 Paderborn, BL2 2025 Fürth, BPL 2025 Lommel, ED 2025 Ajax, L1 2025 Nice, LP 2025 Casa Pia |
     | gains Winners | 3 | MLS 2022 Los Angeles FC, 2023 Columbus Crew, 2024 LA Galaxy: the MLS Cup finals, which had no kind on prod |
@@ -100,13 +103,14 @@ impact_map: >
     | status none -> Through | 36 | BL1, BL2, BPL, ED, KL1, L1, LP, SA, VL play-off winners |
     | kind none -> knockout, status stays none (two-legged ties level on goals, decided by away goals) | 4 | BL1 2019 Bremen, Heidenheim; L1 2020 Nantes, Toulouse |
     | reached round moves from a placement match to the last table matchday (standing shown) | 16 | J1 2026 |
-    | row removed: a club whose only matches in the league-season are the unsplit play-off | 18 | ED 2022-24 second-tier clubs |
+  The 18 ED 2022-24 rows of clubs whose only matches in the league-season are the unsplit play-off
+  are unchanged: same reached round, stage kind NULL, status none.
   Every winners row of MLS, Liga MX, Argentina and J1 on prod is unchanged. No team-season gains
   or loses a match in any season total; no table round changes kind.
   layer_rules: a seed, a column passed from base to intermediate, one case and one filter in a
   mart, two mirror tests; check_layer_contract applies unchanged.
   deploy_order: none needed; the seed and the models build together in the 04:00 nightly.
-  blast_radius: mart_team_competitions, 168 rows as above; int_knockout_ties gains the ties of the
+  blast_radius: mart_team_competitions, 150 rows as above; int_knockout_ties gains the ties of the
   newly kinded rounds (264 team rows simulated, none lost); mart_team_index and mart_player_index
   unchanged.
 
