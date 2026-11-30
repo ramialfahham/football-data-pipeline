@@ -1,0 +1,706 @@
+diff --git a/.claude/task/372-j1-player-totals/contract.md b/.claude/task/372-j1-player-totals/contract.md
+new file mode 100644
+index 00000000..41f24952
+--- /dev/null
++++ b/.claude/task/372-j1-player-totals/contract.md
+@@ -0,0 +1,137 @@
++# Task contract — every round declares whether it counts in team and in player totals; J1 2026's play-off matches count for players
++
++objective: >
++  A season record holds exactly the matches the competition itself counts in its official totals:
++  for teams its official table, for players its official player statistics, declared per league
++  and season in round_names. Every round_names row declares both answers explicitly, in two
++  columns with no blanks: counts_in_team_totals and counts_in_player_totals. Table rows are
++  true/true, every other row false/false, and J1 2026's Final and placement play-offs false/true:
++  they count in a player's season totals and never in a team's. Today Tanimura (player 352457)
++  shows 9 J1 2026 goals where the official count is 10 (his tenth is in the "13th place"
++  play-off), and Léo Ceará shows 18 appearances where the official count is 20 (the two Final
++  legs). After this MR they show 10 and 20. Nothing else changes in any league-season, J1 2026's
++  team-season records included; the regional tables stay at 18 played. round_stage_kind keeps
++  deciding titles and reached rounds only.
++
++refs: >
++  #372, fix 1 follow-up, briefed and ruled by the coordinating session, 30 Nov 2026. The rule text
++  of docs/metrics_context_model.md section 4 is approved in chat, 30 Nov 2026. The official
++  source: J.League counts its 2026 player totals "including the play-off round from 30 May"
++  (jleague.jp/news/article/33955); Léo Ceará's official line is 20 appearances
++  (jleague.jp/player/1600257), Yuya Yamagishi's 19 (jleague.jp/player/1503339), each the regional
++  matches plus the two play-off legs.
++
++scope_paths:
++  - .claude/task/372-j1-player-totals/
++  - dbt_project/seeds/round_names.csv
++  - dbt_project/seeds/schema.yml
++  - dbt_project/models/2_base/api_football/base_apif__fixture_rounds.sql
++  - dbt_project/models/2_base/api_football/base.yml
++  - dbt_project/models/3_core/fct_fixture.sql
++  - dbt_project/models/3_core/core.yml
++  - dbt_project/models/4_intermediate/shared/int_legs__team_match.sql
++  - dbt_project/models/4_intermediate/shared/int_legs__player_match.sql
++  - dbt_project/models/4_intermediate/shared/int_legs.yml
++  - dbt_project/models/docs/shared_columns.md
++  - dbt_project/tests/assert_season_totals_count_only_counting_legs.sql
++  - dbt_project/tests/assert_team_goals_equal_players_goals.sql
++  - docs/metrics_context_model.md
++
++impact_map: >
++  THE RULE. round_names gains two boolean columns, both declared on every row (not_null test):
++  counts_in_team_totals, true where the competition counts the round's matches in its official
++  table, and counts_in_player_totals, true where it counts them in its official player
++  statistics. base_apif__fixture_rounds takes both from the one row that names the round (the row
++  that gives the label and the kind); fct_fixture passes them on, false for a round no row names.
++  int_legs__team_match: counts_in_season reads counts_in_team_totals where it read
++  round_stage_kind = 'table', for a domestic league match; a match of a cup or tournament still
++  counts whatever its round, as today, because the general knockout and final rows name cup
++  rounds and league rounds alike. counts_in_team_season keeps its fallback (a team-season with no
++  counting match keeps all its matches). int_legs__player_match: counts_in_player_season is
++  counts_in_team_season, or a match outside a domestic league or with counts_in_player_totals,
++  or, as today, every match of a player-season with no played counting match. Keeping the
++  counts_in_team_season term keeps the fix-1 ruling that a club in a league only for its play-off
++  keeps its season, for its players too; since no row is true/false, the term adds nothing beyond
++  it.
++  writers: round_names.csv gains both columns on all 124 rows: the rows of stage kind table are
++  true/true, every other row false/false, except J1 2026's row 166 (the Final, kind final) and two
++  new rows, 167 "^3rd place$" with the label general row 70 gives it today (roundThirdPlace,
++  Third-place play-off) and 168 "^\d+(st|nd|rd|th) place$" with no label as general row 159 today,
++  both kind placement, which are false/true. No stage kind and no label changes.
++  ZERO-DIFF BY CONSTRUCTION: for every row except 166-168, counts_in_team_totals equals
++  (stage_kind = 'table') and counts_in_player_totals equals it too, so counts_in_season and every
++  team number are the same as today for every league-season, and counts_in_player_season changes
++  only on the legs of J1 2026's Final and placement rounds.
++  downstream: `.venv/Scripts/dbt.exe ls --project-dir dbt_project --select round_names+` lists 985
++  nodes, 77 models: every reader of fct_fixture. Readers of the new columns: fct_fixture
++  (pass-through), int_legs__team_match and int_legs__player_match only. fct_fixture's other
++  readers gain two columns; none lists its columns positionally.
++  READER SWEEP (grep of models, macros, every test under dbt_project/tests and tests/, scripts).
++  round_names: read by base_apif__fixture_rounds only; scripts/check_copy_gate.py reads the CSV by
++  column name (csv.DictReader); tests/test_governance_hooks.py and
++  tests/test_research_fix_merge_hook.py name the file only. counts_in_season and
++  counts_in_team_season, readers that follow them unchanged: int_legs__player_match,
++  int_team_season_record, the team-season and team-window models and marts, tests
++  assert_season_totals_count_only_counting_legs, assert_competition_season_summary_is_consistent,
++  assert_team_metrics_follow_catalogue_formula. counts_in_player_season, readers that follow it:
++  int_player_season__metrics, int_player_club_season__metrics, int_player_profile__contribution,
++  int_player_season_position__metrics, int_player_season_record, int_player_season__team,
++  int_player_squad_window__metrics, int_player_window__metrics, int_player__page_profile,
++  mart_player_index, mart_player_profile, tests assert_season_totals_count_only_counting_legs
++  (its header restates the rule), assert_player_metrics_follow_catalogue_formula,
++  assert_played_midfielders_have_a_role, assert_player_page_blocks_follow_the_rule,
++  assert_player_page_choices_follow_the_rule, and assert_team_goals_equal_players_goals, which
++  compares a team-season's goals with its players' goals at the club: it now takes off the goals
++  of the legs that count for the player but not for the team, so both sides hold the same
++  matches. UNCHANGED, BECAUSE: the squad floor (int_player_squad_window__metrics,
++  mart_player_season_record, int_player_season_record) and the no-player-data coverage rule
++  (macros/team_seasons_without_player_data) keep reading the team's counting matches, because
++  they describe the club season, not player totals. round_stage_kind readers (title, reached round,
++  ties, table models): untouched; no kind changes.
++  WHO GAINS / WHO LOSES: prod's nightly predates !562 and !564, so prod's legs carry no counting
++  columns; the diff is the old and the new expressions over the same build. Measured before
++  review on a build of main's content (ci_mr565): 740 player legs change, all J1 2026; 354 J1
++  2026 player-seasons change, 0 elsewhere; +57 goals; Tanimura 9 -> 10; 0 team legs change.
++  Re-measured on the merge request's build.
++  layer_rules: two seed columns, a pass-through in base and core, the counting expressions in two
++  intermediate models; check_layer_contract applies unchanged. No competition named in SQL.
++  deploy_order: none needed; the seed and the models build together in the 04:00 nightly.
++  blast_radius: J1 2026 player-season totals and the player pages, leaderboards and benchmarks
++  built on them; fct_fixture gains two columns; no team number changes.
++
++depends_on:
++  - none: !564 is merged (main 04922521)
++
++shared_files:
++  - none: no design baseline changes
++
++decisions_taken: >
++  Two declared columns on every round_names row, no default from the stage kind, ruled by the
++  coordinating session, 30 Nov 2026. The cup term (a match outside a domestic league counts
++  whatever its round) stays: the general knockout and final rows serve cups and leagues alike, so
++  a row cannot declare a cup round's counting. The rule text of docs/metrics_context_model.md
++  section 4, approved in chat, 30 Nov 2026, replaces the sentence that limited a domestic league's
++  season record to its table rounds; the column docs and the test header say the same with no
++  league named. The J1 2026 Final is in this MR (coordinator ruling, 30 Nov 2026). The reference
++  fact for a Final scorer waits for MR 565 (the reference seed is not on main). The not_null test
++  on the two columns is the one check this ruling adds; no test ties counts_in_team_totals to the
++  stage kind (no new checks during the freeze; the phase-dimension MR replaces both), ruled by the
++  coordinating session, 30 Nov 2026.
++
++decisions_reserved:
++  - none: questions go to the coordinating session.
++
++done_when:
++  - dbt parse passes; sqlfluff on the changed models and tests is clean;
++    python scripts/ci_local.py --mr is green.
++  - Before review: every round_names row except 166-168 has counts_in_team_totals =
++    counts_in_player_totals = (stage_kind = 'table'); the measurement above holds.
++  - The merge request pipeline is green, data:build:mr and its tests included; read from the MR's
++    build: 0 team legs and 0 player legs outside J1 2026 change, Tanimura 10 goals, Léo Ceará 20
++    appearances.
++
++amendments:
++  - 2026-11-30: + dbt_project/tests/assert_team_goals_equal_players_goals.sql — authority: ruled by
++    the coordinating session, 30 Nov 2026, on review round 1's blocking finding; content: the test
++    compared a team-season's goals with players' goals that now include J1 2026's play-off legs, so
++    it takes those legs' goals off the player side and compares the same matches.
+diff --git a/dbt_project/models/2_base/api_football/base.yml b/dbt_project/models/2_base/api_football/base.yml
+index cacf6796..61415a95 100644
+--- a/dbt_project/models/2_base/api_football/base.yml
++++ b/dbt_project/models/2_base/api_football/base.yml
+@@ -340,6 +340,10 @@ models:
+         description: True when the matched name shows a group letter.
+       - name: is_named_by_competition
+         description: True when the round_names row that names the round is the competition's own or its season's, not a general row. A domestic league's final makes a title only when this is true.
++      - name: counts_in_team_totals
++        description: True when the round_names row that names the round says the competition counts its matches in its official table; false when no row names it.
++      - name: counts_in_player_totals
++        description: True when the round_names row that names the round says the competition counts its matches in its official player statistics; false when no row names it.
+ 
+   - name: base_apif__standings
+     description: >
+diff --git a/dbt_project/models/2_base/api_football/base_apif__fixture_rounds.sql b/dbt_project/models/2_base/api_football/base_apif__fixture_rounds.sql
+index faa52705..d6491c55 100644
+--- a/dbt_project/models/2_base/api_football/base_apif__fixture_rounds.sql
++++ b/dbt_project/models/2_base/api_football/base_apif__fixture_rounds.sql
+@@ -35,6 +35,8 @@ matched as (
+         names.n_regex,
+         names.g_regex,
+         names.stage_kind,
++        names.counts_in_team_totals,
++        names.counts_in_player_totals,
+         names.league_code is not null as is_named_by_competition
+     from fixture_rounds as rounds
+     inner join import_round_names as names
+@@ -58,7 +60,9 @@ select
+     upper(regexp_extract(lower(trim(rounds.round_name)), matched.g_regex)) as round_letter,
+     matched.n_regex is not null as needs_number,
+     matched.g_regex is not null as needs_letter,
+-    coalesce(matched.is_named_by_competition, false) as is_named_by_competition
++    coalesce(matched.is_named_by_competition, false) as is_named_by_competition,
++    coalesce(matched.counts_in_team_totals, false) as counts_in_team_totals,
++    coalesce(matched.counts_in_player_totals, false) as counts_in_player_totals
+ from fixture_rounds as rounds
+ left join matched
+     on
+diff --git a/dbt_project/models/3_core/core.yml b/dbt_project/models/3_core/core.yml
+index e1cac95d..490ac40a 100644
+--- a/dbt_project/models/3_core/core.yml
++++ b/dbt_project/models/3_core/core.yml
+@@ -858,6 +858,10 @@ models:
+               values: ["table", "knockout", "final", "placement", "playoff_unsplit"]
+       - name: is_table_shootout
+         description: "{{ doc('is_table_shootout') }}"
++      - name: counts_in_team_totals
++        description: "True when the competition counts the match in its official table, from the round_names row that names its round; false when no row names it."
++      - name: counts_in_player_totals
++        description: "True when the competition counts the match in its official player statistics, from the round_names row that names its round; false when no row names it."
+       - name: goals_home
+         description: "Final-time goals scored by home team."
+       - name: goals_away
+diff --git a/dbt_project/models/3_core/fct_fixture.sql b/dbt_project/models/3_core/fct_fixture.sql
+index b7c5bb6d..82fd89c3 100644
+--- a/dbt_project/models/3_core/fct_fixture.sql
++++ b/dbt_project/models/3_core/fct_fixture.sql
+@@ -83,7 +83,9 @@ fixtures as (
+         fixture_clock.kickoff_time_zone,
+         fixture_clock.kickoff_local,
+         fixture_clock.kickoff_zone_label,
+-        import_base_apif__fixture_rounds.round_stage_kind
++        import_base_apif__fixture_rounds.round_stage_kind,
++        import_base_apif__fixture_rounds.counts_in_team_totals,
++        import_base_apif__fixture_rounds.counts_in_player_totals
+     from import_base_apif__fixtures_next
+     left join fixture_clock
+         on import_base_apif__fixtures_next.fixture_id = fixture_clock.fixture_id
+@@ -123,6 +125,8 @@ select
+     round_order,
+     round_stage_kind,
+     coalesce(round_stage_kind = 'table' and is_shootout, false) as is_table_shootout,
++    coalesce(counts_in_team_totals, false) as counts_in_team_totals,
++    coalesce(counts_in_player_totals, false) as counts_in_player_totals,
+     goals_home,
+     goals_away,
+     shootout_home,
+diff --git a/dbt_project/models/4_intermediate/shared/int_legs.yml b/dbt_project/models/4_intermediate/shared/int_legs.yml
+index c11c9d90..801934ad 100644
+--- a/dbt_project/models/4_intermediate/shared/int_legs.yml
++++ b/dbt_project/models/4_intermediate/shared/int_legs.yml
+@@ -179,8 +179,11 @@ models:
+       - name: counts_in_player_season
+         description: >
+           True where the match counts in the player's season totals and in the season his page
+-          opens on. That is counts_in_team_season, or every match of a player-season that has no
+-          played match (minutes above 0, or unknown) with counts_in_team_season. A player who
++          opens on: the matches the competition counts in its official player statistics. That is
++          counts_in_team_season, or a match of a round whose round_names row declares it counted
++          in the official player statistics (counts_in_player_totals), or every match of a
++          player-season that has no played match (minutes above 0, or unknown) with
++          counts_in_team_season. A player who
+           played only play-off matches in a league-season keeps that season, also when he sat
+           on the bench in league matches.
+       - name: fixture_sk
+diff --git a/dbt_project/models/4_intermediate/shared/int_legs__player_match.sql b/dbt_project/models/4_intermediate/shared/int_legs__player_match.sql
+index 684bf444..641b77df 100644
+--- a/dbt_project/models/4_intermediate/shared/int_legs__player_match.sql
++++ b/dbt_project/models/4_intermediate/shared/int_legs__player_match.sql
+@@ -4,8 +4,10 @@
+   need. Cross-competition and cross-type — the shared foundation every player performance
+   metric aggregates over, and the base_relation of every player formula in metric_catalogue.csv.
+   counts_in_season and counts_in_team_season are the team leg's (int_legs__team_match).
+-  counts_in_player_season: a player-season with no played leg (minutes > 0 or unknown) that
+-  counts_in_team_season keeps all its legs. Grain: (fixture_sk, player_sk).
++  counts_in_player_season: counts_in_team_season, or a leg of a round the competition counts in its
++  official player statistics (counts_in_player_totals); a player-season with no played leg
++  (minutes > 0 or unknown) that counts_in_team_season keeps all its legs. Grain:
++  (fixture_sk, player_sk).
+ 
+   Restricted to finished matches (FT/AET/PEN) with a valid scoreline, matching the team leg.
+   Note: player stats have large coverage gaps (many competitions lack statistics_players),
+@@ -58,6 +60,7 @@ finished as (
+         season_api_year,
+         kickoff_datetime,
+         round_name,
++        counts_in_player_totals,
+         home_team_sk,
+         away_team_sk
+     from fixtures
+@@ -126,6 +129,7 @@ select
+     coalesce(tm.counts_in_season, true) as counts_in_season,
+     coalesce(tm.counts_in_team_season, true) as counts_in_team_season,
+     coalesce(tm.counts_in_team_season, true)
++    or f.counts_in_player_totals
+     or not logical_or(
+         coalesce(tm.counts_in_team_season, true) and (ps.minutes > 0 or ps.minutes is null)
+     ) over (
+diff --git a/dbt_project/models/4_intermediate/shared/int_legs__team_match.sql b/dbt_project/models/4_intermediate/shared/int_legs__team_match.sql
+index bd58c6db..17deeeff 100644
+--- a/dbt_project/models/4_intermediate/shared/int_legs__team_match.sql
++++ b/dbt_project/models/4_intermediate/shared/int_legs__team_match.sql
+@@ -10,8 +10,9 @@
+ 
+   Cross-competition and cross-type — the shared foundation every team performance metric
+   aggregates over (a metric = a filter + aggregate of these rows). counts_in_season is false only
+-  for a domestic league match outside its league-table rounds (a play-off, a placement match),
+-  which stays a match row and is left out of every season total. counts_in_team_season: a
++  for a domestic league match of a round its round_names row does not count in the official
++  table (counts_in_team_totals false: a play-off, a placement match), which stays a match row and
++  is left out of every season total. counts_in_team_season: a
+   team-season with no leg that counts_in_season keeps all its legs. Grain: (fixture_sk, team_sk).
+ #}
+ 
+@@ -58,12 +59,12 @@ select
+     reg.competition_type,
+     reg.entity_type,
+     coalesce(reg.competition_type, '') != 'domestic_league'
+-    or coalesce(f.round_stage_kind = 'table', false) as counts_in_season,
++    or f.counts_in_team_totals as counts_in_season,
+     coalesce(reg.competition_type, '') != 'domestic_league'
+-    or coalesce(f.round_stage_kind = 'table', false)
++    or f.counts_in_team_totals
+     or not logical_or(
+         coalesce(reg.competition_type, '') != 'domestic_league'
+-        or coalesce(f.round_stage_kind = 'table', false)
++        or f.counts_in_team_totals
+     ) over (partition by t.team_sk, f.season_sk) as counts_in_team_season
+ from {{ ref('fct_fixture_team_stats') }} as t
+ inner join {{ ref('fct_fixture') }} as f
+diff --git a/dbt_project/models/docs/shared_columns.md b/dbt_project/models/docs/shared_columns.md
+index b482ad4d..01433f6d 100644
+--- a/dbt_project/models/docs/shared_columns.md
++++ b/dbt_project/models/docs/shared_columns.md
+@@ -212,9 +212,11 @@ team by then.
+ 
+ 
+ {% docs counts_in_season %}
+-True where the match counts in the season totals of its competition. Every match of a cup or a
+-tournament counts. A domestic league match counts only in a league-table round. A relegation
+-play-off or a placement match is false, and stays in every match list and in the form window.
++True where the match counts in the season totals of its competition: the matches the competition
++counts in its official table. Every match of a cup or a tournament counts. A domestic league match
++counts only in a round whose round_names row declares it counted (counts_in_team_totals). A
++relegation play-off or a placement match is false, and stays in every match list and in the form
++window.
+ {% enddocs %}
+ 
+ {% docs counts_in_team_season %}
+diff --git a/dbt_project/seeds/round_names.csv b/dbt_project/seeds/round_names.csv
+index e4d61f33..0c80707b 100644
+--- a/dbt_project/seeds/round_names.csv
++++ b/dbt_project/seeds/round_names.csv
+@@ -1,123 +1,125 @@
+-league_code,season_api_year,priority,pattern,label_i18n_key,label_en,n_regex,g_regex,stage_kind
+-,,10,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table
+-PL,,11,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table
+-J1,,12,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table
+-SPL,,13,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table
+-TSL,,14,^regular season - (\d+)$,roundWeek,Week {n},(\d+)$,,table
+-,,15,^round - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table
+-,,20,^apertura - (\d+)$,roundAperturaMatchday,Apertura · Matchday {n},(\d+)$,,table
+-,,21,^clausura - (\d+)$,roundClausuraMatchday,Clausura · Matchday {n},(\d+)$,,table
+-,,30,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table
+-WC,,31,^group stage - (\d+)$,roundWcGroupMatchday,Group stage · Matchday {n},(\d+)$,,table
+-WCQAF,,32,^group stage - (\d+)$,roundQualGroupMatchday,Group stage · Matchday {n},(\d+)$,,table
+-WCQEU,,33,^group stage - (\d+)$,roundQualGroupMatchday,Group stage · Matchday {n},(\d+)$,,table
+-WCQOC,,34,^group stage - (\d+)$,roundOcSecondRoundMatchday,Second round · Matchday {n},(\d+)$,,table
+-WCQSA,,35,^group stage - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table
+-,,36,^group ([a-l]) - (\d+)$,roundGroupMatchday,Group {g} · Matchday {n},(\d+)$,^group ([a-l]),table
+-,,37,^league (stage|phase) - (\d+)$,roundLeaguePhaseMatchday,League phase · Matchday {n},(\d+)$,,table
+-AFCCL,,38,^league (stage|phase) - (\d+)$,roundLeagueStageMatchday,League Stage · Matchday {n},(\d+)$,,table
+-,,39,^league ([a-d]) - (\d+)$,roundNationsLeagueMatchday,League {g} · Matchday {n},(\d+)$,^league ([a-d]),table
+-,,40,^(round of 32|16th finals|1/16-finals)$,roundOf32,Round of 32,,,knockout
+-WC,,41,^round of 32$,roundWcOf32,Round of 32,,,knockout
+-,,42,^((apertura|clausura) - )?(round of 16|8th finals|1/8-finals)$,roundOf16,Round of 16,,,knockout
+-,,43,^round of (\d+)$,roundOf,Round of {n},(\d+)$,,knockout
+-,,44,^((apertura|clausura) - )?quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout
+-CCCU,,45,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout
+-CNL,,46,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout
+-COAM,,47,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout
+-GCUP,,48,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout
+-,,50,^((apertura|clausura) - )?semi-finals$,roundSemiFinals,Semi-finals,,,knockout
+-CCCU,,51,^semi-finals$,roundSemifinalsAm,Semifinals,,,knockout
+-COAM,,52,^semi-finals$,roundSemifinalsAm,Semifinals,,,knockout
+-GCUP,,53,^semi-finals$,roundSemifinalsAm,Semifinals,,,knockout
+-WCQAF,,54,^semi-finals$,roundPlayoffSemiFinals,Play-off semi-finals,,,knockout
+-WCQEU,,55,^semi-finals$,roundPlayoffSemiFinals,Play-off semi-finals,,,knockout
+-WCQIP,,56,^semi-finals$,roundIpSemiFinal,Play-off Tournament semi-final,,,knockout
+-WCQOC,,57,^semi-finals$,roundOcThirdRoundSemiFinals,Third round semi-finals,,,knockout
+-,,60,^((apertura|clausura) - )?finals?$,roundFinal,Final,,,final
+-WCQAF,,61,^final$,roundPlayoffFinal,Play-off final,,,final
+-WCQEU,,62,^final$,roundPlayoffFinal,Play-off final,,,final
+-WCQIP,,63,^final$,roundIpFinal,Play-off Tournament final,,,final
+-WCQAS,,64,^final$,roundAsFifthRound,Play-offs knockout stage,,,final
+-WCQOC,,65,^final$,roundOcThirdRoundFinal,Third round final,,,final
+-VL,,66,^final$,roundVlEuroFinal,European play-off final,,,knockout
+-,,70,^3rd place( final)?$,roundThirdPlace,Third-place play-off,,,placement
+-WC,,71,^3rd place final$,roundWcBronzeFinal,Bronze final,,,placement
+-COAM,,72,^3rd place final$,roundThirdPlaceMatch,Third Place Match,,,placement
+-,,80,^1st qualifying round$,roundQualifyingRound1,First qualifying round,,,knockout
+-,,81,^2nd qualifying round$,roundQualifyingRound2,Second qualifying round,,,knockout
+-,,82,^3rd qualifying round$,roundQualifyingRound3,Third qualifying round,,,knockout
+-WCQOC,,83,^1st qualifying round$,roundOcFirstRound,First round,,,knockout
+-WCQOC,,84,^2nd qualifying round$,roundOcFirstRoundFinal,First round final,,,knockout
+-,,85,^(play-offs|playoff round)$,roundPlayoffRound,Play-off round,,,knockout
+-UCL,,86,^knockout round play-offs$,roundKnockoutPlayoffs,Knockout phase play-offs,,,knockout
+-UCL,,87,^preliminary round$,roundPreliminaryRound,Preliminary round,,,knockout
+-UCL,,88,^preliminary round - semi-finals$,roundPreliminarySemiFinals,Preliminary round · Semi-finals,,,knockout
+-UCL,,89,^preliminary round - final$,roundPreliminaryFinal,Preliminary round · Final,,,knockout
+-AFCCL,,90,^1st preliminary round$,roundAfcPreliminaryStage,Preliminary Stage,,,knockout
+-CAFCL,,91,^1st preliminary round$,roundPreliminaryRound1,First preliminary round,,,knockout
+-CAFCL,,92,^2nd preliminary round$,roundPreliminaryRound2,Second preliminary round,,,knockout
+-LIBER,,93,^qualification round 1$,roundLiberStage1,First stage,,,knockout
+-LIBER,,94,^qualification round 2$,roundLiberStage2,Second stage,,,knockout
+-LIBER,,95,^qualification round 3$,roundLiberStage3,Third stage,,,knockout
+-AFCCL,,96,^preliminary round$,roundPreliminaryRound,Preliminary round,,,knockout
+-AFCCL,,97,^2nd preliminary round$,roundPreliminaryRound2,Second preliminary round,,,knockout
+-AFCCL,,98,^league phase (east|west) - (\d+)$,roundLeagueStageMatchday,League Stage · Matchday {n},(\d+)$,,table
+-AFCCL,,99,^ranking of second-placed teams - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table
+-LIBER,,133,^1st round$,roundLiberStage1,First stage,,,knockout
+-LIBER,,134,^2nd round$,roundLiberStage2,Second stage,,,knockout
+-LIBER,,135,^3rd round$,roundLiberStage3,Third stage,,,knockout
+-CCCU,,136,^1st round$,roundOf32,Round of 32,,,knockout
+-DFBP,,100,^round of 64$,roundFirstRound,First round,,,knockout
+-DFBP,,101,^round of 32$,roundSecondRound,Second round,,,knockout
+-CDR,2026,102,^1/128-finals$,roundPreliminaryRound,Preliminary round,,,knockout
+-CDR,2026,103,^round of 128$,roundFirstRound,First round,,,knockout
+-CIT,2026,104,^round of 128$,roundPreliminaryRound,Preliminary round,,,knockout
+-CIT,2026,105,^round of 64$,roundFirstRound,First round,,,knockout
+-CIT,2026,106,^round of 32$,roundSecondRound,Second round,,,knockout
+-CDF,2025,107,^1/128-finals$,roundSeventhRound,Seventh round,,,knockout
+-CDF,2025,108,^round of 128$,roundEighthRound,Eighth round,,,knockout
+-CDR,,140,^(1/128-finals|round of 128)$,,,,,knockout
+-CIT,,141,^round of (128|64|32)$,,,,,knockout
+-CDF,,142,^(1/128-finals|round of 128)$,,,,,knockout
+-FAC,,143,^1/\d+-finals$,,,,,knockout
+-FAC,,110,^1st round qualifying$,roundFaQualifying1,First Round Qualifying,,,knockout
+-FAC,,111,^2nd round qualifying$,roundFaQualifying2,Second Round Qualifying,,,knockout
+-FAC,,112,^3rd round qualifying$,roundFaQualifying3,Third Round Qualifying,,,knockout
+-FAC,,113,^4th round qualifying$,roundFaQualifying4,Fourth Round Qualifying,,,knockout
+-FAC,,114,^1st round qualifying replays$,roundFaQualifying1Replay,First Round Qualifying Replay,,,knockout
+-FAC,,115,^2nd round qualifying replays$,roundFaQualifying2Replay,Second Round Qualifying Replay,,,knockout
+-FAC,,116,^3rd round qualifying replays$,roundFaQualifying3Replay,Third Round Qualifying Replay,,,knockout
+-FAC,,117,^4th round qualifying replays$,roundFaQualifying4Replay,Fourth Round Qualifying Replay,,,knockout
+-FAC,2026,118,^1/128-finals$,roundFaFirstRoundProper,First Round Proper,,,knockout
+-WCQAS,,120,^1st round$,roundQualFirstRound,First round,,,knockout
+-WCQAS,,121,^2nd round - group ([a-i]) - (\d+)$,roundAsSecondRoundGroupMatchday,Second round · Group {g} · Matchday {n},(\d+)$,group ([a-i]),table
+-WCQAS,,122,^3rd round - (\d+)$,roundAsThirdRoundMatchday,Third round · Matchday {n},(\d+)$,,table
+-WCQAS,,123,^round 4 - (\d+)$,roundAsPlayoffsMatchday,Play-offs · Matchday {n},(\d+)$,,table
+-WCQCA,,124,^1st round$,roundCaFirstRound,First Round,,,knockout
+-WCQCA,,125,^2nd round - (\d+)$,roundCaSecondRoundMatchday,Second Round · Matchday {n},(\d+)$,,table
+-WCQCA,,126,^final round - (\d+)$,roundCaFinalRoundMatchday,Final Round · Matchday {n},(\d+)$,,table
+-VL,,130,^championship (group|round) - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table
+-VL,,131,^relegation (group|round) - (\d+)$,roundVlRelegationMatchday,Relegation group · Matchday {n},(\d+)$,,table
+-VL,,132,^relegation$,roundVlRelegationPlayoff,Relegation play-off,,,knockout
+-KL1,,146,^championship group - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table
+-KL1,,147,^relegation group - (\d+)$,roundVlRelegationMatchday,Relegation group · Matchday {n},(\d+)$,,table
+-CDF,2026,144,^1/128-finals$,roundSeventhRound,Seventh round,,,knockout
+-CDF,2026,145,^round of 128$,roundEighthRound,Eighth round,,,knockout
+-,,150,^(1st|2nd) phase - (\d+)$,,,,,table
+-,,151,^(championship|relegation|conference league play-off|conference league) (round|group) - (\d+)$,,,,,table
+-,,152,^(1st|2nd) phase - (8th finals|quarter-finals|semi-finals)$,,,,,knockout
+-,,153,^(1st|2nd) phase - final$,,,,,final
+-,,154,^relegation (round|decider)$,,,,,knockout
+-,,155,^relegation round - (quarter-finals|semi-finals)$,,,,,knockout
+-,,156,^conference league play-offs - (1st round|2nd round|semi-finals|final)$,,,,,knockout
+-,,157,^mls cup - (play-in round|conference semi-finals|conference finals)$,,,,,knockout
+-,,158,^(apertura|clausura) - (play-in final|play-in semi-finals|play-offs|reclasificaci.n)$,,,,,knockout
+-,,159,^\d+(st|nd|rd|th) place$,,,,,placement
+-ED,,160,^relegation round$,,,,,playoff_unsplit
+-MLS,,161,^final$,roundFinal,Final,,,final
+-MLS,,162,^mls cup - final$,,,,,final
+-LMX,,163,^((apertura|clausura) - )?finals?$,roundFinal,Final,,,final
+-APD,,164,^((apertura|clausura) - )?finals?$,roundFinal,Final,,,final
+-APD,2025,165,^1st phase - final$,,,,,final
+-J1,2026,166,^finals?$,roundFinal,Final,,,final
++league_code,season_api_year,priority,pattern,label_i18n_key,label_en,n_regex,g_regex,stage_kind,counts_in_team_totals,counts_in_player_totals
++,,10,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,true,true
++PL,,11,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table,true,true
++J1,,12,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table,true,true
++SPL,,13,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table,true,true
++TSL,,14,^regular season - (\d+)$,roundWeek,Week {n},(\d+)$,,table,true,true
++,,15,^round - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,true,true
++,,20,^apertura - (\d+)$,roundAperturaMatchday,Apertura · Matchday {n},(\d+)$,,table,true,true
++,,21,^clausura - (\d+)$,roundClausuraMatchday,Clausura · Matchday {n},(\d+)$,,table,true,true
++,,30,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,true,true
++WC,,31,^group stage - (\d+)$,roundWcGroupMatchday,Group stage · Matchday {n},(\d+)$,,table,true,true
++WCQAF,,32,^group stage - (\d+)$,roundQualGroupMatchday,Group stage · Matchday {n},(\d+)$,,table,true,true
++WCQEU,,33,^group stage - (\d+)$,roundQualGroupMatchday,Group stage · Matchday {n},(\d+)$,,table,true,true
++WCQOC,,34,^group stage - (\d+)$,roundOcSecondRoundMatchday,Second round · Matchday {n},(\d+)$,,table,true,true
++WCQSA,,35,^group stage - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,true,true
++,,36,^group ([a-l]) - (\d+)$,roundGroupMatchday,Group {g} · Matchday {n},(\d+)$,^group ([a-l]),table,true,true
++,,37,^league (stage|phase) - (\d+)$,roundLeaguePhaseMatchday,League phase · Matchday {n},(\d+)$,,table,true,true
++AFCCL,,38,^league (stage|phase) - (\d+)$,roundLeagueStageMatchday,League Stage · Matchday {n},(\d+)$,,table,true,true
++,,39,^league ([a-d]) - (\d+)$,roundNationsLeagueMatchday,League {g} · Matchday {n},(\d+)$,^league ([a-d]),table,true,true
++,,40,^(round of 32|16th finals|1/16-finals)$,roundOf32,Round of 32,,,knockout,false,false
++WC,,41,^round of 32$,roundWcOf32,Round of 32,,,knockout,false,false
++,,42,^((apertura|clausura) - )?(round of 16|8th finals|1/8-finals)$,roundOf16,Round of 16,,,knockout,false,false
++,,43,^round of (\d+)$,roundOf,Round of {n},(\d+)$,,knockout,false,false
++,,44,^((apertura|clausura) - )?quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,false,false
++CCCU,,45,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout,false,false
++CNL,,46,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout,false,false
++COAM,,47,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout,false,false
++GCUP,,48,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout,false,false
++,,50,^((apertura|clausura) - )?semi-finals$,roundSemiFinals,Semi-finals,,,knockout,false,false
++CCCU,,51,^semi-finals$,roundSemifinalsAm,Semifinals,,,knockout,false,false
++COAM,,52,^semi-finals$,roundSemifinalsAm,Semifinals,,,knockout,false,false
++GCUP,,53,^semi-finals$,roundSemifinalsAm,Semifinals,,,knockout,false,false
++WCQAF,,54,^semi-finals$,roundPlayoffSemiFinals,Play-off semi-finals,,,knockout,false,false
++WCQEU,,55,^semi-finals$,roundPlayoffSemiFinals,Play-off semi-finals,,,knockout,false,false
++WCQIP,,56,^semi-finals$,roundIpSemiFinal,Play-off Tournament semi-final,,,knockout,false,false
++WCQOC,,57,^semi-finals$,roundOcThirdRoundSemiFinals,Third round semi-finals,,,knockout,false,false
++,,60,^((apertura|clausura) - )?finals?$,roundFinal,Final,,,final,false,false
++WCQAF,,61,^final$,roundPlayoffFinal,Play-off final,,,final,false,false
++WCQEU,,62,^final$,roundPlayoffFinal,Play-off final,,,final,false,false
++WCQIP,,63,^final$,roundIpFinal,Play-off Tournament final,,,final,false,false
++WCQAS,,64,^final$,roundAsFifthRound,Play-offs knockout stage,,,final,false,false
++WCQOC,,65,^final$,roundOcThirdRoundFinal,Third round final,,,final,false,false
++VL,,66,^final$,roundVlEuroFinal,European play-off final,,,knockout,false,false
++,,70,^3rd place( final)?$,roundThirdPlace,Third-place play-off,,,placement,false,false
++WC,,71,^3rd place final$,roundWcBronzeFinal,Bronze final,,,placement,false,false
++COAM,,72,^3rd place final$,roundThirdPlaceMatch,Third Place Match,,,placement,false,false
++,,80,^1st qualifying round$,roundQualifyingRound1,First qualifying round,,,knockout,false,false
++,,81,^2nd qualifying round$,roundQualifyingRound2,Second qualifying round,,,knockout,false,false
++,,82,^3rd qualifying round$,roundQualifyingRound3,Third qualifying round,,,knockout,false,false
++WCQOC,,83,^1st qualifying round$,roundOcFirstRound,First round,,,knockout,false,false
++WCQOC,,84,^2nd qualifying round$,roundOcFirstRoundFinal,First round final,,,knockout,false,false
++,,85,^(play-offs|playoff round)$,roundPlayoffRound,Play-off round,,,knockout,false,false
++UCL,,86,^knockout round play-offs$,roundKnockoutPlayoffs,Knockout phase play-offs,,,knockout,false,false
++UCL,,87,^preliminary round$,roundPreliminaryRound,Preliminary round,,,knockout,false,false
++UCL,,88,^preliminary round - semi-finals$,roundPreliminarySemiFinals,Preliminary round · Semi-finals,,,knockout,false,false
++UCL,,89,^preliminary round - final$,roundPreliminaryFinal,Preliminary round · Final,,,knockout,false,false
++AFCCL,,90,^1st preliminary round$,roundAfcPreliminaryStage,Preliminary Stage,,,knockout,false,false
++CAFCL,,91,^1st preliminary round$,roundPreliminaryRound1,First preliminary round,,,knockout,false,false
++CAFCL,,92,^2nd preliminary round$,roundPreliminaryRound2,Second preliminary round,,,knockout,false,false
++LIBER,,93,^qualification round 1$,roundLiberStage1,First stage,,,knockout,false,false
++LIBER,,94,^qualification round 2$,roundLiberStage2,Second stage,,,knockout,false,false
++LIBER,,95,^qualification round 3$,roundLiberStage3,Third stage,,,knockout,false,false
++AFCCL,,96,^preliminary round$,roundPreliminaryRound,Preliminary round,,,knockout,false,false
++AFCCL,,97,^2nd preliminary round$,roundPreliminaryRound2,Second preliminary round,,,knockout,false,false
++AFCCL,,98,^league phase (east|west) - (\d+)$,roundLeagueStageMatchday,League Stage · Matchday {n},(\d+)$,,table,true,true
++AFCCL,,99,^ranking of second-placed teams - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,true,true
++LIBER,,133,^1st round$,roundLiberStage1,First stage,,,knockout,false,false
++LIBER,,134,^2nd round$,roundLiberStage2,Second stage,,,knockout,false,false
++LIBER,,135,^3rd round$,roundLiberStage3,Third stage,,,knockout,false,false
++CCCU,,136,^1st round$,roundOf32,Round of 32,,,knockout,false,false
++DFBP,,100,^round of 64$,roundFirstRound,First round,,,knockout,false,false
++DFBP,,101,^round of 32$,roundSecondRound,Second round,,,knockout,false,false
++CDR,2026,102,^1/128-finals$,roundPreliminaryRound,Preliminary round,,,knockout,false,false
++CDR,2026,103,^round of 128$,roundFirstRound,First round,,,knockout,false,false
++CIT,2026,104,^round of 128$,roundPreliminaryRound,Preliminary round,,,knockout,false,false
++CIT,2026,105,^round of 64$,roundFirstRound,First round,,,knockout,false,false
++CIT,2026,106,^round of 32$,roundSecondRound,Second round,,,knockout,false,false
++CDF,2025,107,^1/128-finals$,roundSeventhRound,Seventh round,,,knockout,false,false
++CDF,2025,108,^round of 128$,roundEighthRound,Eighth round,,,knockout,false,false
++CDR,,140,^(1/128-finals|round of 128)$,,,,,knockout,false,false
++CIT,,141,^round of (128|64|32)$,,,,,knockout,false,false
++CDF,,142,^(1/128-finals|round of 128)$,,,,,knockout,false,false
++FAC,,143,^1/\d+-finals$,,,,,knockout,false,false
++FAC,,110,^1st round qualifying$,roundFaQualifying1,First Round Qualifying,,,knockout,false,false
++FAC,,111,^2nd round qualifying$,roundFaQualifying2,Second Round Qualifying,,,knockout,false,false
++FAC,,112,^3rd round qualifying$,roundFaQualifying3,Third Round Qualifying,,,knockout,false,false
++FAC,,113,^4th round qualifying$,roundFaQualifying4,Fourth Round Qualifying,,,knockout,false,false
++FAC,,114,^1st round qualifying replays$,roundFaQualifying1Replay,First Round Qualifying Replay,,,knockout,false,false
++FAC,,115,^2nd round qualifying replays$,roundFaQualifying2Replay,Second Round Qualifying Replay,,,knockout,false,false
++FAC,,116,^3rd round qualifying replays$,roundFaQualifying3Replay,Third Round Qualifying Replay,,,knockout,false,false
++FAC,,117,^4th round qualifying replays$,roundFaQualifying4Replay,Fourth Round Qualifying Replay,,,knockout,false,false
++FAC,2026,118,^1/128-finals$,roundFaFirstRoundProper,First Round Proper,,,knockout,false,false
++WCQAS,,120,^1st round$,roundQualFirstRound,First round,,,knockout,false,false
++WCQAS,,121,^2nd round - group ([a-i]) - (\d+)$,roundAsSecondRoundGroupMatchday,Second round · Group {g} · Matchday {n},(\d+)$,group ([a-i]),table,true,true
++WCQAS,,122,^3rd round - (\d+)$,roundAsThirdRoundMatchday,Third round · Matchday {n},(\d+)$,,table,true,true
++WCQAS,,123,^round 4 - (\d+)$,roundAsPlayoffsMatchday,Play-offs · Matchday {n},(\d+)$,,table,true,true
++WCQCA,,124,^1st round$,roundCaFirstRound,First Round,,,knockout,false,false
++WCQCA,,125,^2nd round - (\d+)$,roundCaSecondRoundMatchday,Second Round · Matchday {n},(\d+)$,,table,true,true
++WCQCA,,126,^final round - (\d+)$,roundCaFinalRoundMatchday,Final Round · Matchday {n},(\d+)$,,table,true,true
++VL,,130,^championship (group|round) - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table,true,true
++VL,,131,^relegation (group|round) - (\d+)$,roundVlRelegationMatchday,Relegation group · Matchday {n},(\d+)$,,table,true,true
++VL,,132,^relegation$,roundVlRelegationPlayoff,Relegation play-off,,,knockout,false,false
++KL1,,146,^championship group - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table,true,true
++KL1,,147,^relegation group - (\d+)$,roundVlRelegationMatchday,Relegation group · Matchday {n},(\d+)$,,table,true,true
++CDF,2026,144,^1/128-finals$,roundSeventhRound,Seventh round,,,knockout,false,false
++CDF,2026,145,^round of 128$,roundEighthRound,Eighth round,,,knockout,false,false
++,,150,^(1st|2nd) phase - (\d+)$,,,,,table,true,true
++,,151,^(championship|relegation|conference league play-off|conference league) (round|group) - (\d+)$,,,,,table,true,true
++,,152,^(1st|2nd) phase - (8th finals|quarter-finals|semi-finals)$,,,,,knockout,false,false
++,,153,^(1st|2nd) phase - final$,,,,,final,false,false
++,,154,^relegation (round|decider)$,,,,,knockout,false,false
++,,155,^relegation round - (quarter-finals|semi-finals)$,,,,,knockout,false,false
++,,156,^conference league play-offs - (1st round|2nd round|semi-finals|final)$,,,,,knockout,false,false
++,,157,^mls cup - (play-in round|conference semi-finals|conference finals)$,,,,,knockout,false,false
++,,158,^(apertura|clausura) - (play-in final|play-in semi-finals|play-offs|reclasificaci.n)$,,,,,knockout,false,false
++,,159,^\d+(st|nd|rd|th) place$,,,,,placement,false,false
++ED,,160,^relegation round$,,,,,playoff_unsplit,false,false
++MLS,,161,^final$,roundFinal,Final,,,final,false,false
++MLS,,162,^mls cup - final$,,,,,final,false,false
++LMX,,163,^((apertura|clausura) - )?finals?$,roundFinal,Final,,,final,false,false
++APD,,164,^((apertura|clausura) - )?finals?$,roundFinal,Final,,,final,false,false
++APD,2025,165,^1st phase - final$,,,,,final,false,false
++J1,2026,166,^finals?$,roundFinal,Final,,,final,false,true
++J1,2026,167,^3rd place$,roundThirdPlace,Third-place play-off,,,placement,false,true
++J1,2026,168,^\d+(st|nd|rd|th) place$,,,,,placement,false,true
+diff --git a/dbt_project/seeds/schema.yml b/dbt_project/seeds/schema.yml
+index e8e0a511..fee8770a 100644
+--- a/dbt_project/seeds/schema.yml
++++ b/dbt_project/seeds/schema.yml
+@@ -183,6 +183,10 @@ seeds:
+       format, matched to the organiser's rounds by the fixtures' dates. Hand-authored from the
+       researched, approved names; base_apif__fixture_rounds applies it and assert_every_round_text_resolves
+       fails on a latest-season round no row names.
++    config:
++      column_types:
++        counts_in_team_totals: boolean
++        counts_in_player_totals: boolean
+     tests:
+       - not_null_columns:
+           name: not_null_columns_round_names
+@@ -190,6 +194,8 @@ seeds:
+             - priority
+             - pattern
+             - stage_kind
++            - counts_in_team_totals
++            - counts_in_player_totals
+       - dbt_utils.unique_combination_of_columns:
+           combination_of_columns: [league_code, season_api_year, pattern]
+     columns:
+@@ -220,6 +226,10 @@ seeds:
+         tests:
+           - accepted_values:
+               values: ["table", "knockout", "final", "placement", "playoff_unsplit"]
++      - name: counts_in_team_totals
++        description: "true where the competition counts the round's matches in its official table, so they count in a team's season totals; declared on every row."
++      - name: counts_in_player_totals
++        description: "true where the competition counts the round's matches in its official player statistics, so they count in a player's season totals; declared on every row."
+ 
+   - name: statistics_competitions
+     description: >
+diff --git a/dbt_project/tests/assert_season_totals_count_only_counting_legs.sql b/dbt_project/tests/assert_season_totals_count_only_counting_legs.sql
+index 18a10a51..2b03140a 100644
+--- a/dbt_project/tests/assert_season_totals_count_only_counting_legs.sql
++++ b/dbt_project/tests/assert_season_totals_count_only_counting_legs.sql
+@@ -1,7 +1,8 @@
+ {#
+-  A season total counts only the matches that count in its season: a team's those with
+-  counts_in_team_season, a player's those with counts_in_player_season. A domestic league's
+-  play-off or placement match stays a match row and counts in no season total, unless its
++  A season total counts only the matches the competition itself counts in its official totals: a
++  team's those with counts_in_team_season (its official table), a player's those with
++  counts_in_player_season (its official player statistics), as round_names declares them per
++  league and season. Any other match stays a match row and counts in no season total, unless its
+   team-season or player-season has no other match (docs/metrics_context_model.md section 4).
+   Returns every season-record row and biggest win or heaviest defeat of a match that does not
+   count, and every shown team-season
+diff --git a/dbt_project/tests/assert_team_goals_equal_players_goals.sql b/dbt_project/tests/assert_team_goals_equal_players_goals.sql
+index ec628570..33969df2 100644
+--- a/dbt_project/tests/assert_team_goals_equal_players_goals.sql
++++ b/dbt_project/tests/assert_team_goals_equal_players_goals.sql
+@@ -36,25 +36,30 @@ team_seasons as (
+     group by t.team_sk, t.season_sk
+ ),
+ 
+--- a player-season kept whole (no counting match he played) holds goals the team-season leaves
+--- out, so it is not compared; its counting matches are 0-minute ones and hold none of the team's goals.
+-kept_whole_player_seasons as (
+-    select distinct
++-- a player's season can hold matches the team-season leaves out; their goals come off the player side.
++player_only_goals as (
++    select
+         player_sk,
+-        season_sk
++        team_sk,
++        season_sk,
++        sum(goals) as goals
+     from {{ ref('int_legs__player_match') }}
+     where counts_in_player_season and not counts_in_team_season
++    group by player_sk, team_sk, season_sk
+ ),
+ 
+ club_seasons as (
+     select
+         c.team_sk,
+         c.season_sk,
+-        if(logical_and(c.goals_player is not null), sum(c.goals_player), null) as players_goals
++        if(
++            logical_and(c.goals_player is not null),
++            sum(c.goals_player - coalesce(o.goals, 0)),
++            null
++        ) as players_goals
+     from {{ ref('int_player_club_season__metrics') }} as c
+-    left join kept_whole_player_seasons as k
+-        on c.player_sk = k.player_sk and c.season_sk = k.season_sk
+-    where k.player_sk is null
++    left join player_only_goals as o
++        on c.player_sk = o.player_sk and c.team_sk = o.team_sk and c.season_sk = o.season_sk
+     group by c.team_sk, c.season_sk
+ )
+ 
+diff --git a/docs/metrics_context_model.md b/docs/metrics_context_model.md
+index 5f55b25a..13d8e37f 100644
+--- a/docs/metrics_context_model.md
++++ b/docs/metrics_context_model.md
+@@ -162,9 +162,11 @@ matches. The two are separate, and both live in the **intermediate** layer.
+ - **Match window.** It holds one played match, for that match's own page. Its `window_type` is
+   `match`, and the same formulas apply to a window of one.
+ - **Season record.** It is cumulative within one competition through each match of the season. One
+-  model gives the record to date and the full season. For a domestic league, it holds only the
+-  matches of the league-table rounds; a play-off match stays a match row and stays in the form
+-  window. A team or player with no league-table match in a league-season keeps all its matches of
++  model gives the record to date and the full season. A season record holds exactly the matches
++  the competition itself counts in its official totals: for teams, the matches of its official
++  table; for players, the matches of its official player statistics. Which rounds those are is
++  declared per league and season in the round mapping. A play-off match stays a match row and
++  stays in the form window. A team or player with no league-table match in a league-season keeps all its matches of
+   that league-season.
+ 
+ Each form window carries a descriptor for the UI's window meta line: `window_type`,
+
+# ============================================================================
+# NOT SHOWN (review_exclude_paths) — BUT THESE FILES *ARE* EDITED
+# ============================================================================
+# The files below changed on this branch and are DELIBERATELY kept out of the
+# diff: they are the review's own paperwork or the handover, which reviewers do
+# not judge (CPO 2026-08-01).
+#
+# THEIR ABSENCE ABOVE IS THEREFORE NOT EVIDENCE THAT A FILE WAS LEFT UNEDITED,
+# and a path that appears in `scope_paths` but not in the diff is not, by itself,
+# a scope defect. Read them directly with Read/Grep if a claim in contract.md
+# depends on one.
+#
+#   .../task/372-j1-player-totals/review_input.patch   | 649 +++++++++++++++++++++
+#    1 file changed, 649 insertions(+)
+# ============================================================================

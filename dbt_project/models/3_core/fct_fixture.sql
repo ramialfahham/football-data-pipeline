@@ -83,7 +83,9 @@ fixtures as (
         fixture_clock.kickoff_time_zone,
         fixture_clock.kickoff_local,
         fixture_clock.kickoff_zone_label,
-        import_base_apif__fixture_rounds.round_stage_kind
+        import_base_apif__fixture_rounds.round_stage_kind,
+        import_base_apif__fixture_rounds.counts_in_team_totals,
+        import_base_apif__fixture_rounds.counts_in_player_totals
     from import_base_apif__fixtures_next
     left join fixture_clock
         on import_base_apif__fixtures_next.fixture_id = fixture_clock.fixture_id
@@ -123,6 +125,8 @@ select
     round_order,
     round_stage_kind,
     coalesce(round_stage_kind = 'table' and is_shootout, false) as is_table_shootout,
+    coalesce(counts_in_team_totals, false) as counts_in_team_totals,
+    coalesce(counts_in_player_totals, false) as counts_in_player_totals,
     goals_home,
     goals_away,
     shootout_home,

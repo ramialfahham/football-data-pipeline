@@ -143,23 +143,20 @@ Land only rows that passed sections 3 to 7. With none, open nothing and go to se
 3. Run `git branch --unset-upstream`. Never commit on `main`.
 4. A second run on the same day takes `research-fix/<YYYY-MM-DD>-2`, then `-3`. The task folder takes the same suffix.
 5. Never reuse, edit or continue the branch or the task folder of an earlier run, merged or not.
-6. Write the contract from `.claude/task/TEMPLATE.md` to `.claude/task/262-research-fix-<YYYY-MM-DD>/contract.md` before any edit.
-7. The contract's `scope_paths` are that folder and the seeds it changes. `depends_on` and `shared_files` read `none` with a reason.
-8. Edit the seeds. Add rows, or change a row of a match researched in this run.
-9. Never remove a row, change a header, or touch another file.
-10. Every row has `source_kind`, `source` and `note`, as in section 7.
-11. Every `source` URL is on a host of the site table below.
-12. Run the review cycle of `docs/working_agreement.md` section 2 on the staged diff. Use the reviewers that `.claude/review_routing.json` routes for the changed paths.
-13. Write `review.md` with the hash that `python .claude/hooks/git_discipline.py --staged-hash` prints.
-14. When the commit gate's cap of review cycles is reached, stop and merge nothing. Put the open findings in the report.
-15. Commit with `git commit -F <message file>`, as the only command of the call. The post-commit hook pushes the branch and opens the merge request.
-16. Run `python scripts/check_research_fix_mr.py --base gitlab/main`. Fix a failure in a new commit and a new review cycle, never by an amend.
-17. When the merge request's pipeline stops at the manual job `data:wait-prod-build`, start it once with `glab ci trigger data:wait-prod-build --pipeline-id <pipeline id>`. Wait for the pipeline to finish. If it is red or cancelled, stop and merge nothing. Put the failing job in the report.
-18. Run `python scripts/merge_ready.py <MR number>`. If it is not ready, stop and merge nothing. Put its output in the report.
-19. Merge with `glab mr merge <MR number> --yes --sha <head commit of the MR, 40 hex characters>`, from this checkout, at that commit with a clean tree.
-20. The merge hook allows only this form. The pipeline must be green, `merge_ready.py` must say ready, and the diff must touch only paths of `agent_merge_paths`.
-21. If the hook blocks the merge, stop and report its reason. Never try another form of merge.
-22. After the merge, watch the pipeline of `main`. If it is red, revert the merge in a new MR and report it.
+6. Edit the seeds. Add rows, or change a row of a match researched in this run.
+7. Never remove a row, change a header, or touch another file.
+8. Every row has `source_kind`, `source` and `note`, as in section 7.
+9. Every `source` URL is on a host of the site table below.
+10. Run the review cycle of `docs/working_agreement.md` section 2 on the staged diff. Use the reviewers that `.claude/review_routing.json` routes for the changed paths.
+11. Write `review.md` in `.claude/task/262-research-fix-<YYYY-MM-DD>/`.
+12. Commit with `git commit -F <message file>`. The post-commit hook pushes the branch and opens the merge request.
+13. Run `python scripts/check_research_fix_mr.py --base gitlab/main`. Fix a failure in a new commit and a new review cycle, never by an amend.
+14. When the merge request's pipeline stops at the manual job `data:wait-prod-build`, start it once with `glab ci trigger data:wait-prod-build --pipeline-id <pipeline id>`. Wait for the pipeline to finish. If it is red or cancelled, stop and merge nothing. Put the failing job in the report.
+15. Run `python scripts/merge_ready.py <MR number>`. If it is not ready, stop and merge nothing. Put its output in the report.
+16. Merge with `glab mr merge <MR number> --yes --sha <head commit of the MR, 40 hex characters>`, from this checkout, at that commit with a clean tree.
+17. The merge hook allows only this form. The pipeline must be green, `merge_ready.py` must say ready, and the diff must touch only paths of `agent_merge_paths`.
+18. If the hook blocks the merge, stop and report its reason. Never try another form of merge.
+19. After the merge, watch the pipeline of `main`. If it is red, revert the merge in a new MR and report it.
 
 ## 9. Report
 

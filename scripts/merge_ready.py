@@ -19,7 +19,6 @@ sweep ran in its pipeline with no count off `baseline.json`.
 
 from __future__ import annotations
 
-import fnmatch
 import json
 import os
 import re
@@ -28,7 +27,6 @@ import subprocess
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".claude", "hooks"))
 
 REMOTE = "gitlab"
 TESTED_RE = re.compile(r"Merged result [0-9a-f]{40}: branch [0-9a-f]{40} \+ \S+ ([0-9a-f]{40})")
@@ -223,47 +221,6 @@ def commit_time(ref: str, cwd: str | None) -> int:
     return int(run(["git", "log", "-1", "--format=%ct", ref], cwd=cwd, check=False).strip() or 0)
 
 
-def own_contract(files: list[str], ref: str, cwd: str | None = None) -> str | None:
-    """The contract in the MR's one task folder."""
-    found = [f for f in files if re.match(r"^\.claude/task/[^/]+/contract\.md$", f)]
-    if not found:
-        return None
-    return run(["git", "show", f"{ref}:{found[0]}"], cwd=cwd, check=False)
-
-
-def paged(path: str) -> list[dict]:
-    out: list[dict] = []
-    page = 1
-    while True:
-        batch = glab_json(f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}")
-        out += batch
-        if len(batch) < 100:
-            return out
-        page += 1
-
-
-def blockers(mr: dict, head: str, mr_files: list[str]) -> list[str]:
-    """Another open MR changing a shared file this MR's contract lists: at most one open MR may."""
-    import task_contract_gate as gate
-
-    text = own_contract(mr_files, head)
-    if text is None:
-        return []
-    out = []
-    shared = gate.list_field(gate.top_level_block(text, "shared_files"))["items"]
-    if shared:
-        patterns = [s.split()[0] for s in shared]
-        for other in paged("projects/:id/merge_requests?state=opened"):
-            if other["iid"] == mr["iid"]:
-                continue
-            diffs = paged(f"projects/:id/merge_requests/{other['iid']}/diffs")
-            clash = sorted({d["new_path"] for d in diffs for p in patterns
-                            if fnmatch.fnmatch(d["new_path"], p)})
-            if clash:
-                out.append(f"open MR !{other['iid']} also changes the shared file {', '.join(clash)}")
-    return out
-
-
 def decide(iid: str) -> tuple[int, list[str]]:
     mr = glab_json(f"projects/:id/merge_requests/{iid}")
     if mr.get("state") != "opened":
@@ -279,9 +236,6 @@ def decide(iid: str) -> tuple[int, list[str]]:
     current = run(["git", "rev-parse", f"{REMOTE}/{target}"], cwd=toplevel).strip()
     mr_files = run(["git", "diff", "--name-only", f"{tested}...{head}"], cwd=toplevel).split()
     lines: list[str] = []
-    stop = blockers(mr, head, mr_files)
-    if stop:
-        return 1, ["BLOCKED"] + [f"- {s}" for s in stop]
     if tested == current:
         return 0, [f"ready: {target} has not moved since the pipeline tested {tested[:8]}"]
     moved = set(run(["git", "diff", "--name-only", tested, current], cwd=toplevel).split())

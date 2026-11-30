@@ -183,6 +183,10 @@ seeds:
       format, matched to the organiser's rounds by the fixtures' dates. Hand-authored from the
       researched, approved names; base_apif__fixture_rounds applies it and assert_every_round_text_resolves
       fails on a latest-season round no row names.
+    config:
+      column_types:
+        counts_in_team_totals: boolean
+        counts_in_player_totals: boolean
     tests:
       - not_null_columns:
           name: not_null_columns_round_names
@@ -190,6 +194,8 @@ seeds:
             - priority
             - pattern
             - stage_kind
+            - counts_in_team_totals
+            - counts_in_player_totals
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season_api_year, pattern]
     columns:
@@ -216,10 +222,14 @@ seeds:
       - name: g_regex
         description: A regular expression whose one capture is the group letter the name shows; empty when it shows none.
       - name: stage_kind
-        description: "table for a round played for a table (a league, a league phase, a group stage: the rows named by a matchday), final for a final, placement for a third-place match, knockout for every other round of ties."
+        description: "table for a round played for a table (a league, a league phase, a group stage: the rows named by a matchday), final for a final (a domestic league's final makes a title only from a row of the league's own), placement for a third-place match, knockout for every other round of ties, playoff_unsplit for a play-off the provider files under one round name for all its stages, which counts in no season and builds no ties."
         tests:
           - accepted_values:
-              values: ["table", "knockout", "final", "placement"]
+              values: ["table", "knockout", "final", "placement", "playoff_unsplit"]
+      - name: counts_in_team_totals
+        description: "true where the competition counts the round's matches in its official table, so they count in a team's season totals; declared on every row."
+      - name: counts_in_player_totals
+        description: "true where the competition counts the round's matches in its official player statistics, so they count in a player's season totals; declared on every row."
 
   - name: statistics_competitions
     description: >

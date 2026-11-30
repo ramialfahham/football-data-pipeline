@@ -1,0 +1,473 @@
+diff --git a/.claude/task/372-round-types/contract.md b/.claude/task/372-round-types/contract.md
+new file mode 100644
+index 00000000..caec87d6
+--- /dev/null
++++ b/.claude/task/372-round-types/contract.md
+@@ -0,0 +1,145 @@
++# Task contract — a domestic league's final makes a champion only where the league declares it; play-off rounds get their stage kind
++
++objective: >
++  A domestic league's final crowns a champion only where that league declares its final in its
++  own round_names row; an undeclared final makes no title. Cups and international competitions are
++  unchanged. Today the Team page shows "Winners" for the winner of a relegation, promotion or
++  Conference League play-off final (BL1 2025 Paderborn, BL2 2025 Fürth, L1 2025 Nice, LP 2025 Casa
++  Pia, BPL 2025 Lommel, ED 2025 Ajax); after this MR they show "Through". MLS, Liga MX, Argentina
++  and J1 2026 declare their finals and keep "Winners". Every play-off round of a domestic league
++  also gets a stage kind. The Eredivisie "Relegation Round" of 2022-24, one round name for a
++  three-stage bracket, is a play-off filed unsplit: it builds no ties and is not a team's reached
++  round. Conference League play-off finals are knockout.
++
++refs: >
++  #372, fix 1, the round-type MR (the round_names rows dropped from the season-totals MR). The
++  title rule is the coordinating session's ruling of 30 Nov 2026. The playoff_unsplit kind is
++  approved in chat, 29 Nov 2026. The work list is the rows of the warn test
++  assert_domestic_league_rounds_have_a_stage_kind.
++
++scope_paths:
++  - .claude/task/372-round-types/
++  - dbt_project/seeds/round_names.csv
++  - dbt_project/seeds/schema.yml
++  - dbt_project/models/2_base/api_football/base_apif__fixture_rounds.sql
++  - dbt_project/models/2_base/api_football/base.yml
++  - dbt_project/models/3_core/core.yml
++  - dbt_project/models/4_intermediate/shared/int_round_names.sql
++  - dbt_project/models/4_intermediate/shared/int_round_names.yml
++  - dbt_project/models/5_marts/shared/mart_team_competitions.sql
++  - dbt_project/models/5_marts/shared/shared.yml
++  - dbt_project/tests/assert_cup_status_follows_the_reached_tie.sql
++  - dbt_project/tests/assert_team_competitions_knocked_out_has_no_later_fixture.sql
++
++impact_map: >
++  THE RULE. mart_team_competitions gives cup_status winners for a won final of one tie outside a
++  qualifying competition, and for a domestic league only when the final's round_names row is the
++  league's own (league_code filled). base_apif__fixture_rounds and int_round_names gain
++  is_named_by_competition, true when the row that names the round is the competition's or its
++  season's own. int_round_names carried no trace of which row matched, hence the column.
++  writers: round_names (seed) gains rows 152-166. General rows name the play-off rounds of the
++  domestic leagues: APD phase knockouts and the phase final, relegation rounds and deciders,
++  relegation-round quarter- and semi-finals, Conference League play-offs including their final
++  (knockout), MLS Cup rounds except the best-of-three Round 1, Liga MX play-ins and
++  reclassification, and placement matches ("5th place"). ED row 160 gives the ED "Relegation
++  Round" the kind playoff_unsplit. The declarations, kind final: MLS "Final" and "MLS Cup - Final";
++  LMX and APD "Final" and "Apertura/Clausura - Final"; APD 2025 "1st Phase - Final" (the 2025
++  Apertura); J1 2026 "Final" (the one season J1 was decided by a final). Each declaration carries
++  the label the general row gives the same text today, so no label changes. Simulated on prod's
++  round texts, every kind change lands in a domestic league; no cup, international or table round
++  changes kind.
++  downstream: `.venv/Scripts/dbt.exe ls --select round_names+ --resource-type model --project-dir
++  dbt_project` lists 84 models. Of those, int_round_names+ and int_knockout_ties+ are:
++  int_knockout_ties int_round_names int_standings__official_rank
++  int_team_competition_benchmark_metrics_long int_team_competition_benchmarks
++  int_team_competition_phase__metrics int_team_season__deserved_vs_actual
++  int_team_season__standings_primary int_team_season__table_by_time int_team_season__table_legs
++  int_team_season__table_state mart_competition_fixtures mart_competition_index
++  mart_competition_research_list mart_fixture_standing_context mart_match_days
++  mart_matchday_insights mart_next_matchday mart_player_index mart_standings
++  mart_team_competition_benchmarks mart_team_competitions mart_team_index mart_team_profile
++  mart_team_season mart_team_season_insights. mart_team_competitions+ is mart_team_index and
++  mart_player_index.
++  READER TABLE (every reader of round_stage_kind, int_round_names, base_apif__fixture_rounds and
++  int_knockout_ties, from the lineage above and a grep of models, macros, tests, scripts and
++  site_v2). Changes: base_apif__fixture_rounds and int_round_names (new column);
++  int_knockout_ties (builds ties for the newly kinded knockout, final and placement rounds);
++  mart_team_competitions (the title rule; the reached round leaves out playoff_unsplit as it
++  leaves out placement, unless the unsplit play-off is the only round the team played, so a club
++  in the league only for its play-off keeps its row, its reached stage kind NULL as on prod); tests assert_cup_status_follows_the_reached_tie and
++  assert_team_competitions_knocked_out_has_no_later_fixture (mirror the reached-round rule; the
++  first accepts winners or through for a won tie, so the title rule needs no change there).
++  Unchanged, because they compare the kind only with table and no round gains or loses table:
++  fct_fixture (is_table_shootout; it passes round_stage_kind on), int_legs__team_match
++  (counts_in_season and its two derivatives, so every season total), int_team_season__table_by_time
++  (:126, :239), int_team_season__table_legs, int_team_season__table_state,
++  int_team_competition_phase__metrics, int_team_competition_benchmark_metrics_long,
++  mart_team_competition_benchmarks, mart_team_index :450/:483, tests
++  assert_competition_season_summary_is_consistent,
++  assert_team_benchmark_international_pool_is_the_league_phase,
++  assert_team_benchmark_round_stage_kind_follows_the_phase, assert_team_metrics_follow_catalogue_formula,
++  assert_team_page_window_rates_inputs_covered. Unchanged, because they read final and winners
++  only for the top continental club cups, where nothing changes: mart_team_index :126 and :148,
++  :411-413, tests assert_team_index_cup_rounds_scored, assert_team_index_one_winner_per_cup_season,
++  assert_team_index_stage_answer_key. Unchanged, label only: mart_competition_fixtures,
++  mart_next_matchday, assert_every_round_text_resolves (no label changes). Unchanged, hold:
++  assert_team_competitions_one_winner, team_competitions_winners_only_in_a_final,
++  team_competitions_cup_status_only_in_a_round_of_ties, the accepted_values on
++  reached_round_stage_kind (the mart shows playoff_unsplit as NULL), assert_team_index_covers_every_team_page
++  (the play-off-only clubs keep their row), assert_knockout_tie_has_one_winner
++  and the int_knockout_ties grain (simulated: 0 failures on the new ties; the only ties of more than
++  two legs are the MLS best-of-three series, left without a kind). Unchanged, null check:
++  assert_domestic_league_rounds_have_a_stage_kind (warn; after this MR it lists only MLS 2023-24
++  "MLS Cup - Round 1"). Unchanged, pass-through: scripts/export_site_data.py and site_v2
++  TeamCompetitions.astro (read reached_round_stage_kind and cup_status).
++  WHO GAINS / WHO LOSES, mart_team_competitions, measured against prod (a SQL simulation of the
++  seed match and the mart on prod's fixtures; its "before" side equals prod on every domestic row,
++  0 mismatches over 2,925 rows; re-measured with the mart run on the merge request's build tables,
++  the same rows):
++    | change | rows | who |
++    | loses Winners, shows Through | 6 | BL1 2025 Paderborn, BL2 2025 Fürth, BPL 2025 Lommel, ED 2025 Ajax, L1 2025 Nice, LP 2025 Casa Pia |
++    | gains Winners | 3 | MLS 2022 Los Angeles FC, 2023 Columbus Crew, 2024 LA Galaxy: the MLS Cup finals, which had no kind on prod |
++    | status none -> Knocked out | 85 | BL1, BL2, BPL, ED, KL1, L1, LMX, LP, MLS, SA, VL play-off losers |
++    | status none -> Through | 36 | BL1, BL2, BPL, ED, KL1, L1, LP, SA, VL play-off winners |
++    | kind none -> knockout, status stays none (two-legged ties level on goals, decided by away goals) | 4 | BL1 2019 Bremen, Heidenheim; L1 2020 Nantes, Toulouse |
++    | reached round moves from a placement match to the last table matchday (standing shown) | 16 | J1 2026 |
++  The 18 ED 2022-24 rows of clubs whose only matches in the league-season are the unsplit play-off
++  are unchanged: same reached round, stage kind NULL, status none.
++  Every winners row of MLS, Liga MX, Argentina and J1 on prod is unchanged. No team-season gains
++  or loses a match in any season total; no table round changes kind.
++  layer_rules: a seed, a column passed from base to intermediate, one case and one filter in a
++  mart, two mirror tests; check_layer_contract applies unchanged.
++  deploy_order: none needed; the seed and the models build together in the 04:00 nightly.
++  blast_radius: mart_team_competitions, 150 rows as above; int_knockout_ties gains the ties of the
++  newly kinded rounds (264 team rows simulated, none lost); mart_team_index and mart_player_index
++  unchanged.
++
++depends_on:
++  - none: no open merge request
++
++shared_files:
++  - none: no design baseline changes
++
++decisions_taken: >
++  The title rule as ruled by the coordinating session, 30 Nov 2026: the declaration is a
++  league-specific round_names row of kind final, no new seed or registry column. J1's declaration
++  is scoped to 2026 and APD's "1st Phase - Final" to 2025, the seasons whose format the final
++  decided. The playoff_unsplit kind and its ED row, approved in chat, 29 Nov 2026. MLS "Round 1"
++  (a best-of-three series in 2023-24) gets no kind: ties are decided over aggregate goals, which
++  names the wrong winner of a series (Vancouver 2024); reported to the coordinating session. No
++  new check (the freeze of 30 Nov 2026).
++
++decisions_reserved:
++  - none: questions go to the coordinating session.
++
++done_when:
++  - dbt parse passes; sqlfluff on the changed models and tests is clean;
++    python scripts/ci_local.py --mr is green.
++  - Before review, the simulated mart compared with prod shows only the table above.
++  - The merge request pipeline's data:build:mr is green, its tests included.
++  - Read from the MR's build: mart_team_competitions differs from prod only in the rows above
++    (plus the main-branch table kinds of APD, BPL and KL1 that prod's last nightly predates); the
++    six 2025 play-off winners show through; int_knockout_ties gains only ties of the newly kinded
++    rounds.
++
++amendments: (none)
+diff --git a/dbt_project/models/2_base/api_football/base.yml b/dbt_project/models/2_base/api_football/base.yml
+index bf6fad15..cacf6796 100644
+--- a/dbt_project/models/2_base/api_football/base.yml
++++ b/dbt_project/models/2_base/api_football/base.yml
+@@ -326,10 +326,10 @@ models:
+       - name: round_label_i18n_key
+         description: The copy key a page names the round by. NULL when no round_names pattern covers the text.
+       - name: round_stage_kind
+-        description: "table for a round played for a table, final, placement for a third-place match, or knockout for every other round of ties, from the round_names row that names it; NULL when no row covers the text."
++        description: "table for a round played for a table, final, placement for a third-place match, playoff_unsplit for a play-off filed under one round name for all its stages, or knockout for every other round of ties, from the round_names row that names it; NULL when no row covers the text."
+         tests:
+           - accepted_values:
+-              values: ["table", "knockout", "final", "placement"]
++              values: ["table", "knockout", "final", "placement", "playoff_unsplit"]
+       - name: round_number
+         description: The number the round's name shows (the matchday, or the round in a cup's sequence); NULL when the name shows none.
+       - name: round_letter
+@@ -338,6 +338,8 @@ models:
+         description: True when the matched name shows a number.
+       - name: needs_letter
+         description: True when the matched name shows a group letter.
++      - name: is_named_by_competition
++        description: True when the round_names row that names the round is the competition's own or its season's, not a general row. A domestic league's final makes a title only when this is true.
+ 
+   - name: base_apif__standings
+     description: >
+diff --git a/dbt_project/models/2_base/api_football/base_apif__fixture_rounds.sql b/dbt_project/models/2_base/api_football/base_apif__fixture_rounds.sql
+index 64e07489..faa52705 100644
+--- a/dbt_project/models/2_base/api_football/base_apif__fixture_rounds.sql
++++ b/dbt_project/models/2_base/api_football/base_apif__fixture_rounds.sql
+@@ -34,7 +34,8 @@ matched as (
+         names.label_i18n_key,
+         names.n_regex,
+         names.g_regex,
+-        names.stage_kind
++        names.stage_kind,
++        names.league_code is not null as is_named_by_competition
+     from fixture_rounds as rounds
+     inner join import_round_names as names
+         on
+@@ -56,7 +57,8 @@ select
+     safe_cast(regexp_extract(lower(trim(rounds.round_name)), matched.n_regex) as int64) as round_number,
+     upper(regexp_extract(lower(trim(rounds.round_name)), matched.g_regex)) as round_letter,
+     matched.n_regex is not null as needs_number,
+-    matched.g_regex is not null as needs_letter
++    matched.g_regex is not null as needs_letter,
++    coalesce(matched.is_named_by_competition, false) as is_named_by_competition
+ from fixture_rounds as rounds
+ left join matched
+     on
+diff --git a/dbt_project/models/3_core/core.yml b/dbt_project/models/3_core/core.yml
+index 58d7ffef..e1cac95d 100644
+--- a/dbt_project/models/3_core/core.yml
++++ b/dbt_project/models/3_core/core.yml
+@@ -852,10 +852,10 @@ models:
+       - name: round_order
+         description: "{{ doc('round_order') }}"
+       - name: round_stage_kind
+-        description: "table for a round played for a table, final, placement for a third-place match, or knockout for every other round of ties, from the round_names row that names the round; NULL when no row covers the text."
++        description: "table for a round played for a table, final, placement for a third-place match, playoff_unsplit for a play-off filed under one round name for all its stages, or knockout for every other round of ties, from the round_names row that names the round; NULL when no row covers the text."
+         tests:
+           - accepted_values:
+-              values: ["table", "knockout", "final", "placement"]
++              values: ["table", "knockout", "final", "placement", "playoff_unsplit"]
+       - name: is_table_shootout
+         description: "{{ doc('is_table_shootout') }}"
+       - name: goals_home
+diff --git a/dbt_project/models/4_intermediate/shared/int_round_names.sql b/dbt_project/models/4_intermediate/shared/int_round_names.sql
+index 607f66b5..eb941fed 100644
+--- a/dbt_project/models/4_intermediate/shared/int_round_names.sql
++++ b/dbt_project/models/4_intermediate/shared/int_round_names.sql
+@@ -18,5 +18,6 @@ select
+     round_letter,
+     needs_number,
+     needs_letter,
++    is_named_by_competition,
+     season_api_year = max(season_api_year) over (partition by league_code) as is_latest_season
+ from {{ ref('base_apif__fixture_rounds') }}
+diff --git a/dbt_project/models/4_intermediate/shared/int_round_names.yml b/dbt_project/models/4_intermediate/shared/int_round_names.yml
+index 287c880c..7f2e9fb0 100644
+--- a/dbt_project/models/4_intermediate/shared/int_round_names.yml
++++ b/dbt_project/models/4_intermediate/shared/int_round_names.yml
+@@ -27,10 +27,10 @@ models:
+       - name: round_label_i18n_key
+         description: The copy key a page names the round by. NULL when no round_names pattern covers the text.
+       - name: round_stage_kind
+-        description: "table for a round played for a table, final, placement for a third-place match, or knockout for every other round of ties, from the round_names row that names it; NULL when no row covers the text."
++        description: "table for a round played for a table, final, placement for a third-place match, playoff_unsplit for a play-off filed under one round name for all its stages, or knockout for every other round of ties, from the round_names row that names it; NULL when no row covers the text."
+         tests:
+           - accepted_values:
+-              values: ["table", "knockout", "final", "placement"]
++              values: ["table", "knockout", "final", "placement", "playoff_unsplit"]
+       - name: round_number
+         description: The number the round's name shows (the matchday, or the round in a cup's sequence); NULL when the name shows none.
+       - name: round_letter
+@@ -39,5 +39,7 @@ models:
+         description: True when the matched name shows a number.
+       - name: needs_letter
+         description: True when the matched name shows a group letter.
++      - name: is_named_by_competition
++        description: True when the round_names row that names the round is the competition's own or its season's, not a general row. A domestic league's final makes a title only when this is true.
+       - name: is_latest_season
+         description: True for the competition's latest season, the season the competition pages show.
+diff --git a/dbt_project/models/5_marts/shared/mart_team_competitions.sql b/dbt_project/models/5_marts/shared/mart_team_competitions.sql
+index 53539492..e2adf5b5 100644
+--- a/dbt_project/models/5_marts/shared/mart_team_competitions.sql
++++ b/dbt_project/models/5_marts/shared/mart_team_competitions.sql
+@@ -3,14 +3,17 @@
+   fixture in. Each row carries the team's standing in that competition's table, the round of its
+   latest played match (a league's "Matchday N"), and the round it has reached: its latest round,
+   played or scheduled, leaving out a third-place match, so a semi-final loser has reached the
+-  semi-final.
++  semi-final, and leaving out a play-off filed under one round name for all its stages unless the
++  team played nothing else, so a club in a league only for its play-off keeps its row.
+ 
+   For a round of ties (int_round_names' round_stage_kind knockout or final) cup_status follows the
+   tie in that round (int_knockout_ties):
+     - knocked_out when the team lost it;
+-    - winners when it won a final of one tie (a cup's, or a league's play-off final for its
+-      title), outside a qualifying competition, where winning the final is qualifying; a round
+-      named final with more ties, as K League's promotion play-offs, is no title;
++    - winners when it won a final of one tie outside a qualifying competition, where winning the
++      final is qualifying. A domestic league's final makes a title only where the league declares
++      it, by naming the round in its own round_names row (MLS Cup, Liga MX); a league's other
++      play-off final, for promotion, relegation or a European place, is no title. A round named
++      final with more ties, as K League's promotion play-offs, is no title either;
+     - through when it won any other tie, or when it is drawn into the round's unplayed tie after
+       winning its tie in the round before, or after a table round;
+     - NULL while the tie is being played or undecided, in a first round not yet played, and in a
+@@ -31,7 +34,8 @@ round_kinds as (
+         league_code,
+         season_api_year,
+         round_name,
+-        round_stage_kind
++        round_stage_kind,
++        is_named_by_competition
+     from {{ ref('int_round_names') }}
+ ),
+ 
+@@ -84,7 +88,8 @@ sides as (
+ team_fixtures as (
+     select
+         s.*,
+-        rk.round_stage_kind
++        rk.round_stage_kind,
++        rk.is_named_by_competition
+     from sides as s
+     left join round_kinds as rk
+         on
+@@ -103,7 +108,8 @@ latest_played as (
+     ) = 1
+ ),
+ 
+--- each team's rounds in order, a third-place match left out, with the round before each
++-- each team's rounds in order, a third-place match left out, and an unsplit play-off left out
++-- unless it is the only round the team played, with the round before each
+ team_rounds as (
+     select
+         team_sk,
+@@ -127,6 +133,11 @@ team_rounds as (
+             round_stage_kind
+         from team_fixtures
+         where coalesce(round_stage_kind, '') != 'placement'
++        qualify
++            coalesce(round_stage_kind, '') != 'playoff_unsplit'
++            or countif(coalesce(round_stage_kind, '') != 'playoff_unsplit') over (
++                partition by team_sk, league_code, season_api_year
++            ) = 0
+     )
+ ),
+ 
+@@ -251,7 +262,7 @@ select
+     r.round_label_i18n_key as reached_round_label_i18n_key,
+     r.round_number as reached_round_number,
+     r.round_letter as reached_round_letter,
+-    r.round_stage_kind as reached_round_stage_kind,
++    nullif(r.round_stage_kind, 'playoff_unsplit') as reached_round_stage_kind,
+     case
+         when coalesce(r.round_stage_kind, '') not in ('knockout', 'final') then null
+         when rt.won = false then 'knocked_out'
+@@ -260,6 +271,7 @@ select
+             and r.round_stage_kind = 'final'
+             and rd.ties_in_round = 1
+             and coalesce(reg.competition_type, '') != 'qualifying'
++            and (coalesce(reg.competition_type, '') != 'domestic_league' or r.is_named_by_competition)
+             then 'winners'
+         when rt.won then 'through'
+         when
+diff --git a/dbt_project/models/5_marts/shared/shared.yml b/dbt_project/models/5_marts/shared/shared.yml
+index 682f9381..2b3f4e4f 100644
+--- a/dbt_project/models/5_marts/shared/shared.yml
++++ b/dbt_project/models/5_marts/shared/shared.yml
+@@ -3824,9 +3824,11 @@ models:
+       The Team page's Competitions block: one row per team, competition and season the team has a
+       fixture in, with its standing in that competition's table (the section
+       int_team_season__standings_primary picks as the team's table), the round of its latest
+-      played match, and the round it has reached, a third-place match left out, with, for a round
++      played match, and the round it has reached, a third-place match left out, and an unsplit
++      play-off left out unless the team played nothing else, with, for a round
+       of ties, cup_status: knocked_out when it lost that tie, winners when it won a final of one tie
+-      outside a qualifying competition, through when it won any other tie or is drawn into the next round
++      outside a qualifying competition (in a domestic league, only a final the league names in its
++      own round_names row), through when it won any other tie or is drawn into the next round
+       after winning, NULL while a tie is being played or in a table round.
+       Grain: (team_sk, league_code, season_api_year).
+     meta:
+@@ -3895,7 +3897,7 @@ models:
+       - name: latest_played_kickoff_datetime
+         description: "The kickoff of the team's latest played match in this competition-season, UTC."
+       - name: reached_round_name
+-        description: "The provider's round text of the team's latest round in this competition-season, played or scheduled, a third-place match left out."
++        description: "The provider's round text of the team's latest round in this competition-season, played or scheduled, a third-place match left out, and a play-off filed under one round name for all its stages left out unless the team played nothing else."
+       - name: reached_round_label_i18n_key
+         description: "The copy key that names the reached round (int_round_names)."
+       - name: reached_round_number
+@@ -3903,12 +3905,12 @@ models:
+       - name: reached_round_letter
+         description: "The group letter the reached round's name shows; NULL when it shows none."
+       - name: reached_round_stage_kind
+-        description: "table, knockout or final: the kind of the reached round."
++        description: "table, knockout or final: the kind of the reached round; NULL for a play-off filed under one round name for all its stages, reached only by a team that played nothing else in the competition-season."
+         tests:
+           - accepted_values:
+               values: ["table", "knockout", "final"]
+       - name: cup_status
+-        description: "through, knocked_out or winners in a round of ties, by int_knockout_ties, winners only for a final of one tie outside a qualifying competition; NULL while the tie is being played or undecided, in a first round not yet played, and in a table round."
++        description: "through, knocked_out or winners in a round of ties, by int_knockout_ties, winners only for a final of one tie outside a qualifying competition, and in a domestic league only for a final the league names in its own round_names row; NULL while the tie is being played or undecided, in a first round not yet played, and in a table round."
+         tests:
+           - accepted_values:
+               values: ["through", "knocked_out", "winners"]
+diff --git a/dbt_project/seeds/round_names.csv b/dbt_project/seeds/round_names.csv
+index a52c7f4a..e4d61f33 100644
+--- a/dbt_project/seeds/round_names.csv
++++ b/dbt_project/seeds/round_names.csv
+@@ -106,3 +106,18 @@ CDF,2026,144,^1/128-finals$,roundSeventhRound,Seventh round,,,knockout
+ CDF,2026,145,^round of 128$,roundEighthRound,Eighth round,,,knockout
+ ,,150,^(1st|2nd) phase - (\d+)$,,,,,table
+ ,,151,^(championship|relegation|conference league play-off|conference league) (round|group) - (\d+)$,,,,,table
++,,152,^(1st|2nd) phase - (8th finals|quarter-finals|semi-finals)$,,,,,knockout
++,,153,^(1st|2nd) phase - final$,,,,,final
++,,154,^relegation (round|decider)$,,,,,knockout
++,,155,^relegation round - (quarter-finals|semi-finals)$,,,,,knockout
++,,156,^conference league play-offs - (1st round|2nd round|semi-finals|final)$,,,,,knockout
++,,157,^mls cup - (play-in round|conference semi-finals|conference finals)$,,,,,knockout
++,,158,^(apertura|clausura) - (play-in final|play-in semi-finals|play-offs|reclasificaci.n)$,,,,,knockout
++,,159,^\d+(st|nd|rd|th) place$,,,,,placement
++ED,,160,^relegation round$,,,,,playoff_unsplit
++MLS,,161,^final$,roundFinal,Final,,,final
++MLS,,162,^mls cup - final$,,,,,final
++LMX,,163,^((apertura|clausura) - )?finals?$,roundFinal,Final,,,final
++APD,,164,^((apertura|clausura) - )?finals?$,roundFinal,Final,,,final
++APD,2025,165,^1st phase - final$,,,,,final
++J1,2026,166,^finals?$,roundFinal,Final,,,final
+diff --git a/dbt_project/seeds/schema.yml b/dbt_project/seeds/schema.yml
+index d9ce3755..e8e0a511 100644
+--- a/dbt_project/seeds/schema.yml
++++ b/dbt_project/seeds/schema.yml
+@@ -216,10 +216,10 @@ seeds:
+       - name: g_regex
+         description: A regular expression whose one capture is the group letter the name shows; empty when it shows none.
+       - name: stage_kind
+-        description: "table for a round played for a table (a league, a league phase, a group stage: the rows named by a matchday), final for a final, placement for a third-place match, knockout for every other round of ties."
++        description: "table for a round played for a table (a league, a league phase, a group stage: the rows named by a matchday), final for a final (a domestic league's final makes a title only from a row of the league's own), placement for a third-place match, knockout for every other round of ties, playoff_unsplit for a play-off the provider files under one round name for all its stages, which counts in no season and builds no ties."
+         tests:
+           - accepted_values:
+-              values: ["table", "knockout", "final", "placement"]
++              values: ["table", "knockout", "final", "placement", "playoff_unsplit"]
+ 
+   - name: statistics_competitions
+     description: >
+diff --git a/dbt_project/tests/assert_cup_status_follows_the_reached_tie.sql b/dbt_project/tests/assert_cup_status_follows_the_reached_tie.sql
+index 1923a35e..fb05fe7a 100644
+--- a/dbt_project/tests/assert_cup_status_follows_the_reached_tie.sql
++++ b/dbt_project/tests/assert_cup_status_follows_the_reached_tie.sql
+@@ -114,7 +114,7 @@ team_rounds as (
+             s.league_code = k.league_code
+             and s.season_api_year = k.season_api_year
+             and s.round_name = k.round_name
+-    where coalesce(k.round_stage_kind, '') != 'placement'
++    where coalesce(k.round_stage_kind, '') not in ('placement', 'playoff_unsplit')
+ ),
+ 
+ waiting as (
+diff --git a/dbt_project/tests/assert_team_competitions_knocked_out_has_no_later_fixture.sql b/dbt_project/tests/assert_team_competitions_knocked_out_has_no_later_fixture.sql
+index 8bea7107..c9624551 100644
+--- a/dbt_project/tests/assert_team_competitions_knocked_out_has_no_later_fixture.sql
++++ b/dbt_project/tests/assert_team_competitions_knocked_out_has_no_later_fixture.sql
+@@ -1,6 +1,6 @@
+ -- A team knocked out of a competition has no fixture in a later round of it that season, and a
+--- winner neither; a third-place match is not a later round, as the mart leaves it out of the
+--- round reached. Returns each such team with the later fixture.
++-- winner neither; a third-place match and an unsplit play-off are not later rounds, as the mart
++-- leaves them out of the round reached. Returns each such team with the later fixture.
+ 
+ {{ config(store_failures = true) }}
+ 
+@@ -39,7 +39,7 @@ fixtures as (
+             f.league_code = rk.league_code
+             and f.season_api_year = rk.season_api_year
+             and f.round_name = rk.round_name
+-    where coalesce(rk.round_stage_kind, '') != 'placement'
++    where coalesce(rk.round_stage_kind, '') not in ('placement', 'playoff_unsplit')
+ ),
+ 
+ reached_sequence as (
+
+# ============================================================================
+# NOT SHOWN (review_exclude_paths) — BUT THESE FILES *ARE* EDITED
+# ============================================================================
+# The files below changed on this branch and are DELIBERATELY kept out of the
+# diff: they are the review's own paperwork or the handover, which reviewers do
+# not judge (CPO 2026-08-01).
+#
+# THEIR ABSENCE ABOVE IS THEREFORE NOT EVIDENCE THAT A FILE WAS LEFT UNEDITED,
+# and a path that appears in `scope_paths` but not in the diff is not, by itself,
+# a scope defect. Read them directly with Read/Grep if a claim in contract.md
+# depends on one.
+#
+#   .claude/task/372-round-types/review.md          |  26 ++
+#    .claude/task/372-round-types/review_input.patch | 404 ++++++++++++++++++++++++
+#    2 files changed, 430 insertions(+)
+# ============================================================================
