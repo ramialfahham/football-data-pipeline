@@ -156,12 +156,3 @@ def test_the_hook_is_wired_beside_the_other_edit_time_gates():
               if any("tracker_snapshot_gate.py" in h["command"] for h in g["hooks"])]
     assert len(groups) == 1
     assert set(groups[0]["matcher"].split("|")) >= {"Edit", "Write", "MultiEdit"}
-
-
-def test_a_snapshot_refresh_is_never_a_reviewed_diff():
-    """The snapshot is excluded from the hash and the patch, artifact-only, and never in `artifact_only_never`."""
-    with open(os.path.join(REPO, ".claude", "review_routing.json"), encoding="utf-8") as f:
-        routing = json.load(f)
-    for key in ("hash_exclude_paths", "review_exclude_paths", "artifact_only"):
-        assert "docs/tracker/**" in routing[key], key
-    assert not any(p.startswith("docs/tracker") for p in routing["artifact_only_never"])

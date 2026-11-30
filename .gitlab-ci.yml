@@ -83,7 +83,6 @@ workflow:
 # installed dependencies are the merged result's. MR_TARGET_SHA is the target commit merged in;
 # a job that receives it from a job it needs (validate:ui from build:site-v2) merges that same
 # commit, so the dist and the checks that measure it come from one tree.
-# validate:governance never runs it: the review hash is computed on the branch.
 .merged_result: &merged_result |
   if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
     SAFE="safe.directory=$PWD"
@@ -383,8 +382,8 @@ validate:governance:
   <<: *python
   stage: validate
   variables:
-    # The governance artifact check diffs against the base branch, so the shallow
-    # default clone is not enough (GitHub used fetch-depth: 0).
+    # The research-fix step reads the target branch and its merge base, so the shallow
+    # default clone is not enough.
     GIT_DEPTH: 0
   script:
     - python scripts/check_layer_contract.py
@@ -418,7 +417,6 @@ validate:governance:
     # seed". Offline, stdlib only, 0.33s. Fix on a failure is `python
     # scripts/sync_metric_docs_blocks.py` — never a hand edit to the generated file.
     - python scripts/sync_metric_docs_blocks.py --check
-    - python scripts/check_task_artifacts.py --base "origin/${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-main}"
     # A research-fix MR (branch research-fix/*) proves in its own pipeline that it changes only
     # correction-seed rows with sources on the skill's sites; a red result keeps its merge blocked.
     # The check runs from the target branch's copy, so the MR cannot change the check that judges it.

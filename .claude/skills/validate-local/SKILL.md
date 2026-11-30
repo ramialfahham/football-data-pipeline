@@ -87,12 +87,6 @@ green against the broken form it was written to catch (platform-reviewer, opus).
 `check_layer_contract` · `check_registry_var_sync` · `check_competition_type_seed` · `check_ui_i18n_metrics` · `check_copy_gate` · `check_description_hygiene`
 <!-- FAST_GATES:END -->
 
-**`check_task_artifacts.py` is deliberately NOT one of them.** It needs a fetched
-base branch (the CI job sets `GIT_DEPTH: 0` for exactly that) and it hard-fails on
-a missing or stale `review.md` — so at turn end it would block every turn during the
-build phase, before the review cycle has even run. It belongs here and in CI, not in
-the hook.
-
 `stop_gate.py` is the source of truth for that set;
 `test_fast_gates_and_validate_local_agree` pins the two files against each other.
 
@@ -103,7 +97,6 @@ python scripts/check_competition_type_seed.py
 python scripts/check_copy_gate.py
 python scripts/check_description_hygiene.py
 python scripts/sync_metric_docs_blocks.py --check
-python scripts/check_task_artifacts.py
 python scripts/check_ui_i18n_metrics.py
 python scripts/check_page_css.py
 python -m json.tool site/i18n/en.json > /dev/null
@@ -215,7 +208,6 @@ was a live-looking claim about a pipeline that does not run.
 | `check_description_hygiene.py` | `validate:governance` |
 | `check_relationships_coverage.py` | `validate:governance` (and its pytest on the real tree in `test:python`) |
 | `sync_metric_docs_blocks.py --check` | `validate:governance` |
-| `check_task_artifacts.py` | `validate:governance` (needs `GIT_DEPTH: 0`) |
 | `dbt deps` + `dbt parse` | `validate:governance` |
 | `check_ui_i18n_metrics.py` + JSON validity | `validate:ui` |
 | `check_page_css.py` | `validate:ui` |

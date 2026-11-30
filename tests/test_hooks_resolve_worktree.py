@@ -80,124 +80,8 @@ def edit(path) -> dict:
             "tool_input": {"file_path": str(path)}}
 
 
-def bash(cmd: str, cwd=None, hook_event: str = "PreToolUse") -> dict:
-    event = {"hook_event_name": hook_event, "tool_name": "Bash", "tool_input": {"command": cmd}}
-    if cwd is not None:
-        event["cwd"] = str(cwd)
-    return event
-
-
 def denied(out: str) -> bool:
     return '"permissionDecision": "deny"' in out
-
-
-def test_each_edit_is_judged_by_its_own_worktree_contract(trees):
-    main, wt = trees
-    assert not denied(run_hook("task_contract_gate.py", edit(wt / "notes" / "b.txt"), main))
-    out = run_hook("task_contract_gate.py", edit(wt / "notes" / "a.txt"), main)
-    assert denied(out) and "notes/a.txt" in out
-
-
-def test_an_edit_inside_the_main_checkout_is_judged_as_before(trees):
-    main, _ = trees
-    assert not denied(run_hook("task_contract_gate.py", edit(main / "notes" / "a.txt"), main))
-    out = run_hook("task_contract_gate.py", edit(main / "notes" / "b.txt"), main)
-    assert denied(out) and "notes/b.txt" in out
-
-
-def test_a_shell_write_is_judged_by_the_worktree_it_runs_in(trees):
-    main, wt = trees
-    assert not denied(run_hook("task_contract_gate.py", bash("echo x > notes/b.txt", wt), main))
-    assert denied(run_hook("task_contract_gate.py", bash("echo x > notes/a.txt", wt), main))
-
-
-def test_a_shell_write_into_the_main_checkout_from_a_worktree_is_judged_by_main(trees):
-    main, wt = trees
-    out = run_hook("task_contract_gate.py", bash(f"echo x > {(main / 'notes' / 'b.txt').as_posix()}", wt), main)
-    assert denied(out) and "notes/b.txt" in out
-
-
-def test_a_shell_write_into_the_main_git_dir_from_a_worktree_is_judged_by_main(trees):
-    main, wt = trees
-    out = run_hook("task_contract_gate.py", bash(f"echo x >> {(main / '.git' / 'config').as_posix()}", wt), main)
-    assert denied(out) and ".git/config" in out
-
-
-def test_without_a_cwd_the_shell_write_falls_back_to_the_project_dir(trees):
-    main, _ = trees
-    assert denied(run_hook("task_contract_gate.py", bash("echo x > notes/b.txt"), main))
-
-
-def test_a_cwd_outside_any_repo_falls_back_to_the_project_dir(trees, tmp_path):
-    main, _ = trees
-    outside = tmp_path / "outside"
-    outside.mkdir()
-    assert denied(run_hook("task_contract_gate.py", bash("echo x > notes/b.txt", outside), main))
-
-
-def test_a_file_outside_any_repo_is_not_judged(trees, tmp_path):
-    main, _ = trees
-    outside = tmp_path / "outside" / "note.md"
-    outside.parent.mkdir()
-    assert not denied(run_hook("task_contract_gate.py", edit(outside), main))
-
-
-def test_a_file_in_an_unrelated_repo_is_not_judged(trees, tmp_path):
-    main, _ = trees
-    other = tmp_path / "other"
-    other.mkdir()
-    _git(other, "init", "-q")
-    assert not denied(run_hook("task_contract_gate.py", edit(other / "x.txt"), main))
-
-
-def test_a_nested_git_init_does_not_exempt_a_protected_folder(trees):
-    main, _ = trees
-    hooks = main / ".claude" / "hooks"
-    hooks.mkdir()
-    _git(hooks, "init", "-q")
-    out = run_hook("task_contract_gate.py", edit(hooks / "task_contract_gate.py"), main)
-    assert denied(out) and ".claude/hooks/task_contract_gate.py" in out
-
-
-def test_where_git_cannot_answer_the_project_dir_still_judges(trees):
-    main, _ = trees
-    out = run_hook("task_contract_gate.py", edit(main / ".git" / "info" / "x.txt"), main)
-    assert denied(out) and ".git/info/x.txt" in out
-
-
-def test_the_commit_gate_reads_the_worktree_it_runs_in(trees):
-    main, wt = trees
-    (wt / "notes" / "b.txt").write_text("changed")
-    _git(wt, "add", "notes/b.txt")
-    out = run_hook("git_discipline.py", bash('git commit -m "x"', wt), main)
-    assert denied(out) and "no review artifact" in out
-
-
-def test_staged_hash_hashes_the_worktree_it_runs_in(trees):
-    main, wt = trees
-    (wt / "notes" / "b.txt").write_text("changed")
-    _git(wt, "add", "notes/b.txt")
-
-    def staged_hash(project_dir) -> str:
-        env = dict(os.environ, CLAUDE_PROJECT_DIR=str(project_dir), GOVERNANCE_BASE="main")
-        r = subprocess.run(
-            [sys.executable, os.path.join(HOOKS, "git_discipline.py"), "--staged-hash"],
-            capture_output=True, text=True, env=env, cwd=str(wt), timeout=60,
-        )
-        assert r.returncode == 0, r.stderr
-        return r.stdout.strip()
-
-    assert staged_hash(main) == staged_hash(wt)
-
-
-def test_the_stop_gate_judges_the_worktree_it_runs_in(trees):
-    main, wt = trees
-    (main / "stray.txt").write_text("drift")
-    stop = {"hook_event_name": "Stop", "cwd": str(wt)}
-    assert '"decision": "block"' not in run_hook("stop_gate.py", stop, main)
-    (wt / "stray.txt").write_text("drift")
-    out = run_hook("stop_gate.py", stop, main)
-    assert '"decision": "block"' in out and "stray.txt" in out
 
 
 def test_a_worktree_without_a_venv_runs_the_gates_with_the_main_checkouts(trees):
@@ -219,6 +103,31 @@ def test_a_worktree_without_a_venv_runs_the_gates_with_the_main_checkouts(trees)
     assert out.strip() == "", out
 
 
+_FAILING_GATE = "import sys\nprint('- deliberate failure')\nsys.exit(1)\n"
+
+
+def _install_failing_gate(tree) -> None:
+    (tree / "scripts").mkdir()
+    (tree / "scripts" / "check_layer_contract.py").write_text(_FAILING_GATE)
+    _commit_all(tree, "failing gate stub")
+
+
+def test_the_stop_gate_runs_the_gates_of_the_worktree_it_runs_in(trees):
+    main, wt = trees
+    _install_failing_gate(wt)
+    (wt / "notes" / "b.txt").write_text("changed")
+    out = run_hook("stop_gate.py", {"hook_event_name": "Stop", "cwd": str(wt)}, main)
+    assert '"decision": "block"' in out and "check_layer_contract.py" in out
+
+
+def test_the_stop_gate_does_not_run_the_main_checkouts_gates_for_a_worktree(trees):
+    main, wt = trees
+    _install_failing_gate(main)
+    (wt / "notes" / "b.txt").write_text("changed")
+    out = run_hook("stop_gate.py", {"hook_event_name": "Stop", "cwd": str(wt)}, main)
+    assert '"decision": "block"' not in out, out
+
+
 def test_the_tracker_gate_judges_the_worktree_file(trees):
     main, wt = trees
     assert denied(run_hook("tracker_snapshot_gate.py", edit(wt / "docs" / "tracker" / "x.md"), main))
@@ -229,24 +138,12 @@ def write(path, content: str) -> dict:
             "tool_input": {"file_path": str(path), "content": content}}
 
 
-def test_the_comment_history_gate_judges_the_worktree_file(trees):
-    main, wt = trees
-    line = "x = 1  " + chr(35) + " see " + "!" + "132\n"
-    assert denied(run_hook("comment_history_gate.py", write(wt / "scripts" / "x.py", line), main))
-
-
 @pytest.fixture()
 def sibling(trees, tmp_path):
     main, _ = trees
     path = tmp_path / "sibling"
     _git(main, "worktree", "add", "-q", "-b", "sibling", str(path))
     return path
-
-
-def test_the_sentence_length_gate_judges_a_sibling_worktree_file(trees, sibling):
-    main, _ = trees
-    sentence = " ".join(["word"] * 26) + ".\n"
-    assert denied(run_hook("sentence_length_gate.py", write(sibling / "docs" / "a.md", sentence), main))
 
 
 def test_the_host_fingerprint_gate_judges_a_sibling_worktree_file(trees, sibling):

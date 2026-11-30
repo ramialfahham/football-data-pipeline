@@ -72,7 +72,6 @@ def fake(monkeypatch):
     monkeypatch.setattr(mr, "glab_json", lambda p: calls["glab"][p.split("?")[0]] if p.split("?")[0] in calls["glab"]
                         else (_ for _ in ()).throw(AssertionError(p)))
     monkeypatch.setattr(mr, "tested_sha_of", lambda m: TESTED)
-    monkeypatch.setattr(mr, "blockers", lambda *a: [])
 
     def fake_run(cmd, cwd=None, check=True):
         key = " ".join(cmd[:3])
@@ -102,15 +101,6 @@ def test_decide_refuses_a_closed_mr(fake):
     fake["glab"]["projects/:id/merge_requests/7"] = _mr("merged")
     with pytest.raises(mr.Undecided):
         mr.decide("7")
-
-
-def test_decide_names_the_blocker_before_anything_else(fake, monkeypatch):
-    fake["glab"]["projects/:id/merge_requests/7"] = _mr()
-    fake["git"]["git rev-parse --show-toplevel"] = "/x\n"
-    fake["git"]["git rev-parse gitlab/main"] = CURRENT + "\n"
-    monkeypatch.setattr(mr, "blockers", lambda *a: ["open MR !5 also changes the shared file x"])
-    code, lines = mr.decide("7")
-    assert code == 1 and lines[0] == "BLOCKED" and "!5" in lines[1]
 
 
 def test_main_requires_an_iid(capsys):
@@ -237,62 +227,6 @@ def test_decide_refuses_a_site_mr_with_counts_off_before_reading_the_tested_comm
     assert code == 1 and lines[0].startswith("NOT READY") and "Match page" in lines[1]
 
 
-# --- the parts that read the contract and GitLab ---
-def _contract(depends="  - !449\n", shared="  - none: t\n"):
-    return f"objective: >\n  t\ndepends_on:\n{depends}shared_files:\n{shared}done_when:\n  - t\n"
-
-
-@pytest.fixture()
-def gitlab(monkeypatch):
-    state = {"opened": [{"iid": 449}, {"iid": 450}], "diffs": {}}
-
-    def fake(path):
-        if "state=opened" in path:
-            return state["opened"] if "page=1" in path else []
-        for iid, diffs in state["diffs"].items():
-            if f"merge_requests/{iid}/diffs" in path:
-                return diffs if "page=1" in path else []
-        raise AssertionError(path)
-
-    monkeypatch.setattr(mr, "glab_json", fake)
-    return state
-
-
-def test_blockers_names_another_mr_changing_a_shared_file(gitlab, monkeypatch):
-    shared = "tests/fixtures/design_inventory/baseline.json"
-    monkeypatch.setattr(mr, "own_contract", lambda files, ref, cwd=None: _contract(
-        depends="  - none: t\n", shared=f"  - {shared}\n"))
-    gitlab["diffs"] = {449: [{"new_path": shared}], 450: [{"new_path": "docs/x.md"}]}
-    out = mr.blockers({"iid": 7}, "h", ["x"])
-    assert len(out) == 1 and "!449" in out[0] and shared in out[0]
-
-
-def test_blockers_ignores_the_mr_itself(gitlab, monkeypatch):
-    shared = "tests/fixtures/design_inventory/baseline.json"
-    monkeypatch.setattr(mr, "own_contract", lambda files, ref, cwd=None: _contract(
-        depends="  - none: t\n", shared=f"  - {shared}\n"))
-    gitlab["diffs"] = {449: [{"new_path": shared}], 450: [{"new_path": "docs/x.md"}]}
-    assert mr.blockers({"iid": 449}, "h", ["x"]) == []
-
-
-def test_blockers_empty_when_no_shared_file_is_listed(gitlab, monkeypatch):
-    monkeypatch.setattr(mr, "own_contract", lambda files, ref, cwd=None: _contract())
-    assert mr.blockers({"iid": 7}, "h", ["x"]) == []
-
-
-def test_blockers_empty_without_a_contract(gitlab, monkeypatch):
-    monkeypatch.setattr(mr, "own_contract", lambda files, ref, cwd=None: None)
-    assert mr.blockers({"iid": 7}, "h", ["x"]) == []
-
-
-def test_own_contract_is_the_one_in_the_task_folder(monkeypatch):
-    seen = []
-    monkeypatch.setattr(mr, "run", lambda cmd, cwd=None, check=True: seen.append(cmd) or "text")
-    assert mr.own_contract(["other.py", ".claude/task/2-own/contract.md"], "HEAD") == "text"
-    assert seen[-1] == ["git", "show", "HEAD:.claude/task/2-own/contract.md"]
-    assert mr.own_contract(["other.py"], "HEAD") is None
-
-
 def test_tested_sha_is_the_oldest_across_jobs(monkeypatch):
     t_old, t_new = "1" * 40, "2" * 40
     traces = {1: f"Merged result {'c' * 40}: branch {'d' * 40} + main {t_new}",
@@ -349,7 +283,6 @@ def moved(tmp_path, monkeypatch):
     _git(work, "checkout", "-q", "main")
     monkeypatch.chdir(work)
     monkeypatch.setattr(mr, "REMOTE", "origin")
-    monkeypatch.setattr(mr, "blockers", lambda *a: [])
     monkeypatch.setattr(mr, "tested_sha_of", lambda m: tested)
     monkeypatch.setattr(mr, "lineage_in", lambda *a: set())
     monkeypatch.setattr(mr, "glab_json", lambda p: {"iid": 7, "state": "opened", "target_branch": "main",
