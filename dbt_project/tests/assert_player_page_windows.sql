@@ -75,12 +75,14 @@ squad_under_floor as (
 
 played_in_window as (
     select
-        player_sk,
-        page_tab,
-        countif(match_involvement = 'played') as played
-    from {{ ref('mart_player_fixture_stats') }}
-    where is_in_page_window
-    group by player_sk, page_tab
+        s.player_sk,
+        s.page_tab,
+        countif(s.match_involvement = 'played' and l.counts_in_player_season) as played
+    from {{ ref('mart_player_fixture_stats') }} as s
+    left join {{ ref('int_legs__player_match') }} as l
+        on s.fixture_sk = l.fixture_sk and s.player_sk = l.player_sk
+    where s.is_in_page_window
+    group by s.player_sk, s.page_tab
 ),
 
 played_differs_from_card as (

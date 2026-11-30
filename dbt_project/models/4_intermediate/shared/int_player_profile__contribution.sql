@@ -65,7 +65,7 @@ window_rows as (
         tl.season_api_year,
         uncovered.team_sk is null as window_is_complete
     from player_legs as pl
-    inner join team_legs as tl
+    inner join {{ ref('int_legs__team_match') }} as tl
         on pl.fixture_sk = tl.fixture_sk and pl.team_sk = tl.team_sk
     left join team_seasons_without_player_data as uncovered
         on tl.team_sk = uncovered.team_sk and tl.season_sk = uncovered.season_sk

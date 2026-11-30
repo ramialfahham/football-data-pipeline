@@ -82,6 +82,7 @@ scope_paths:
   - dbt_project/tests/assert_player_page_position_follows_the_rule.sql
   - dbt_project/tests/assert_player_page_choices_follow_the_rule.sql
   - dbt_project/tests/assert_player_page_blocks_follow_the_rule.sql
+  - dbt_project/tests/assert_player_page_windows.sql
   - dbt_project/tests/assert_player_season_midfield_role_is_most_frequent.sql
   - dbt_project/tests/assert_player_season_midfield_role_assumed_only_without_evidence.sql
   - dbt_project/tests/assert_player_season_record_board_ranks.sql
@@ -178,6 +179,8 @@ impact_map: >
   assert_team_form_window_follows_the_rule (season legs), assert_player_position_follows_the_rule,
   assert_player_page_position_follows_the_rule, assert_player_page_choices_follow_the_rule
   (featured pick only), assert_player_page_blocks_follow_the_rule (window minutes),
+  assert_player_page_windows (the Appearances card against the played counting matches of the
+  window's match list),
   assert_player_season_midfield_role_is_most_frequent, assert_player_season_record_board_ranks,
   assert_team_goals_equal_players_goals (team-season goals),
   assert_team_page_window_rates_inputs_covered (club window branch),
@@ -278,4 +281,5 @@ done_when:
     34 / 33 points; FC Twente ED 2022 34 / 64; BPL 2024 Antwerp and Charleroi and BPL 2025 Gent
     and Genk shown; BPL 2023 Genk and Gent and VL 2022 AC Oulu and Inter Turku withheld.
 
-amendments: (none)
+amendments:
+  - 2026-11-30: + dbt_project/tests/assert_player_page_windows.sql — authority: review round 3 approved in chat, 30 Nov 2026; content: the MR build (pipeline 3132011791) failed two tests the pre-review work missed. The reader sweep missed assert_player_page_windows, which compared the club tab's Appearances card with every played row of the window's match list, play-offs included (1,349 players); it now counts played rows whose leg counts_in_player_season. The prod comparison did not cover int_player_profile__contribution's join of player legs to counts_in_team_season team legs, which dropped the play-off legs of a player kept whole (50 catalogue-formula rows); the join now reads every team leg, and team_seasons_without_player_data keeps the counting filter.
