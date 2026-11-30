@@ -2,8 +2,8 @@
   Every hand correction of a result, a goal list, a round, a standings row or a match's cards that
   the provider no longer needs, because its own data now carries the corrected values. One row per
   correction, to be removed from its seed:
-  - fixture_result_corrections: the provider carries the official score and any shoot-out. An
-    award is always needed: the provider never says how it came about.
+  - fixture_result_corrections: the provider carries the official score, any shoot-out and any
+    corrected status. An award is always needed: the provider never says how it came about.
   - fixture_goal_corrections: the provider's goal events add up to the score, and carry every
     corrected goal with the same team, player id and minute. A goal without a player id, or whose
     scorer or assister fails the line-up check, never matches.
@@ -157,6 +157,7 @@ where
     f.provider_goals_home = c.goals_home
     and f.provider_goals_away = c.goals_away
     and not c.awarded
+    and (c.status_short is null or f.provider_status_short = c.status_short)
     and (
         c.shootout_home is null
         or (f.provider_shootout_home = c.shootout_home and f.provider_shootout_away = c.shootout_away)

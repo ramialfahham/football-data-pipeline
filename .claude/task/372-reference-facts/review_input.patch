@@ -1,0 +1,1463 @@
+diff --git a/.claude/task/372-reference-facts/contract.md b/.claude/task/372-reference-facts/contract.md
+new file mode 100644
+index 00000000..d2340c14
+--- /dev/null
++++ b/.claude/task/372-reference-facts/contract.md
+@@ -0,0 +1,121 @@
++# Task contract — the reference-fact test: real football facts against what the marts serve
++
++objective: >
++  Every test so far checks the warehouse against our own rules, none against reality. A seed of
++  real football facts, each with its source (champions and cup winners, first and last in the
++  final table with the champion's points, top scorers and their goals, and whole team-season
++  records), and one generic dbt test that fails the build when a mart the site reads shows a
++  different value or no value. Values come from the truth audit of 30 Nov 2026, which checked 466
++  facts against Wikipedia, plus the season articles for three points deductions outside its
++  sample. Also fixes a stale fact the test exposes: the 2025 Africa Cup of Nations final, whose
++  on-pitch result (Senegal 1-0 after extra time) the Court of Arbitration for Sport reinstated on
++  24 Nov 2026.
++
++refs: >
++  #372 (architecture audit). The reference-fact test was approved in chat, 30 Nov 2026, as the
++  approved exception to the freeze on new process machinery: it checks facts, not process.
++
++scope_paths:
++  - .claude/task/372-reference-facts/
++  - dbt_project/seeds/reference_facts.csv
++  - dbt_project/tests/assert_marts_match_reference_facts.sql
++  - dbt_project/seeds/schema.yml
++  - dbt_project/seeds/fixture_result_corrections.csv
++  - dbt_project/seeds/team_index_answer_key.csv
++  - dbt_project/models/2_base/api_football/base_apif__fixtures_next.sql
++  - dbt_project/models/4_intermediate/shared/int_pipeline__corrections_no_longer_needed.sql
++  - dbt_project/tests/assert_result_corrections_applied.sql
++
++impact_map: >
++  writers: base_apif__fixtures_next is the only model that applies fixture_result_corrections.
++  The new optional column status_short of that seed sets the match status where it differs from
++  the provider's; one row uses it (fixture 1508003). The new seed reference_facts and the new test
++  write nothing.
++  downstream: `dbt ls --select base_apif__fixtures_next+ --resource-type model` lists 108 models,
++  35 of them marts. Only fixture 1508003 changes, from status AWD 0-3 (Morocco) to AET 1-0
++  (Senegal, home side 13). Measured in prod base_apif__fixtures_next: provider status WO, provider
++  score 0-3, 20 provider events with one goal. As a played match it now counts in the AFCON 2025
++  totals of both teams and their players, and Senegal carries cup_status winners in
++  mart_team_competitions and championship_stage 7 in mart_team_index; Morocco carries the final.
++  team_index_answer_key's AFCON 2025 row moves to Morocco 6 (final) and gains Senegal 7 (final
++  won). The test reads mart_standings, mart_team_competitions, mart_team_profile and
++  mart_leaderboards and writes nothing.
++  layer_rules: a seed column read in base; no new model; no partition_by or cluster_by.
++  deploy_order: none needed. The status column is optional and read only by this MR's code; prod
++  changes at the first nightly after the merge.
++  blast_radius: one fixture's status, score and winner and the AFCON 2025 values computed from it.
++  Every other row of every model is unchanged.
++
++reader_sweep: >
++  fixture_result_corrections, `grep -rn fixture_result_corrections` over dbt_project/, scripts/,
++  tests/, docs/ and .gitlab-ci.yml: base_apif__fixtures_next (applies it, changed here),
++  int_pipeline__corrections_no_longer_needed (says when a row is no longer needed, changed here: a
++  row that sets a status stays needed until the provider carries that status),
++  assert_result_corrections_applied (checks each row is applied and valid, changed here: the
++  status is checked as applied, and is allowed only on a row that is no award, as FT, AET or PEN),
++  base_apif__fixtures_checked, mart_competition_research_list and
++  assert_extra_time_goals_counted_in_score (name the seed in text only, unchanged), seeds/schema.yml
++  (column docs and types, changed here), scripts/check_research_fix_mr.py and its two pytest files
++  (a research-fix MR may not change the header; this MR is no research-fix MR, and their fixtures
++  are their own). The status column reaches status_short and status_long of base and
++  fct_fixture; status_long has no reader outside dbt.
++  team_index_answer_key: read only by assert_team_index_stage_answer_key, unchanged here.
++  Points deductions (standings_points_adjustments): read by int_team_season__table_state,
++  int_team_season__metrics through team_seasons_off_standings, and seven tests. The team-profile
++  points are the catalogue metric points_won, the points won on the pitch, by definition; the
++  table points (mart_standings, mart_team_competitions) apply the deductions.
++
++approved_design:
++  - none: no page output changes
++
++depends_on:
++  - none: no code of an open merge request is used. The test is green only after the title-rule
++    merge request of the round-types session and a nightly that includes !562; this MR merges
++    after both.
++
++shared_files:
++  - none: no design baseline, pin or font-coverage file changes
++
++decisions_taken: >
++  The reference-fact test (approved in chat, 30 Nov 2026) is one seed and one test. A fact is
++  one row: league_code, season, fact, table_name (the table the fact is about, as the provider
++  names it), subject_id (a team or player id), expected_value, source, working. Fact kinds and
++  where each is checked: title, cup_status winners in mart_team_competitions, and no other team of
++  a league-season in the seed carries it; table_first and table_last, the team's place at the top
++  or bottom of the named table in mart_standings; played, wins, draws, losses, goals_for,
++  goals_against and points, the team's row of the named table in mart_standings and in
++  mart_team_competitions, and in mart_team_profile where the team stands in that table only
++  (there, points are checked as points won on the pitch, 3 per win and 1 per draw from the same
++  seeded wins and draws, the catalogue definition of the profile's points); top_scorer, rank 1 of
++  the season goals board in mart_leaderboards, and no other player of a seeded league-season holds
++  it; goals, the player's goals on that board. A missing served row fails like a wrong value.
++  Every expected value is the real one: the audit's verified values, the three scorer totals it
++  found wrong set to the official figure. Left out: Liga MX 2024-25 and 2025-26 and Argentina
++  2025 tables and scorers (a season of two tournaments matches no official table), the facts the
++  audit found absent (the Liga MX and Argentina Apertura titles, MLS Cup 2024, the 2025 UEFA
++  Nations League final, the K League 1 2025 and Veikkausliiga 2025 and 2026 scorer boards).
++  The team-index answer key stays separate: its values are on the Teams page's own round scale,
++  and its window check reads no key and stays either way.
++  Fixture 1508003 takes the CAS award by a new optional status_short column in
++  fixture_result_corrections, because the provider files the match as a walkover and no existing
++  column can say it was played to the end after extra time.
++  Threshold declarations: no new mechanism class (a seed and a singular test, the kinds every
++  answer key uses). Recurring cost: the test reads four marts on every data build; its dry run is
++  recorded in review.md before review, under 1 GB per run.
++  The team-profile points are checked as points won on the pitch (3 per win, 1 per draw from the
++  seeded wins and draws), the official points after deductions against mart_standings and
++  mart_team_competitions; no mart changes (route A, coordinator ruling, 30 Nov 2026).
++
++decisions_reserved:
++  - none: questions go to the coordinating session.
++
++done_when:
++  - The test, compiled and run read-only against prod, fails only on the facts the open fixes
++    cover (the six domestic play-off "Winners", the play-off totals of !562, the AFCON final) and
++    on nothing else.
++  - The same test with one expected value changed returns that row.
++  - python scripts/ci_local.py --mr is green.
++  - The MR pipeline is green, data:build:mr included, or waits only on the title-rule MR and a
++    nightly that includes !562.
++
++amendments: (none)
+diff --git a/dbt_project/models/2_base/api_football/base_apif__fixtures_next.sql b/dbt_project/models/2_base/api_football/base_apif__fixtures_next.sql
+index ec255bd6..c07922d5 100644
+--- a/dbt_project/models/2_base/api_football/base_apif__fixtures_next.sql
++++ b/dbt_project/models/2_base/api_football/base_apif__fixtures_next.sql
+@@ -81,22 +81,22 @@ cleaned as (
+         f.venue_city,
+         f.raw_ingested_at,
+         coalesce(r.round_name, f.round_name) as round_name,
+-        if(c.awarded, 'AWD', f.status_short) as status_short,
+-        if(c.awarded, 'Technical loss', f.status_long) as status_long,
++        if(c.awarded, 'AWD', coalesce(c.status_short, f.status_short)) as status_short,
++        if(c.awarded, 'Technical loss', if(c.status_short is null, f.status_long, 'Match Finished')) as status_long,
+         coalesce(c.goals_home, f.goals_home) as goals_home,
+         coalesce(c.goals_away, f.goals_away) as goals_away,
+         coalesce(c.shootout_home, f.shootout_home) as shootout_home,
+         coalesce(c.shootout_away, f.shootout_away) as shootout_away,
+         case
+             when c.awarded and c.awarded_to_team_id is not null then cast(c.awarded_to_team_id as int64)
+-            when not coalesce(c.awarded, false) and f.status_short = 'PEN'
++            when not coalesce(c.awarded, false) and coalesce(c.status_short, f.status_short) = 'PEN'
+                 then case
+                     when coalesce(c.shootout_home, f.shootout_home) > coalesce(c.shootout_away, f.shootout_away)
+                         then f.home_team_id
+                     when coalesce(c.shootout_away, f.shootout_away) > coalesce(c.shootout_home, f.shootout_home)
+                         then f.away_team_id
+                 end
+-            when c.awarded or f.status_short in ('FT', 'AET', 'AWD', 'WO')
++            when c.awarded or coalesce(c.status_short, f.status_short) in ('FT', 'AET', 'AWD', 'WO')
+                 then case
+                     when coalesce(c.goals_home, f.goals_home) > coalesce(c.goals_away, f.goals_away) then f.home_team_id
+                     when coalesce(c.goals_away, f.goals_away) > coalesce(c.goals_home, f.goals_home) then f.away_team_id
+diff --git a/dbt_project/models/4_intermediate/shared/int_pipeline__corrections_no_longer_needed.sql b/dbt_project/models/4_intermediate/shared/int_pipeline__corrections_no_longer_needed.sql
+index e39eac20..d6d282c3 100644
+--- a/dbt_project/models/4_intermediate/shared/int_pipeline__corrections_no_longer_needed.sql
++++ b/dbt_project/models/4_intermediate/shared/int_pipeline__corrections_no_longer_needed.sql
+@@ -2,8 +2,8 @@
+   Every hand correction of a result, a goal list, a round, a standings row or a match's cards that
+   the provider no longer needs, because its own data now carries the corrected values. One row per
+   correction, to be removed from its seed:
+-  - fixture_result_corrections: the provider carries the official score and any shoot-out. An
+-    award is always needed: the provider never says how it came about.
++  - fixture_result_corrections: the provider carries the official score, any shoot-out and any
++    corrected status. An award is always needed: the provider never says how it came about.
+   - fixture_goal_corrections: the provider's goal events add up to the score, and carry every
+     corrected goal with the same team, player id and minute. A goal without a player id, or whose
+     scorer or assister fails the line-up check, never matches.
+@@ -157,6 +157,7 @@ where
+     f.provider_goals_home = c.goals_home
+     and f.provider_goals_away = c.goals_away
+     and not c.awarded
++    and (c.status_short is null or f.provider_status_short = c.status_short)
+     and (
+         c.shootout_home is null
+         or (f.provider_shootout_home = c.shootout_home and f.provider_shootout_away = c.shootout_away)
+diff --git a/dbt_project/seeds/fixture_result_corrections.csv b/dbt_project/seeds/fixture_result_corrections.csv
+index 744f303c..ce87ce12 100644
+--- a/dbt_project/seeds/fixture_result_corrections.csv
++++ b/dbt_project/seeds/fixture_result_corrections.csv
+@@ -1,163 +1,163 @@
+-fixture_id,goals_home,goals_away,awarded,awarded_to_team_id,award_kind,on_pitch_home,on_pitch_away,shootout_home,shootout_away,source_kind,source,note
+-1224099,0,2,true,,played,1,1,,,official,https://www.dfb.de/news/dfb-bundesgericht-weist-berufung-von-union-berlin-zurueck,"Union Berlin-Bochum, BL1 14 Dec 2024: played 1-1, awarded 0-2"
+-93198,0,0,true,80,abandoned,0,0,,,match_reports,https://www.corsenetinfos.corsica/Commission-de-discipline-de-la-LFP-Match-perdu-pour-le-Sporting-face-a-Lyon-et-trois-matches-a-huis-clos-sur-terrain_a27164.html https://www.espn.com/soccer/story/_/id/37521073/bastia-forfeit-abandoned-lyon-game-lfp-commission-says https://worldsoccertalk.com/2017/04/16/match-abandoned-after-bastia-fans-attack-lyon-players/,"Bastia-Lyon, L1 16 Apr 2017: abandoned at half-time at 0-0, lost by Bastia with no score set"
+-21650,0,3,true,,played,2,1,,,official,https://www.figc.it/it/federazione/news/corte-sportiva-d-appello-respinto-il-ricorso-del-sassuolo-confermato-lo-0-3-con-il-pescara/,"Sassuolo-Pescara, SA 28 Aug 2016: played 2-1, awarded 0-3"
+-1252618,0,3,true,,played,2,1,,,match_reports,https://worldsoccertalk.com/news/cristiano-ronaldo-gets-major-boost-from-spl-as-al-nassrs-afc-champions-league-hopes-reignite/ https://www.besoccer.com/new/ronaldo-s-al-nassr-reap-rewards-from-ineligible-player-scandal-1360303,"Al Orubah-Al Nassr, SPL 28 Feb 2025: played 2-1, awarded 0-3"
+-1074761,0,3,true,,abandoned,1,2,,,official,https://www.tff.org/default.aspx?pageID=246&ftxtID=43023,"Istanbulspor-Trabzonspor, TSL 19 Dec 2023: abandoned at 1-2, awarded 0-3"
+-1238054,3,0,true,,abandoned,1,0,,,official,https://www.tff.org/default.aspx?pageID=246&ftxtID=46746,"Galatasaray-Adana Demirspor, TSL 9 Feb 2025: abandoned at 1-0, awarded 3-0"
+-1213268,5,0,true,,abandoned,4,0,,,official,https://www.proleague.be/fr/informations/le-derby-anversois-se-termine-sur-un-score-de-5-0-le-beerschot-est-condamne-a-une-amende-de-50-000-euro-et-les-statistiques-sont-retenues,"Antwerp-Beerschot, BPL 29 Sep 2024: abandoned at 4-0, awarded 5-0"
+-828366,2,0,false,,,,,,,official,https://www.kleague.com/match.do?year=2022&leagueId=1&gameId=174&meetSeq=1&startTabNum=3,"Seongnam-Ulsan, KL1 4 Sep 2022: played 2-0"
+-884568,0,3,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234934 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Gaziantep FK-Trabzonspor, TSL 19 Mar 2023: not played after Gaziantep's withdrawal, awarded 0-3"
+-1378959,4,4,false,,,,,,,match_reports,https://www.zdfheute.de/sport/fussball-dfb-pokal-2025-2026-runde-1-eintracht-braunschweig-vfb-stuttgart-100.html https://www.sport1.de/news/fussball/dfb-pokal/2025/08/vfb-rettet-sich-in-irrem-pokal-krimi-nubel-erst-pechvogel-dann-held,"Eintracht Braunschweig-Stuttgart, DFB-Pokal 26 Aug 2025: 3-3 after 90 minutes, 4-4 after extra time"
+-1383553,1,1,false,,,,,,,match_reports,https://global.espn.com/football/match/_/gameId/741723/levski-sofia-hapoel-beer https://bnrnews.bg/en/post/137461/levski-defeats-israels-football-champions-hapoel-be-er-sheva-in-a-penalty-shootout,"Hapoel Beer Sheva-Levski Sofia, UEL 17 Jul 2025: 0-0 after 90 minutes, 1-1 after extra time"
+-1383555,2,1,false,,,,,,,match_reports,https://www.espn.com/soccer/match/_/gameId/741720 https://www.tanjug.rs/english/sports/178349/partizan-knocked-out-of-europa-league-qualifiers-by-aek-larnaca-after-penalties/vest,"Partizan-AEK Larnaca, UEL 17 Jul 2025: 1-0 after 90 minutes, 2-1 after extra time"
+-1463466,2,2,false,,,,,,,match_reports,https://www.flashscore.de/news/fu-ball-dfb-pokal-im-elfmeterkrimi-st-pauli-wirft-hoffenheim-aus-dem-pokal/W0QS5Op3/ https://ligainsider.de/fc-st-pauli/20/elfer-drama-st-pauli-feiert-sieg-gegen-hoffenheim-404023/,"St. Pauli-Hoffenheim, DFB-Pokal 28 Oct 2025: 1-1 after 90 minutes, 2-2 after extra time"
+-1477537,4,0,false,,,,,,,match_reports,https://alicanteplaza.es/alicanteplaza/deportesalicante/el-enrique-roca-de-murcia-acoge-el-sueno-de-los-garres-ante-un-primera-como-el-elche https://africa.espn.com/football/match/_/gameId/758901/manises-cf-union-deportiva-los-garres,"Los Garres-Manises, Copa del Rey preliminary round 4 Oct 2025: 2-0 after 90 minutes, 4-0 after extra time"
+-1480759,2,2,false,,,,,,,match_reports,https://www.diaridetarragona.com/deportes/243733/cronica-reus-europa-reus-tira-epica-pasa-ronda.html https://www.3cat.cat/esport3/el-sabadell-pateix-pero-simposa-a-sa-pobla-en-el-temps-extra-1-2/noticia/3377642/,"Reus Reddis-Europa, Copa del Rey 29 Oct 2025: 1-1 after 90 minutes, 2-2 after extra time"
+-1481723,2,2,false,,,,,,,match_reports,https://www.newport-county.co.uk/news/highlights-newport-county-2-2-gillingham-4-3-penalties https://www.kentsportsnews.com/newport-county-2-2-gillingham-4-3-pens-01-11-2025,"Newport County-Gillingham, FA Cup 1 Nov 2025: 1-1 after 90 minutes, 2-2 after extra time"
+-1485260,1,1,false,,,,,,,match_reports,https://www.zdfheute.de/sport/fussball-dfb-pokal-achtelfinale-hamburger-sv-holstein-kiel-2025-26-tore-ergebnis-100.html https://www.sport1.de/news/fussball/dfb-pokal/2025/12/viertelfinaltraum-geplatzt-hsv-stolpert-uber-zweitligist-kiel,"Hamburger SV-Holstein Kiel, DFB-Pokal 3 Dec 2025: 0-0 after 90 minutes, 1-1 after extra time"
+-1485290,2,2,false,,,,,,,match_reports,https://global.espn.com/football/match/_/gameId/760639/mansfield-town-accrington-stanley https://www.skysports.com/football/accrington-stanley-vs-mansfield-town/549885,"Accrington Stanley-Mansfield Town, FA Cup 6 Dec 2025: 1-1 after 90 minutes, 2-2 after extra time"
+-1486128,1,1,false,,,,,,,match_reports,https://www.espn.com/soccer/match/_/gameId/761011 https://www.laliga.com/partido/temporada-2025-2026-copa-del-rey-club-atletico-antoniano-villarreal-cf-4,"Antoniano-Villarreal, Copa del Rey 3 Dec 2025: 0-0 after 90 minutes, 1-1 after extra time"
+-1486152,1,1,false,,,,,,,match_reports,https://rccelta.es/en/equipo/actualidad/celta-clings-to-the-cup-from-the-penalty-spot/ https://africa.espn.com/football/match/_/gameId/761021,"Sant Andreu-Celta, Copa del Rey 4 Dec 2025: 0-0 after 90 minutes, 1-1 after extra time"
+-1489464,1,1,false,,,,,,,match_reports,https://www.dfb.de/news/freiburg-bewahrt-im-elfmeterschiessen-die-nerven https://www.sport1.de/news/fussball/dfb-pokal/2026/02/ausgetraumt-freiburg-wirft-hertha-aus-dfb-pokal,"Hertha BSC-Freiburg, DFB-Pokal 10 Feb 2026: 0-0 after 90 minutes, 1-1 after extra time"
+-1490808,3,3,false,,,,,,,match_reports,https://www.skysports.com/football/news/11095/13492886/newcastle-3-3-bournemouth-7-6-pens-aaron-ramsdale-penalty-heroics-send-magpies-through-after-fa-cup-third-round-epic https://www.vavel.com/en/football/2026/01/10/1246897-newcastle-3-3-bournemouth7-6-pens-ramsdale-the-hero-as-newcastle-edge-past-bournemouth-after-fa-cup-classic.amp.html,"Newcastle-Bournemouth, FA Cup 10 Jan 2026: 2-2 after 90 minutes, 3-3 after extra time"
+-1490817,2,2,false,,,,,,,match_reports,https://www.swanseacity.com/news/report-swansea-city-2-west-bromwich-albion-2-5-6-penalties https://www.espn.com/soccer/match/_/gameId/762508,"Swansea-West Brom, FA Cup 11 Jan 2026: 1-1 after 90 minutes, 2-2 after extra time"
+-1515538,0,2,false,,,,,,,match_reports,https://www.espn.com/soccer/match/_/gameId/401858783 https://www.flashscore.com/news/crvena-zvezda-lille-uel-report-2026-02-26/rwBcICoK,"Crvena Zvezda-Lille, UEL 26 Feb 2026: 0-1 after 90 minutes, 0-2 after extra time"
+-1537579,2,2,false,,,,,,,match_reports,https://www.beinsports.com/en-us/soccer/uefa-world-cup-qualifiers/articles/czechia-2-2-denmark-aet-3-1-pens-hojlund-dreyer-and-jensen-misses-decide-shoot-out-2026-03-31 https://www.freemalaysiatoday.com/category/sports/2026/04/01/czechs-beat-denmark-on-penalties-to-book-world-cup-spot,"Czechia-Denmark, WC qualifying play-off final 31 Mar 2026: 1-1 after 90 minutes, 2-2 after extra time"
+-1544182,2,2,false,,,,,,,match_reports,https://www.diariojornada.com.ar/416318/deportes/river_derroto_a_san_lorenzo_en_una_definicion_de_pelicula https://www.elespectador.com/deportes/futbol-mundial/juan-fernando-quintero-salvo-a-river-y-dejo-emotivas-declaraciones-casi-entre-lagrimas-river-vs-san-lorenzo/,"River Plate-San Lorenzo, Argentina Apertura round of 16 10 May 2026: 1-1 after 90 minutes, 2-2 after extra time"
+-1546052,1,1,false,,,,,,,match_reports,https://english.ajax.nl/articles/ajax-beat-fc-utrecht-after-penalty-shootout/ https://nltimes.nl/2026/05/24/ajax-advance-second-qualifying-round-penalty-win-fc-utrecht,"Ajax-Utrecht, Eredivisie play-off final 24 May 2026: 0-0 after 90 minutes, 1-1 after extra time"
+-1554439,2,2,false,,,,,,,match_reports,https://www.sportinglife.com/football/live/231742/yelimay-vs-alashkert/commentary https://www.livefoot.fr/direct/ligue-europa-conference-europe/match-yelimay-semey-vs-alashkert-b5a43491,"Yelimay Semey-Alashkert, UECL 16 Jul 2026: 1-1 after 90 minutes, 2-2 after extra time"
+-1556508,1,4,false,,,,,,,match_reports,https://www.bluewin.ch/en/sport/football/soccer-shock-for-poland-s-champions-this-is-how-embarrassments-happen-li.3546757 https://www.flashscore.co.uk/news/football-champions-league-qualifying-agf-pull-off-miracle-against-lech-poznan/29KCYh5S/,"Lech Poznan-Aarhus, UCL 29 Jul 2026: 0-3 after 90 minutes, 1-4 after extra time"
+-1591937,2,2,false,,,,,,,match_reports,https://balticfootballnews.com/?p=28012 https://www.espn.com/soccer/match/_/gameId/401891861,"Celje-Egnatia, UCL 28 Jul 2026: 1-1 after 90 minutes, 2-2 after extra time"
+-1593506,2,1,false,,,,,,,match_reports,https://www.flashscore.com/news/soccer-conference-league-ilves-keep-conference-league-dream-alive-with-shootout-win-over-stjarnan/GWlmybpn/ https://www.skysports.com/football/ilves-vs-umf-stjarnan/569387,"Ilves-Stjarnan, UECL 30 Jul 2026: 1-0 after 90 minutes, 2-1 after extra time"
+-1593509,1,3,false,,,,,,,match_reports,https://www.sportinglife.com/football/live/231824/koper-vs-nsi-runavik/commentary https://www.espn.com.ec/futbol/partido/_/juegoId/401896202,"Koper-NSI Runavik, UECL 30 Jul 2026: 0-2 after 90 minutes, 1-3 after extra time"
+-1593527,4,0,false,,,,,,,match_reports,https://www.sportinglife.com/football/live/231776/pafos-vs-hajduk-split/commentary https://www.espn.com/soccer/team-stats/_/gameId/401896230,"Pafos-Hajduk Split, UEL 30 Jul 2026: 2-0 after 90 minutes, 4-0 after extra time"
+-1607616,2,1,false,,,,,,,match_reports,https://www.sportinglife.com/football/live/242718/ml-vitebsk-vs-borac-banja-luka/commentary https://nashaniva.com/en/402266,"ML Vitebsk-Borac Banja Luka, UECL 13 Aug 2026: 1-0 after 90 minutes, 2-1 after extra time"
+-1623429,2,2,false,,,,,,,match_reports,https://www.heartsfc.co.uk/blogs/news/match-report-sk-rapid-2-2-hearts-3-4p https://www.irishnews.com/sport/soccer/ten-man-hearts-side-prevail-on-penalties-to-down-rapid-vienna-MKQUCMXFSJIE7C6GJH4JM6P62I/,"Rapid Vienna-Hearts, UECL 26 Aug 2026: 1-1 after 90 minutes, 2-2 after extra time"
+-884549,0,3,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234915 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Gaziantep FK-Galatasaray, TSL 5 Mar 2023: not played after Gaziantep's withdrawal, awarded 0-3"
+-884555,3,0,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234921 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Adana Demirspor-Hatayspor, TSL 5 Mar 2023: not played after Hatayspor's withdrawal, awarded 3-0"
+-884560,3,0,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234926 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Umraniyespor-Gaziantep FK, TSL 12 Mar 2023: not played after Gaziantep's withdrawal, awarded 3-0"
+-884563,0,3,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234929 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Hatayspor-Konyaspor, TSL 12 Mar 2023: not played after Hatayspor's withdrawal, awarded 0-3"
+-884573,3,0,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234939 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Kayserispor-Hatayspor, TSL 19 Mar 2023: not played after Hatayspor's withdrawal, awarded 3-0"
+-884577,0,3,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234943 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Hatayspor-Sivasspor, TSL 2 Apr 2023: not played after Hatayspor's withdrawal, awarded 0-3"
+-884580,0,3,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234946 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Gaziantep FK-Kasimpasa, TSL 2 Apr 2023: not played after Gaziantep's withdrawal, awarded 0-3"
+-884586,3,0,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234952 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Adana Demirspor-Gaziantep FK, TSL 9 Apr 2023: not played after Gaziantep's withdrawal, awarded 3-0"
+-884591,3,0,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234957 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Alanyaspor-Hatayspor, TSL 9 Apr 2023: not played after Hatayspor's withdrawal, awarded 3-0"
+-884593,0,3,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234959 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Hatayspor-Fatih Karagumruk, TSL 16 Apr 2023: not played after Hatayspor's withdrawal, awarded 0-3"
+-884599,0,3,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234965 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Gaziantep FK-Konyaspor, TSL 16 Apr 2023: not played after Gaziantep's withdrawal, awarded 0-3"
+-884609,3,0,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234975 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Besiktas-Hatayspor, TSL 19 Apr 2023: not played after Hatayspor's withdrawal, awarded 3-0"
+-884610,0,3,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234976 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Gaziantep FK-Alanyaspor, TSL 23 Apr 2023: not played after Gaziantep's withdrawal, awarded 0-3"
+-884614,0,3,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234980 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Hatayspor-Ankaragucu, TSL 23 Apr 2023: not played after Hatayspor's withdrawal, awarded 0-3"
+-884623,3,0,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234989 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Kayserispor-Gaziantep FK, TSL 30 Apr 2023: not played after Gaziantep's withdrawal, awarded 3-0"
+-884627,3,0,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234993 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Basaksehir-Hatayspor, TSL 30 Apr 2023: not played after Hatayspor's withdrawal, awarded 3-0"
+-884629,0,3,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234995 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Gaziantep FK-Fatih Karagumruk, TSL 7 May 2023: not played after Gaziantep's withdrawal, awarded 0-3"
+-884634,0,3,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235000 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Hatayspor-Istanbulspor, TSL 7 May 2023: not played after Hatayspor's withdrawal, awarded 0-3"
+-884641,3,0,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235007 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Besiktas-Gaziantep FK, TSL 17 May 2023: not played after Gaziantep's withdrawal, awarded 3-0"
+-884645,3,0,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235011 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Giresunspor-Hatayspor, TSL 17 May 2023: not played after Hatayspor's withdrawal, awarded 3-0"
+-884653,0,3,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235019 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Hatayspor-Fenerbahce, TSL 21 May 2023: not played after Hatayspor's withdrawal, awarded 0-3"
+-884654,0,3,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235020 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Gaziantep FK-Giresunspor, TSL 21 May 2023: not played after Gaziantep's withdrawal, awarded 0-3"
+-884656,0,3,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235022 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Hatayspor-Umraniyespor, TSL 30 May 2023: not played after Hatayspor's withdrawal, awarded 0-3"
+-884659,3,0,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235025 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Basaksehir-Gaziantep FK, TSL 30 May 2023: not played after Gaziantep's withdrawal, awarded 3-0"
+-884669,0,3,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235035 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Gaziantep FK-Istanbulspor, TSL 3 Jun 2023: not played after Gaziantep's withdrawal, awarded 0-3"
+-884672,3,0,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235038 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Antalyaspor-Hatayspor, TSL 3 Jun 2023: not played after Hatayspor's withdrawal, awarded 3-0"
+-884675,0,3,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235041 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Hatayspor-Galatasaray, TSL 7 Jun 2023: not played after Hatayspor's withdrawal, awarded 0-3"
+-884677,3,0,true,,not_played,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235043 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Fenerbahce-Gaziantep FK, TSL 7 Jun 2023: not played after Gaziantep's withdrawal, awarded 3-0"
+-649464,2,0,true,,not_played,,,,,match_reports,https://newscentraltv.com/?p=44767 https://ghanaiantimes.com.gh/kotoko-host-al-hilal-dec-22-23/,"Asante Kotoko-Nouadhibou, CAFCL 6 Dec 2020: not played, Nouadhibou refused to play after COVID-19 cases; awarded 2-0"
+-649468,2,0,true,,not_played,,,,,match_reports,https://newscentraltv.com/?p=44767 https://guineenews.org/2020/12/06/preliminaires-interclubs-caf-tous-les-trois-clubs-guineens-elimines/,"Stade Malien-Ashanti GB, CAFCL 5 Dec 2020: not played after COVID-19 cases at Ashanti GB, awarded 2-0"
+-652214,2,0,true,,not_played,,,,,match_reports,https://graphic.com.gh/sports/football/asante-kotoko-out-of-caf-champions-league.html https://www.sporx.com/al-hilal-omdurman-asante-kotoko-maci-istatistik-9npl3utg3mpg902rny8b645ck,"Al Hilal Omdurman-Asante Kotoko, CAFCL 6 Jan 2021: not played, Asante Kotoko could not field a team after COVID-19 cases; awarded 2-0"
+-933204,0,0,true,19862,not_played,,,,,official,https://www.cafonline.com/caf-champions-league/news/volcan-club-de-moroni-disqualified-from-totalenergies-champions-league/ https://gazettengr.com/caf-disqualifies-volcan-club-for-failing-to-play-champions-league-match/,"La Passe-Volcan Club, CAFCL 16 Sep 2022: not played, Volcan Club did not arrive and were disqualified; won by La Passe with no score set"
+-1186236,0,5,true,,not_played,,,,,match_reports,https://sporza.be/nl/2024/05/28/geen-overmacht-voor-standard-westerlo-krijgt-forfaitzege-voor-groene-tafel-na-supportersprotest~1716897164078/ https://uk.soccerway.com/matches/2024/05/10/belgium/pro-league/standard-de-liege/kvc-westerlo/4338777/,"Standard Liege-Westerlo, BPL 10 May 2024: not played after Standard supporters blocked the team bus, awarded 0-5"
+-608489,3,0,true,,played,0,0,,,match_reports,https://www.lapresse.it/sport/2020/09/22/calcio-giudice-sportivo-verona-roma-3-0-a-tavolino/ https://sport.sky.it/calcio/serie-a/2020/11/10/verona-roma-ricorso-diawara-news,"Hellas Verona-Roma, SA 19 Sep 2020: played 0-0, awarded 3-0 after Roma fielded a player not on their squad list"
+-1318799,0,3,true,,not_played,,,,,official,https://www.fff.fr/article/13900-lorient-qualifie-pour-les-16es-de-finale.html https://www.fotmob.com/matches/tours-vs-lorient/2gqg4p,"Tours-Lorient, CDF 21 Dec 2024: not played, called off because Tours could not ensure crowd safety; lost by Tours by penalty, 0-3"
+-1486096,1,1,false,,,,,2,3,official,https://www.fff.fr/article/15570-les-resultats-des-clubs-ultramarins.html https://sports.orange.fr/football/coupe-de-france/calendrier-resultats-7eme-tour.html,"Etoile Matoury-Le Geldar, CDF 15 Nov 2025: played 1-1, 2-3 on penalties"
+-590780,3,0,true,,not_played,,,,,official,https://www.uefa.com/news-media/news/0260-1035795da3be-41fdb8281cb1-1000--uefa-appeals-body-renders-decision-on-ucl-first-qualifying-roun,"KI Klaksvik-Slovan Bratislava, UCL 19 Aug 2020: not played after Slovan Bratislava's squad was quarantined, awarded 3-0"
+-590783,0,3,true,,not_played,,,,,official,https://www.uefa.com/insideuefa/disciplinary/news/0260-101d7a577e05-dea7e69efeb2-1000--uefa-appeals-body-renders-decision-on-kf-drita,"Drita-Linfield, UCL 11 Aug 2020: not played after Drita's squad was quarantined, awarded 0-3"
+-591150,3,0,true,,not_played,,,,,official,https://www.uefa.com/insideuefa/disciplinary/news/0260-103577fa1e3e-bd49f9b94dc1-1000--uefa-appeals-body-renders-decision-on-uel-preliminary-round-mat/,"Lincoln Red Imps-Prishtina, UEL 18 Aug 2020: not played after COVID-19 cases at Prishtina, awarded 3-0"
+-635812,3,0,true,,not_played,,,,,official,https://www.uefa.com/news-media/news/0264-111ec5a43f08-60d12c855894-1000--cedb-villarreal-cf-v-qarabag-fk,"Villarreal-Qarabag, UEL 10 Dec 2020: not played after COVID-19 cases at Qarabag, awarded 3-0"
+-787897,0,3,true,,not_played,,,,,official,https://www.uefa.com/uefaconferenceleague/news/0270-14009a873227-d729fc1f988d-1000--tottenham-vs-rennes-forfeited/,"Tottenham-Rennes, UECL 9 Dec 2021: not played after COVID-19 cases at Tottenham, awarded 0-3"
+-1169531,3,0,true,,not_played,,,,,match_reports,https://www.insideworldfootball.com/2024/06/13/cayman-islands-forfeit-2026-qualifier-cuba-fear-us-visa-reprisals/ https://www.fotmob.com/en-GB/matches/cuba-vs-cayman-islands/jtysqyh,"Cuba-Cayman Islands, WCQCA 11 Jun 2024: not played after the Cayman Islands withdrew from travelling, awarded 3-0"
+-1209259,0,3,true,,not_played,,,,,official,https://www.uefa.com/uefaconferenceleague/match/2041126--dnipro-1-vs-puskas-akademia/ https://infostart.hu/sport/2024/07/23/konferencia-liga-meccs-nelkul-jutott-tovabb-a-puskas-akademia,"Dnipro-1-Puskas Akademia, UECL 25 Jul 2024: not played after UEFA excluded Dnipro-1, awarded 0-3"
+-1209260,3,0,true,,not_played,,,,,official,https://www.uefa.com/uefaconferenceleague/match/2041175--puskas-akademia-vs-dnipro-1/ https://infostart.hu/sport/2024/07/23/konferencia-liga-meccs-nelkul-jutott-tovabb-a-puskas-akademia,"Puskas Akademia-Dnipro-1, UECL 1 Aug 2024: not played after UEFA excluded Dnipro-1, awarded 3-0"
+-649425,0,0,true,1040,not_played,,,,,match_reports,https://www.alwihdainfo.com/football-la-caf-suspend-le-club-tchadien-gazelle-fc-et-lui-inflige-une-amende-a99846/ https://nannews.ng/caf-champions-league-how-16-teams-qualified-for-group-stage/,"Gazelle-Zamalek, CAF CL 2020-21 first round 1st leg 23 Dec 2020 (fixtured in Cairo): not played, Gazelle did not travel after a Chad ministry-federation dispute; CAF disqualified Gazelle (USD 5,000 fine, banned from 2021 and 2022 CAF club competitions); Zamalek through on walkover, no score set"
+-649442,0,0,true,12423,not_played,,,,,match_reports,https://libyaobserver.ly/sports/al-ahly-benghazi-qualifies-32-round-african-champions-league https://rsssf.org/tablesa/afcup2021.html,"Mekelle 70 Enderta-Al Ahli Benghazi, CAF CL 2020-21 preliminary round 2nd leg (provider date 5 Dec 2020): not played; Mekelle withdrew before the 1st leg (28 Nov, Cairo) citing the Tigray war and did not show; Al Ahli Benghazi through on walkover, no score set (RSSSF: w/o); some aggregators show 3-0 but no official score found"
+-844614,0,0,true,173,not_played,,,,,official,https://www.uefa.com/uefaeuropaleague/news/0272-14876ce2b5c2-4003fb32df94-1000--uefa-europa-league-round-of-16-draw/,"RB Leipzig-Spartak Moscow, UEL round of 16 1st leg 10 Mar 2022: not played, Spartak removed after UEFA suspended all Russian clubs (28 Feb 2022); UEFA: Leipzig qualify directly for the quarter-finals, no score set"
+-874845,5,0,true,,abandoned,3,1,,,match_reports,https://sporza.be/nl/matches/voetbal/jupiler-pro-league/2022-2023/regulier/14/standard-anderlecht-over-en-out-voor-mazzu-forfaitnederlaag-voor-anderlecht-na-vroegtijdig-beeindigde-treurmars~1655899689031/ https://bx1.be/?p=608099,"Standard Liege-Anderlecht, Pro League matchday 14, 23 Oct 2022: abandoned around the hour (bx1: 63') after Anderlecht fans threw fireworks twice, Standard leading 3-1; goals Verschaeren 2' (A), Raskin 20' (S, minute per ESPN), Fossey 27' (S), Zinckernagel 56' (S); Belgian FA disciplinary council set a 5-0 forfeit defeat for Anderlecht"
+-1098362,0,0,true,13978,not_played,,,,,match_reports,https://www.wakatsera.com/coup-detat-au-niger-les-clubs-nigeriens-declarent-forfait-aux-competitions-africaines/ https://www.fotmob.com/en-GB/matches/douanes-vs-gnn/1ex0ot01s,"AS GNN (Niger)-AS Douanes (Burkina Faso), CAF CL 2023-24 1st preliminary round 1st leg (provider date 25 Aug 2023): not played; Niger federation withdrew AS GNN on 23 Aug 2023 citing ECOWAS sanctions after the coup; Douanes through on walkover, no score set (FotMob shows the tie as an awarded win, return leg dated 1 Sep)"
+-1100349,0,3,true,,not_played,,,,,match_reports,https://www.koreajoongangdaily.com/sports/north-korea-lose-world-cup-qualifier-by-forfeit-after-refusing-to-host-japan/12243103 https://www.koreatimes.co.kr/amp/sports/20240330/japan-advances-in-world-cup-qualifying-with-forfeit-win-over-north-korea,"North Korea-Japan, WC 2026 AFC qualifying round 2 Group B, 26 Mar 2024 (Pyongyang): not played, North Korea called it off five days before and no neutral venue was agreed; FIFA declared it forfeited, 0-3 to Japan"
+-1125896,3,0,true,,played,0,1,,,official,https://www.inside.fifa.com/fr/media-releases/la-commission-de-discipline-de-la-fifa-sanctionne-la-federation-equato https://www.afrik-foot.com/coupe-du-monde-2026-la-guinee-equatoriale-fifa-defaite-tapis-vert-nsue-suspendu,"Liberia-Equatorial Guinea, WC 2026 CAF qualifying Group H, 20 Nov 2023: played, Equatorial Guinea won 1-0 on the pitch (Emilio Nsue 9', minute per FIFA match record); FIFA Disciplinary Committee (24 May 2024) ruled Nsue ineligible and declared it forfeited 3-0 to Liberia"
+-1125960,0,3,true,,played,2,0,,,official,https://inside.fifa.com/legal/judicial-bodies/news/disciplinary-committee-sanctions-south-african-football-association https://api.fifa.com/api/v3/live/football/520/288282/288289/400019682?language=en,"South Africa-Lesotho, WC 2026 CAF qualifying Group C, 21 Mar 2025 (Polokwane): played, South Africa won 2-0 on the pitch (Relebohile Mofokeng 60', Jayden Adams 64'); FIFA Disciplinary Committee (29 Sep 2025) ruled South Africa fielded ineligible Teboho Mokoena and declared it forfeited 0-3 to Lesotho"
+-1125993,0,3,true,,not_played,,,,,official,https://api.fifa.com/api/v3/calendar/matches?idSeason=288282&idStage=288289&count=500&language=en https://www.zambiamonitor.com/?p=64807,"Congo-Zambia, WC 2026 CAF qualifying Group E, scheduled 25 Mar 2025 in Brazzaville per FIFA (provider date 22 Mar): not played, Congo suspended by FIFA from 6 Feb 2025 for government interference; FIFA awarded 3-0 to Zambia (FIFA match id 400020013)"
+-1239851,0,0,true,8060,not_played,,,,,match_reports,https://oubanguimedias.com/2024/08/26/centrafrique-foot-red-star-paie-t-il-le-prix-du-pilotage-a-vue-du-foot-national/ https://malibook.net/2024/08/24/ligue-des-champions/,"Djoliba-Red Star de Bangui (Central African Republic), CAF Champions League 2024-25 1st preliminary round 2nd leg, scheduled 25 Aug 2024 in Bamako: CONFIRMED not played, Red Star forfeited the return leg for lack of money (Central African federation note to CAF dated 24 Aug 2024), first leg 0-0 in Douala, Djoliba went through (Oubangui Medias 26 Aug 2024; Malibook 24 Aug 2024). UNRESOLVED: whether CAF recorded a score; no CAF record found (CAF archive pages cover only group and knockout stages), the two reports name no score, and the aggregators disagree (Sofascore awarded 3-0, FotMob awarded win shown 0-0); official score left empty for that reason, not because no score was set. Provider names the away team wrongly as Red Star FC 93 No source states a score; the provider's is kept."
+-1388000,0,0,true,,abandoned,0,0,,,official,https://ligue1.com/fr/articles/l1_article_5189- https://ligue1.com/fr/articles/l1_article_5119-,"Nantes-Toulouse, Ligue 1 matchday 34, 17 May 2026: abandoned at 0-0 shortly after 20' when Nantes fans lit flares and invaded the pitch, not resumed on the prefect's decision; LFP disciplinary commission (28 May 2026) ratified the 0-0 score at the stoppage; no goals"
+-1535287,0,3,true,,abandoned,0,0,,,match_reports,https://www.beinsports.com/en-us/soccer/conmebol-libertadores/articles/conmebol-punish-dim-after-flamengo-match-chaos-2026-05-21 https://www.espn.com/soccer/commentary/_/gameId/401865517,"Independiente Medellin-Flamengo, Libertadores Group A matchday 4, 7 May 2026 local (provider 8 May UTC): abandoned at 0-0 in the first five minutes after home fans threw fireworks and objects and tried to invade the pitch; CONMEBOL awarded 3-0 to Flamengo; no goals"
+-649426,0,0,true,1040,not_played,,,,,match_reports,https://www.btolat.com/news/226472 https://thesun.ng/2020-21-caf-champions-league-all-16-qualifiers-for-group-stage-emerge/,"Zamalek-Gazelle, CAF Champions League 2020-21 first round, scheduled 2nd leg 5 Jan 2021 (both legs set for Cairo): not played; Gazelle (Chad) never arrived in Cairo after a dispute between Chad's sports ministry and its federation, CAF deemed them withdrawn and sent Zamalek to the group stage (CAF letter to Zamalek 21 Dec 2020); no score reported, provider's 0-0 is not an official result"
+-649454,0,0,true,15566,not_played,,,,,match_reports,https://newscentraltv.com/?p=44835 https://rsssf.org/tablesa/afcup2021.html,"GR/SIAF (Garde Republicaine, Djibouti)-Gazelle, CAF Champions League 2020-21 preliminary round, return leg set for Djibouti 4 Dec 2020: not played; cash-strapped GR/SIAF failed to travel to N'Djamena (RSSSF: no-show for the 29 Nov first leg) and Gazelle went through on walkover without the return leg; no score reported, provider's 0-0 is not an official result; RSSSF is the one stats aggregator"
+-844615,0,0,true,173,not_played,,,,,official,https://editorial.uefa.com/resources/0273-148f20d27980-23a90d5c0d62-1000/20220228_circular_2022_10_en.pdf,"Spartak Moscow-RB Leipzig, UEL 2021-22 round of 16 2nd leg 17 Mar 2022: not played; UEFA Executive Committee suspended Russian clubs on 28 Feb 2022 and declared Leipzig automatically qualified for the quarter-finals; no score set, provider's 0-0 is not an official result"
+-874880,0,5,true,,abandoned,1,0,,,match_reports,https://brf.be/sport/1709313 https://sporza.be/nl/2023/04/11/charleroi-kv-mechelen-wordt-niet-herspeeld-kvm-krijgt-de-3-punt~1681216637016,"Charleroi-KV Mechelen, Belgian Pro League 2022-23 matchday 17, 12 Nov 2022: abandoned around the 67th minute (reports vary 67-70) after home fans threw flares onto the pitch, Charleroi leading 1-0 (Nadhir Benbouali 52'); Pro League first gave Mechelen a forfeit win, the Disciplinary Council then ordered a replay (Mar 2023), and the Belgian sports arbitration court (BAS/CBAS) ruled on 11 Apr 2023: no replay, 0-5 forfeit defeat for Charleroi"
+-1098395,3,0,true,,not_played,,,,,match_reports,https://www.radiotamazuj.org/en/news/article/salaam-fc-bor-withdraw-from-caf-champions-league-over-financing https://cecafaonline.com/al-merreikh-young-africans-apr-qualify-for-next-stage-of-caf-champions-league/,"Al Hilal Omdurman-Salaam FC Bor (South Sudan), CAF Champions League 2023-24 1st preliminary round 2nd leg, scheduled 26 Aug 2023: CONFIRMED not played, Salaam FC Bor withdrew because it could not pay to travel to Morocco, where the tie was to be played, and Al Hilal went through (Radio Tamazuj 21 Aug 2023; CECAFA 27 Aug 2023: Al Hilal through on a walkover). UNRESOLVED: whether CAF set a 3-0 score; neither report gives a score, no CAF record found, only aggregators show 3-0 (FotMob awarded win 3-0, the-sports.org 3-0); official score left empty for that reason. CECAFA and the provider call the club Wau Salaam, Radio Tamazuj and CECAFA's June 2023 entry article call it Salaam FC Bor No source states a score; the provider's is kept."
+-1125867,0,3,true,,played,1,0,,,official,https://inside.fifa.com/legal/media-releases/fifa-disciplinary-committee-sanctions-the-equatorial-guinean-football-association https://api.fifa.com/api/v3/live/football/520/288282/288289/400017619?language=en,"Equatorial Guinea-Namibia, World Cup 2026 qualifying Africa matchday 1, 15 Nov 2023: played, Equatorial Guinea won 1-0 on the pitch (Emilio Nsue 67'); FIFA Disciplinary Committee (24 May 2024) declared it lost by forfeit 0-3 because Nsue was ineligible"
+-1125913,0,3,true,,not_played,,,,,official,https://api.fifa.com/api/v3/live/football/520/288282/288289/400018187?language=en https://es.besoccer.com/noticia/congo-no-se-presento-ante-niger-por-problemas-diplomaticos-1318641,"Congo-Niger, World Cup 2026 qualifying Africa matchday 3, 6 Jun 2024: not played; Congo did not turn up for their own home tie (FIFA record: venue Stade des Martyrs, Kinshasa, no line-ups, no goals) and Niger were awarded a 3-0 forfeit win; BeSoccer's account of the venue and reason is muddled"
+-1125967,3,0,true,,not_played,,,,,official,https://api.fifa.com/api/v3/calendar/matches?idCompetition=520&idSeason=288282&from=2025-03-20T00:00:00Z&to=2025-03-22T00:00:00Z&count=100&language=en https://digitalhub.fifa.com/m/49a18836a3532246/original/Circular-1922_Suspension-of-the-Congolese-Football-Association-FECOFOOT.pdf,"Tanzania-Congo, World Cup 2026 qualifying Africa matchday 5, March 2025: not played; FIFA suspended the Congolese federation (FECOFOOT) from 6 Feb to 14 May 2025, barring its teams from international competition; FIFA records Tanzania 3-0 (FIFA's record dates it 21 Mar 2025, provider 19 Mar)"
+-1126084,3,0,true,,not_played,,,,,official,https://api.fifa.com/api/v3/live/football/520/288282/288289/400021074?language=en https://africasoccer.com/equatorial-guinea-reappoints-coach-juan-micha-obiang-after-suspension/,"Malawi-Equatorial Guinea, World Cup 2026 qualifying Africa matchday 9, 9 Oct 2025: not played; Equatorial Guinea did not travel to Malawi (players refused over poor travel arrangements) and forfeited; FIFA records Malawi 3-0, no goals"
+-1361880,0,3,true,,abandoned,0,0,,,match_reports,https://www.gazetaesportiva.com/times/fortaleza/por-invasao-de-campo-jogo-entre-fortaleza-e-colo-colo-na-libertadores-e-cancelado/ https://mais.opovo.com.br/jornal/esportes/2025/04/11/partida-entre-colo-colo-e-fortaleza-e-cancelada-apos-invasao-e-mortes-fora-do-estadio.html,"Colo-Colo-Fortaleza, Copa Libertadores 2025 group stage matchday 2, 10 Apr 2025 (Santiago): stopped when home fans invaded the pitch, score 0-0 (Gazeta Esportiva: 0-0, 24 min into the second half; O Povo: 0-0); reports give the stoppage minute as 68 to 72; CONMEBOL then called the match off; on-pitch score from the two Brazilian reports; the 0-3 to Fortaleza is the CONMEBOL Disciplinary Unit decision published 30 Apr 2025 (https://www.conmebol.com/unidaddisciplinaria/multa-y-advertencia-al-club-social-y-deportivo-colo-colo-11/)"
+-1508003,0,3,true,,played,1,0,,,official,https://www.cafonline.com/news/caf-appeal-board-media-statement/ https://www.espn.com.ar/futbol/nota/_/id/16197904/marruecos-vs-senegal-final-copa-africana-de-naciones-equipo-fecha-hora-tv-en-vivo,"Senegal-Morocco, AFCON 2025 final, 18 Jan 2026 (Rabat): played to the end, Senegal won 1-0 after extra time (Pape Gueye, about 3 minutes into extra time); Senegal players had briefly walked off in protest at a stoppage-time penalty to Morocco, which Brahim Diaz then missed; CAF Appeal Board (17 Mar 2026) declared Senegal to have forfeited (AFCON regulations Art. 82 and 84), result 0-3 to Morocco; Senegal's appeal to CAS registered 25 Mar 2026, hearing set, no CAS award in CAS media releases as of 30 Sep 2026"
+-78693,1,0,false,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2025440,"Astana-APOEL, UEL play-off 2nd leg 30 Aug 2018: 1-0 after extra time (Pedro Henrique pen 16'), 1-1 on aggregate, Astana won 2-1 on penalties; stored 2-0 is wrong"
+-78910,1,0,false,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2024729,"Riga-CSKA Sofia, UEL 1st qualifying round 2nd leg 19 Jul 2018: 1-0 after extra time (Antonijs Cernomordijs 44'), 1-1 on aggregate, CSKA Sofia won 5-3 on penalties; stored 2-0 is wrong"
+-78980,1,1,false,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2024542,"St Joseph's-B36 Torshavn, UEL preliminary round 2nd leg 5 Jul 2018: 1-1 after extra time (Cieslewicz pen 14' for B36, Jose Luis Otero 88' for St Joseph's), 2-2 on aggregate, B36 won 4-2 on penalties; stored 2-2 is the aggregate"
+-112252,1,1,false,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2026928,"Chelsea-Eintracht Frankfurt, UEL semi-final 2nd leg 9 May 2019: 1-1 after extra time (Loftus-Cheek 28', Jovic 49'), 2-2 on aggregate, Chelsea won 4-3 on penalties; stored 2-2 is the aggregate"
+-158976,1,1,false,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2026955 https://africa.espn.com/football/match/_/gameId/543718,"Sutjeska-Slovan Bratislava, UCL 1st qualifying round 2nd leg 17 Jul 2019: 1-1 after extra time (stored 2-2 is the aggregate), Sutjeska won 3-2 on penalties. UEFA match data and ESPN agree on both goals"
+-232975,1,1,false,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2027006 https://thedailyherald.sx/sport/international-sports/ajax-red-star-through-as-celtic-and-porto-crash-out,"FC Copenhagen-Crvena Zvezda, UCL 3rd qualifying round 2nd leg 13 Aug 2019: 1-1 after extra time (stored 2-2 is the aggregate), Crvena Zvezda won 7-6 on penalties. Reuters (Daily Herald) names the same scorers"
+-253614,3,2,false,,,,,,,official,https://assets.the-afc.com/migration/a/f/afc-champions-league-quarter-finals-official-programme https://news.cgtn.com/news/2019-06-25/AFC-Champions-League-Guangzhou-Evergrande-seals-quarter-final-berth-HOL4LrOY6s/share_amp.html,"Shandong Luneng-Guangzhou Evergrande, AFC CL round of 16 2nd leg 25 Jun 2019: 3-2 after extra time (2-1 after 90'), 4-4 on aggregate, Guangzhou won 6-5 on penalties. AFC quarter-final official programme (PDF, too large for WebFetch, read via download and text extraction) lists Zhou Haibin 62, Fellaini 70, Liu Junshuai 93; Paulinho 13, 103. CGTN, Reuters (sbs.com.au) and ESPN name the same five scorers"
+-253618,1,1,false,,,,,,,official,https://www.the-afc.com/en/club/afc_champions_league/news/cool_shanghai_sipg_seal_quarter-final_berth.html https://english.stadiumastro.com/node/224958,"Jeonbuk Hyundai Motors-Shanghai SIPG, AFC CL round of 16 2nd leg 26 Jun 2019: 1-1 after extra time (stored 2-2 is the aggregate), SIPG won 5-3 on penalties. AFC report names Kim Shin-wook and Hulk; Stadium Astro and the AFC quarter-final official programme give 27' and 80'"
+-253736,1,1,false,,,,,,,match_reports,https://www.offside.hk/?p=13559 https://www.fotmob.com/matches/kitchee-vs-perak/p2o65ol,"Perak-Kitchee, AFC CL preliminary stage 2 12 Feb 2019: 1-1 after extra time (AFC report), Perak won 6-5 on penalties. Scorers agree in all sources (Wander Luiz for Perak, Li Ngai Hoi for Kitchee); minutes do not: offside.hk and FotMob 14' and 88', NST 13' and 86', Sinar Harian 14' and 85'. AFC report gives the score but no scorers"
+-253755,0,3,false,,,,,,,match_reports,https://www.koreajoongangdaily.com/sports/suwon-wins-korean-derby-to-reach-acl-semis/10388127 https://www.omanobserver.om/ampArticle/47812,"Suwon Bluewings-Jeonbuk Motors, AFC CL quarter-final 2nd leg 19 Sep 2018 at Suwon World Cup Stadium: 0-3 after extra time (Adriano 11', Choi Bo-kyung 51', Kim Shin-wook 71', all Jeonbuk), 3-3 on aggregate, Suwon won 4-2 on penalties; stored 0-6 is wrong. Inside World Football names the same scorers; AFC report names Adriano 11' only"
+-253891,5,1,false,,,,,,,official,https://www.the-afc.com/en/club/afc_champions_league/news/afc_champions_league_quarter-finals_second-leg_shanghai_edge_gutsy_guangzhou_on_penalties.html https://www.espn.co.uk/football/report/_/gameId/479546,"Guangzhou Evergrande-Shanghai SIPG, AFC CL quarter-final 2nd leg 12 Sep 2017: 5-1 after extra time (Alan 21', 35'; Ricardo Goulart 83', 90+1', 118' pen; Hulk 110' for SIPG), 5-5 on aggregate, SIPG won 5-4 on penalties; stored 9-1 is wrong"
+-254009,1,1,false,,,,,,,match_reports,https://www.spotvnews.co.kr/news/articleView.html?idxno=110070 https://www.hankookilbo.com/news/article/201702072143867935,"Ulsan Hyundai-Kitchee, AFC CL play-off 7 Feb 2017 (single match, Ulsan Munsu): 1-1 after extra time (Kim Sung-hwan first-half added time, Kim Bong-jin 47'), Ulsan won 4-3 on penalties; stored 2-2 is wrong. AFC results list (the-afc.com Brisbane Roar line-up article) and SCMP agree on 1-1 aet 4-3 pens and SCMP names the same scorers"
+-254048,3,2,false,,,,,,,official,https://www.the-afc.com/en/club/afc_champions_league/news/acl_rd16_-_2nd_leg_fc_seoul_3-2_urawa_reds_3-3_agg_7-6_pens.html https://nocutnews.co.kr/news/4598754,"FC Seoul-Urawa Red Diamonds, AFC CL round of 16 2nd leg 25 May 2016: 3-2 after extra time (Damjanovic 29', Adriano 94', Lee Tadanari 112' and 115', Go Yo-han 120+2'), 3-3 on aggregate, Seoul won 7-6 on penalties; stored 4-2 is wrong. J.League report (jleague.jp/news/article/5942) names the same scorers"
+-254155,2,2,false,,,,,,,match_reports,https://www.khaleejtimes.com/sport/local/al-jazira-advance-in-acl https://www.espn.co.cr/futbol/partido/_/juegoId/443052/al-sadd-al-jazira,"Al Jazira-Al Sadd, AFC CL play-off 9 Feb 2016 (Mohammed bin Zayed Stadium): 2-2 after extra time (Sanhaji 22' and 88' for Al Sadd, Kenwyne Jones 45' and Ali Mabkhout 65' for Al Jazira), Al Jazira won 5-4 on penalties; stored 4-4 is wrong. QFA and QSL reports name the same scorers but give 23' and 66'"
+-349900,2,1,false,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2021928 https://www.sportsmole.co.uk/football/europa-league-qualifying/skenderbeu-korce-vs-mlada-boleslav_game_64811.html,"Skenderbeu-Mlada Boleslav, UEL 3rd qualifying round 2nd leg 3 Aug 2017: 2-1 after extra time (no extra-time goals), 3-3 on aggregate, Skenderbeu won 4-2 on penalties (stored 4-2 is the shoot-out). Sports Mole gives the same scorers and minutes"
+-349996,2,1,false,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2021866,"FK Trakai (UEFA: Riteriai)-IFK Norrkoping, UEL 2nd qualifying round 2nd leg 20 Jul 2017: 2-1 after extra time, 3-3 on aggregate, Trakai won 5-3 on penalties"
+-350062,2,1,false,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2021789 https://n1info.rs/sport-klub/fudbal/a281476-LE-Penali-kobni-za-Sarajevo/,"Sarajevo-Zaria Balti, UEL 1st qualifying round 2nd leg 6 Jul 2017: 2-1 after extra time (UEFA and N1 agree), Zaria Balti won 6-5 on penalties. Scorer of the 60' goal for Zaria disputed: UEFA match data records a Marko Mihojevic (Sarajevo) own goal; N1 (Zagniailov) and the provider (S. Zagynaylov, id 76495) credit Zaria's Serhiy Zagynailov. Hebibovic 13' and Kadusic 35' pen (Sarajevo) are undisputed"
+-368830,2,1,false,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2028140 https://en.paperjam.lu/article/delano_football-f91-qualify-again,"F91 Dudelange-Ararat-Armenia, UEL play-off 2nd leg 29 Aug 2019: 2-1 after extra time, 3-3 on aggregate, Dudelange won 5-4 on penalties. Paperjam names the same scorers"
+-368990,1,0,false,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2027691 https://www.croatiaweek.com/?p=80473,"Osijek-CSKA Sofia, UEL 2nd qualifying round 2nd leg 1 Aug 2019: 1-0 after extra time, 1-1 on aggregate, CSKA Sofia won 4-3 on penalties. Croatia Week names the same scorer"
+-369088,2,0,false,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2027606,"Spartak Trnava-Radnik Bijeljina, UEL 1st qualifying round 2nd leg 18 Jul 2019: 2-0 after extra time (Sobczyk 10', Mihalek 87'), 2-2 on aggregate, Trnava won 3-2 on penalties; stored 4-0 is wrong"
+-1451305,2,2,false,,,,,4,5,match_reports,https://www.sctfc.com/articles/match-report-abbey-hulton-united-2-2p-sutton-coldfield-town-fc https://www.footballwebpages.co.uk/abbey-hulton-united https://fchd.info/ABBEYHU.HTM,"Abbey Hulton-Sutton Coldfield Town, FAC 1 Sep 2025: 2-2, 4-5 on penalties"
+-1469180,1,1,false,,,,,5,3,match_reports,https://www.banburyunitedfc.co.uk/teams/24168/fixtures-results?season=93391 https://lichfieldlive.co.uk/2025/09/17/shootout-disappointment-for-chasetown-as-they-exit-the-fa-cup/,"Banbury United-Chasetown, FAC 16 Sep 2025: 1-1, 5-3 on penalties"
+-1469185,1,1,false,,,,,5,3,match_reports,https://frometownfc.com/2025/09/19/gallery-frome-town-fc-1p-1-shaftesbury-fc-fa-cup/ https://www.frometimes.co.uk/frome-hold-nerve-in-penalty-shoot-out-to-clinch-fa-cup-win/,"Frome Town-Shaftesbury Town, FAC 17 Sep 2025: 1-1, 5-3 on penalties"
+-1469758,1,0,false,,,,,4,2,official,https://www.cafonline.com/caf-champions-league/news/fixtures-and-results-of-the-second-leg-of-first-preliminary-round-of-202526-totalenergies-caf-champions-league/,"Nsingizini Hotspurs-Simba Bhora, CAFCL 28 Sep 2025: 1-0, 1-1 on aggregate, 4-2 on penalties"
+-1485811,0,0,false,,,,,5,3,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Avranches-Gobelins, CDF 15 Nov 2025: 0-0, 5-3 on penalties"
+-1485828,0,0,false,,,,,4,3,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Vendée Fontenay-Chamalières, CDF 15 Nov 2025: 0-0, 4-3 on penalties"
+-1486227,0,0,false,,,,,4,3,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Seyssinet-Pariset-Aubagne, CDF 15 Nov 2025: 0-0, 4-3 on penalties"
+-1485837,1,1,false,,,,,4,2,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Steenvoorde-Chambly Thelle FC, CDF 15 Nov 2025: 1-1, 4-2 on penalties"
+-1485835,0,0,false,,,,,2,4,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Sablé-Saint-Malo, CDF 15 Nov 2025: 0-0, 2-4 on penalties"
+-1485830,2,2,false,,,,,7,6,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html https://www.lavoixdunord.fr/1646771/article/2025-11-16/coupe-de-france-croix-encore-au-bout-du-suspense,"Croix Football IC-Racing Colombes 92, CDF 15 Nov 2025: 2-2, 7-6 on penalties"
+-1485883,0,0,false,,,,,5,4,official,https://www.fff.fr/article/15570-les-resultats-des-clubs-ultramarins.html,"Espoir Ste Luce-Eveil, CDF 15 Nov 2025: 0-0, 5-4 on penalties"
+-1485817,2,2,false,,,,,5,6,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html https://www.macommune.info/coupe-de-france-sochaux-lemporte-finalement-aux-tirs-au-but-a-pontarlier/,"Pontarlier-Sochaux, CDF 15 Nov 2025: 2-2, 5-6 on penalties"
+-1485832,1,1,false,,,,,5,6,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Loon-Plage-Stade Béthunois, CDF 15 Nov 2025: 1-1, 5-6 on penalties"
+-1485874,1,1,false,,,,,3,4,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Villars-l'Isle-Sarre Union, CDF 15 Nov 2025: 1-1, 3-4 on penalties"
+-1485818,1,1,false,,,,,3,4,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Andrézieux-Hauts Lyonnais, CDF 15 Nov 2025: 1-1, 3-4 on penalties"
+-1485823,2,2,false,,,,,5,4,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"APM Metz-Fleury 91, CDF 15 Nov 2025: 2-2, 5-4 on penalties"
+-1485857,1,1,false,,,,,2,4,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Saint-Meziery-Périgny, CDF 16 Nov 2025: 1-1, 2-4 on penalties"
+-1485888,1,1,false,,,,,4,5,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Etoile Bobigny-Villeneuve-la-Garenne, CDF 16 Nov 2025: 1-1, 4-5 on penalties"
+-1485896,1,1,false,,,,,7,8,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Pen Hir-Les Sables-d'Olonne, CDF 16 Nov 2025: 1-1, 7-8 on penalties"
+-1485890,4,4,false,,,,,3,4,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Nord Lozère-Ecotay Moingt, CDF 16 Nov 2025: 4-4, 3-4 on penalties"
+-1485864,1,1,false,,,,,3,4,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Vitré-Plouvorn, CDF 16 Nov 2025: 1-1, 3-4 on penalties"
+-1485893,1,1,false,,,,,2,3,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Saint-Brice Courcelles-Bogny, CDF 16 Nov 2025: 1-1, 2-3 on penalties"
+-1485856,0,0,false,,,,,4,2,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Saint-Cyr Collonges-Thonon Évian, CDF 16 Nov 2025: 0-0, 4-2 on penalties"
+-1485894,2,2,false,,,,,2,3,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Wittenheim-Freyming, CDF 16 Nov 2025: 2-2, 2-3 on penalties"
+-1485889,0,0,false,,,,,2,4,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Mauguio Carnon-Selongey, CDF 16 Nov 2025: 0-0, 2-4 on penalties"
+-1486811,2,2,false,,,,,4,1,official,https://www.fff.fr/article/15845-tout-sur-le-8e-tour.html,"Raon l'Etape-Mulhouse, CDF 29 Nov 2025: 2-2, 4-1 on penalties"
+-1486822,0,0,false,,,,,20,21,official,https://www.fff.fr/article/15845-tout-sur-le-8e-tour.html,"Steenvoorde-Stade Béthunois, CDF 29 Nov 2025: 0-0, 20-21 on penalties"
+-1486814,0,0,false,,,,,5,4,official,https://www.fff.fr/article/15845-tout-sur-le-8e-tour.html,"Saint-Cyr Collonges-Rhone-Vallee, CDF 30 Nov 2025: 0-0, 5-4 on penalties"
+-1640766,1,1,false,,,,,4,3,match_reports,https://wsmafc.co.uk/match-highlights-wimborne-town-1-1-wsm-afc-4-3-on-pens/ https://www.footballwebpages.co.uk/fa-cup/20260922,"Wimborne Town-Weston-super-Mare, FAC 22 Sep 2026: 1-1, 4-3 on penalties"
+-1647959,2,2,false,,,,,0,3,match_reports,https://news.footeo.com/2026/11/13/coupe-de-france-un-premier-club-de-ligue-2-elimine-une-ligue-3-a-tremble-17665 https://www.sportclub-reims.fr/2026/11/reims-neuvillette-sarrete-au-7e-tour-de-coupe-de-france-face-a-valenciennes-aux-tirs-au-but/,"La Neuvillette-Valenciennes, CDF 13 Nov 2026: 2-2, 0-3 on penalties"
+-1647930,3,3,false,,,,,3,4,official,https://epreuves.fff.fr/competition/match/81005209-st-bethunois-a-s-nancy-lorraine https://news.footeo.com/2026/11/14/coupe-de-france-les-resultats-complets-hecatombe-en-ligue-2-17753,"Stade Béthunois-Nancy, CDF 14 Nov 2026: 3-3, 3-4 on penalties"
+-1647931,2,2,false,,,,,3,5,match_reports,https://news.footeo.com/2026/11/14/coupe-de-france-les-resultats-complets-hecatombe-en-ligue-2-17753 https://www.433foot.fr/resultats-et-programme-du-7eme-tour-de-la-coupe-de-france-avec-les-exploits-de-st-ouen-laumone-et-lannions-n2/,"Boulay-Sochaux, CDF 14 Nov 2026: 2-2, 3-5 on penalties"
+-1647932,3,3,false,,,,,1,3,match_reports,https://news.footeo.com/2026/11/14/coupe-de-france-les-resultats-complets-hecatombe-en-ligue-2-17753 https://www.433foot.fr/resultats-et-programme-du-7eme-tour-de-la-coupe-de-france-avec-les-exploits-de-st-ouen-laumone-et-lannions-n2/,"Boulazac-Anglet, CDF 14 Nov 2026: 3-3, 1-3 on penalties"
+-1647944,2,2,false,,,,,3,4,official,https://epreuves.fff.fr/competition/match/81006310-fc-claira-saint-laurent-a-s-puissalicon-magalas https://www.433foot.fr/resultats-et-programme-du-7eme-tour-de-la-coupe-de-france-avec-les-exploits-de-st-ouen-laumone-et-lannions-n2/,"Claira Saint-Laurent-Puissalicon Magalas, CDF 14 Nov 2026: 2-2, 3-4 on penalties"
+-1647945,0,0,false,,,,,3,4,match_reports,https://news.footeo.com/2026/11/14/coupe-de-france-les-resultats-complets-hecatombe-en-ligue-2-17753 https://www.433foot.fr/resultats-et-programme-du-7eme-tour-de-la-coupe-de-france-avec-les-exploits-de-st-ouen-laumone-et-lannions-n2/,"Saint-Brieuc-Rouen, CDF 14 Nov 2026: 0-0, 3-4 on penalties"
+-1647951,2,2,false,,,,,1,4,match_reports,https://news.footeo.com/2026/11/14/coupe-de-france-les-resultats-complets-hecatombe-en-ligue-2-17753 https://www.433foot.fr/resultats-et-programme-du-7eme-tour-de-la-coupe-de-france-avec-les-exploits-de-st-ouen-laumone-et-lannions-n2/,"Cournon-Chassieu Décines, CDF 14 Nov 2026: 2-2, 1-4 on penalties"
+-1647960,0,0,false,,,,,4,3,match_reports,https://news.footeo.com/2026/11/14/coupe-de-france-les-resultats-complets-hecatombe-en-ligue-2-17753 https://www.433foot.fr/resultats-et-programme-du-7eme-tour-de-la-coupe-de-france-avec-les-exploits-de-st-ouen-laumone-et-lannions-n2/,"Lannion-Guingamp, CDF 14 Nov 2026: 0-0, 4-3 on penalties"
+-1647978,2,2,false,,,,,2,3,match_reports,https://news.footeo.com/2026/11/14/coupe-de-france-les-resultats-complets-hecatombe-en-ligue-2-17753 https://www.433foot.fr/resultats-et-programme-du-7eme-tour-de-la-coupe-de-france-avec-les-exploits-de-st-ouen-laumone-et-lannions-n2/,"Pontivy-TA Rennes, CDF 14 Nov 2026: 2-2, 2-3 on penalties"
+-1647985,2,2,false,,,,,5,4,match_reports,https://news.footeo.com/2026/11/14/coupe-de-france-les-resultats-complets-hecatombe-en-ligue-2-17753 https://www.433foot.fr/resultats-et-programme-du-7eme-tour-de-la-coupe-de-france-avec-les-exploits-de-st-ouen-laumone-et-lannions-n2/,"Saint-Omer-Vire, CDF 14 Nov 2026: 2-2, 5-4 on penalties"
+-1648006,2,2,false,,,,,3,5,match_reports,https://news.footeo.com/2026/11/14/coupe-de-france-les-resultats-complets-hecatombe-en-ligue-2-17753 https://www.433foot.fr/resultats-et-programme-du-7eme-tour-de-la-coupe-de-france-avec-les-exploits-de-st-ouen-laumone-et-lannions-n2/,"Vesoul-Fleury, CDF 14 Nov 2026: 2-2, 3-5 on penalties"
++fixture_id,goals_home,goals_away,awarded,awarded_to_team_id,award_kind,on_pitch_home,on_pitch_away,shootout_home,shootout_away,status_short,source_kind,source,note
++1224099,0,2,true,,played,1,1,,,,official,https://www.dfb.de/news/dfb-bundesgericht-weist-berufung-von-union-berlin-zurueck,"Union Berlin-Bochum, BL1 14 Dec 2024: played 1-1, awarded 0-2"
++93198,0,0,true,80,abandoned,0,0,,,,match_reports,https://www.corsenetinfos.corsica/Commission-de-discipline-de-la-LFP-Match-perdu-pour-le-Sporting-face-a-Lyon-et-trois-matches-a-huis-clos-sur-terrain_a27164.html https://www.espn.com/soccer/story/_/id/37521073/bastia-forfeit-abandoned-lyon-game-lfp-commission-says https://worldsoccertalk.com/2017/04/16/match-abandoned-after-bastia-fans-attack-lyon-players/,"Bastia-Lyon, L1 16 Apr 2017: abandoned at half-time at 0-0, lost by Bastia with no score set"
++21650,0,3,true,,played,2,1,,,,official,https://www.figc.it/it/federazione/news/corte-sportiva-d-appello-respinto-il-ricorso-del-sassuolo-confermato-lo-0-3-con-il-pescara/,"Sassuolo-Pescara, SA 28 Aug 2016: played 2-1, awarded 0-3"
++1252618,0,3,true,,played,2,1,,,,match_reports,https://worldsoccertalk.com/news/cristiano-ronaldo-gets-major-boost-from-spl-as-al-nassrs-afc-champions-league-hopes-reignite/ https://www.besoccer.com/new/ronaldo-s-al-nassr-reap-rewards-from-ineligible-player-scandal-1360303,"Al Orubah-Al Nassr, SPL 28 Feb 2025: played 2-1, awarded 0-3"
++1074761,0,3,true,,abandoned,1,2,,,,official,https://www.tff.org/default.aspx?pageID=246&ftxtID=43023,"Istanbulspor-Trabzonspor, TSL 19 Dec 2023: abandoned at 1-2, awarded 0-3"
++1238054,3,0,true,,abandoned,1,0,,,,official,https://www.tff.org/default.aspx?pageID=246&ftxtID=46746,"Galatasaray-Adana Demirspor, TSL 9 Feb 2025: abandoned at 1-0, awarded 3-0"
++1213268,5,0,true,,abandoned,4,0,,,,official,https://www.proleague.be/fr/informations/le-derby-anversois-se-termine-sur-un-score-de-5-0-le-beerschot-est-condamne-a-une-amende-de-50-000-euro-et-les-statistiques-sont-retenues,"Antwerp-Beerschot, BPL 29 Sep 2024: abandoned at 4-0, awarded 5-0"
++828366,2,0,false,,,,,,,,official,https://www.kleague.com/match.do?year=2022&leagueId=1&gameId=174&meetSeq=1&startTabNum=3,"Seongnam-Ulsan, KL1 4 Sep 2022: played 2-0"
++884568,0,3,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234934 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Gaziantep FK-Trabzonspor, TSL 19 Mar 2023: not played after Gaziantep's withdrawal, awarded 0-3"
++1378959,4,4,false,,,,,,,,match_reports,https://www.zdfheute.de/sport/fussball-dfb-pokal-2025-2026-runde-1-eintracht-braunschweig-vfb-stuttgart-100.html https://www.sport1.de/news/fussball/dfb-pokal/2025/08/vfb-rettet-sich-in-irrem-pokal-krimi-nubel-erst-pechvogel-dann-held,"Eintracht Braunschweig-Stuttgart, DFB-Pokal 26 Aug 2025: 3-3 after 90 minutes, 4-4 after extra time"
++1383553,1,1,false,,,,,,,,match_reports,https://global.espn.com/football/match/_/gameId/741723/levski-sofia-hapoel-beer https://bnrnews.bg/en/post/137461/levski-defeats-israels-football-champions-hapoel-be-er-sheva-in-a-penalty-shootout,"Hapoel Beer Sheva-Levski Sofia, UEL 17 Jul 2025: 0-0 after 90 minutes, 1-1 after extra time"
++1383555,2,1,false,,,,,,,,match_reports,https://www.espn.com/soccer/match/_/gameId/741720 https://www.tanjug.rs/english/sports/178349/partizan-knocked-out-of-europa-league-qualifiers-by-aek-larnaca-after-penalties/vest,"Partizan-AEK Larnaca, UEL 17 Jul 2025: 1-0 after 90 minutes, 2-1 after extra time"
++1463466,2,2,false,,,,,,,,match_reports,https://www.flashscore.de/news/fu-ball-dfb-pokal-im-elfmeterkrimi-st-pauli-wirft-hoffenheim-aus-dem-pokal/W0QS5Op3/ https://ligainsider.de/fc-st-pauli/20/elfer-drama-st-pauli-feiert-sieg-gegen-hoffenheim-404023/,"St. Pauli-Hoffenheim, DFB-Pokal 28 Oct 2025: 1-1 after 90 minutes, 2-2 after extra time"
++1477537,4,0,false,,,,,,,,match_reports,https://alicanteplaza.es/alicanteplaza/deportesalicante/el-enrique-roca-de-murcia-acoge-el-sueno-de-los-garres-ante-un-primera-como-el-elche https://africa.espn.com/football/match/_/gameId/758901/manises-cf-union-deportiva-los-garres,"Los Garres-Manises, Copa del Rey preliminary round 4 Oct 2025: 2-0 after 90 minutes, 4-0 after extra time"
++1480759,2,2,false,,,,,,,,match_reports,https://www.diaridetarragona.com/deportes/243733/cronica-reus-europa-reus-tira-epica-pasa-ronda.html https://www.3cat.cat/esport3/el-sabadell-pateix-pero-simposa-a-sa-pobla-en-el-temps-extra-1-2/noticia/3377642/,"Reus Reddis-Europa, Copa del Rey 29 Oct 2025: 1-1 after 90 minutes, 2-2 after extra time"
++1481723,2,2,false,,,,,,,,match_reports,https://www.newport-county.co.uk/news/highlights-newport-county-2-2-gillingham-4-3-penalties https://www.kentsportsnews.com/newport-county-2-2-gillingham-4-3-pens-01-11-2025,"Newport County-Gillingham, FA Cup 1 Nov 2025: 1-1 after 90 minutes, 2-2 after extra time"
++1485260,1,1,false,,,,,,,,match_reports,https://www.zdfheute.de/sport/fussball-dfb-pokal-achtelfinale-hamburger-sv-holstein-kiel-2025-26-tore-ergebnis-100.html https://www.sport1.de/news/fussball/dfb-pokal/2025/12/viertelfinaltraum-geplatzt-hsv-stolpert-uber-zweitligist-kiel,"Hamburger SV-Holstein Kiel, DFB-Pokal 3 Dec 2025: 0-0 after 90 minutes, 1-1 after extra time"
++1485290,2,2,false,,,,,,,,match_reports,https://global.espn.com/football/match/_/gameId/760639/mansfield-town-accrington-stanley https://www.skysports.com/football/accrington-stanley-vs-mansfield-town/549885,"Accrington Stanley-Mansfield Town, FA Cup 6 Dec 2025: 1-1 after 90 minutes, 2-2 after extra time"
++1486128,1,1,false,,,,,,,,match_reports,https://www.espn.com/soccer/match/_/gameId/761011 https://www.laliga.com/partido/temporada-2025-2026-copa-del-rey-club-atletico-antoniano-villarreal-cf-4,"Antoniano-Villarreal, Copa del Rey 3 Dec 2025: 0-0 after 90 minutes, 1-1 after extra time"
++1486152,1,1,false,,,,,,,,match_reports,https://rccelta.es/en/equipo/actualidad/celta-clings-to-the-cup-from-the-penalty-spot/ https://africa.espn.com/football/match/_/gameId/761021,"Sant Andreu-Celta, Copa del Rey 4 Dec 2025: 0-0 after 90 minutes, 1-1 after extra time"
++1489464,1,1,false,,,,,,,,match_reports,https://www.dfb.de/news/freiburg-bewahrt-im-elfmeterschiessen-die-nerven https://www.sport1.de/news/fussball/dfb-pokal/2026/02/ausgetraumt-freiburg-wirft-hertha-aus-dfb-pokal,"Hertha BSC-Freiburg, DFB-Pokal 10 Feb 2026: 0-0 after 90 minutes, 1-1 after extra time"
++1490808,3,3,false,,,,,,,,match_reports,https://www.skysports.com/football/news/11095/13492886/newcastle-3-3-bournemouth-7-6-pens-aaron-ramsdale-penalty-heroics-send-magpies-through-after-fa-cup-third-round-epic https://www.vavel.com/en/football/2026/01/10/1246897-newcastle-3-3-bournemouth7-6-pens-ramsdale-the-hero-as-newcastle-edge-past-bournemouth-after-fa-cup-classic.amp.html,"Newcastle-Bournemouth, FA Cup 10 Jan 2026: 2-2 after 90 minutes, 3-3 after extra time"
++1490817,2,2,false,,,,,,,,match_reports,https://www.swanseacity.com/news/report-swansea-city-2-west-bromwich-albion-2-5-6-penalties https://www.espn.com/soccer/match/_/gameId/762508,"Swansea-West Brom, FA Cup 11 Jan 2026: 1-1 after 90 minutes, 2-2 after extra time"
++1515538,0,2,false,,,,,,,,match_reports,https://www.espn.com/soccer/match/_/gameId/401858783 https://www.flashscore.com/news/crvena-zvezda-lille-uel-report-2026-02-26/rwBcICoK,"Crvena Zvezda-Lille, UEL 26 Feb 2026: 0-1 after 90 minutes, 0-2 after extra time"
++1537579,2,2,false,,,,,,,,match_reports,https://www.beinsports.com/en-us/soccer/uefa-world-cup-qualifiers/articles/czechia-2-2-denmark-aet-3-1-pens-hojlund-dreyer-and-jensen-misses-decide-shoot-out-2026-03-31 https://www.freemalaysiatoday.com/category/sports/2026/04/01/czechs-beat-denmark-on-penalties-to-book-world-cup-spot,"Czechia-Denmark, WC qualifying play-off final 31 Mar 2026: 1-1 after 90 minutes, 2-2 after extra time"
++1544182,2,2,false,,,,,,,,match_reports,https://www.diariojornada.com.ar/416318/deportes/river_derroto_a_san_lorenzo_en_una_definicion_de_pelicula https://www.elespectador.com/deportes/futbol-mundial/juan-fernando-quintero-salvo-a-river-y-dejo-emotivas-declaraciones-casi-entre-lagrimas-river-vs-san-lorenzo/,"River Plate-San Lorenzo, Argentina Apertura round of 16 10 May 2026: 1-1 after 90 minutes, 2-2 after extra time"
++1546052,1,1,false,,,,,,,,match_reports,https://english.ajax.nl/articles/ajax-beat-fc-utrecht-after-penalty-shootout/ https://nltimes.nl/2026/05/24/ajax-advance-second-qualifying-round-penalty-win-fc-utrecht,"Ajax-Utrecht, Eredivisie play-off final 24 May 2026: 0-0 after 90 minutes, 1-1 after extra time"
++1554439,2,2,false,,,,,,,,match_reports,https://www.sportinglife.com/football/live/231742/yelimay-vs-alashkert/commentary https://www.livefoot.fr/direct/ligue-europa-conference-europe/match-yelimay-semey-vs-alashkert-b5a43491,"Yelimay Semey-Alashkert, UECL 16 Jul 2026: 1-1 after 90 minutes, 2-2 after extra time"
++1556508,1,4,false,,,,,,,,match_reports,https://www.bluewin.ch/en/sport/football/soccer-shock-for-poland-s-champions-this-is-how-embarrassments-happen-li.3546757 https://www.flashscore.co.uk/news/football-champions-league-qualifying-agf-pull-off-miracle-against-lech-poznan/29KCYh5S/,"Lech Poznan-Aarhus, UCL 29 Jul 2026: 0-3 after 90 minutes, 1-4 after extra time"
++1591937,2,2,false,,,,,,,,match_reports,https://balticfootballnews.com/?p=28012 https://www.espn.com/soccer/match/_/gameId/401891861,"Celje-Egnatia, UCL 28 Jul 2026: 1-1 after 90 minutes, 2-2 after extra time"
++1593506,2,1,false,,,,,,,,match_reports,https://www.flashscore.com/news/soccer-conference-league-ilves-keep-conference-league-dream-alive-with-shootout-win-over-stjarnan/GWlmybpn/ https://www.skysports.com/football/ilves-vs-umf-stjarnan/569387,"Ilves-Stjarnan, UECL 30 Jul 2026: 1-0 after 90 minutes, 2-1 after extra time"
++1593509,1,3,false,,,,,,,,match_reports,https://www.sportinglife.com/football/live/231824/koper-vs-nsi-runavik/commentary https://www.espn.com.ec/futbol/partido/_/juegoId/401896202,"Koper-NSI Runavik, UECL 30 Jul 2026: 0-2 after 90 minutes, 1-3 after extra time"
++1593527,4,0,false,,,,,,,,match_reports,https://www.sportinglife.com/football/live/231776/pafos-vs-hajduk-split/commentary https://www.espn.com/soccer/team-stats/_/gameId/401896230,"Pafos-Hajduk Split, UEL 30 Jul 2026: 2-0 after 90 minutes, 4-0 after extra time"
++1607616,2,1,false,,,,,,,,match_reports,https://www.sportinglife.com/football/live/242718/ml-vitebsk-vs-borac-banja-luka/commentary https://nashaniva.com/en/402266,"ML Vitebsk-Borac Banja Luka, UECL 13 Aug 2026: 1-0 after 90 minutes, 2-1 after extra time"
++1623429,2,2,false,,,,,,,,match_reports,https://www.heartsfc.co.uk/blogs/news/match-report-sk-rapid-2-2-hearts-3-4p https://www.irishnews.com/sport/soccer/ten-man-hearts-side-prevail-on-penalties-to-down-rapid-vienna-MKQUCMXFSJIE7C6GJH4JM6P62I/,"Rapid Vienna-Hearts, UECL 26 Aug 2026: 1-1 after 90 minutes, 2-2 after extra time"
++884549,0,3,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234915 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Gaziantep FK-Galatasaray, TSL 5 Mar 2023: not played after Gaziantep's withdrawal, awarded 0-3"
++884555,3,0,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234921 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Adana Demirspor-Hatayspor, TSL 5 Mar 2023: not played after Hatayspor's withdrawal, awarded 3-0"
++884560,3,0,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234926 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Umraniyespor-Gaziantep FK, TSL 12 Mar 2023: not played after Gaziantep's withdrawal, awarded 3-0"
++884563,0,3,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234929 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Hatayspor-Konyaspor, TSL 12 Mar 2023: not played after Hatayspor's withdrawal, awarded 0-3"
++884573,3,0,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234939 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Kayserispor-Hatayspor, TSL 19 Mar 2023: not played after Hatayspor's withdrawal, awarded 3-0"
++884577,0,3,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234943 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Hatayspor-Sivasspor, TSL 2 Apr 2023: not played after Hatayspor's withdrawal, awarded 0-3"
++884580,0,3,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234946 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Gaziantep FK-Kasimpasa, TSL 2 Apr 2023: not played after Gaziantep's withdrawal, awarded 0-3"
++884586,3,0,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234952 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Adana Demirspor-Gaziantep FK, TSL 9 Apr 2023: not played after Gaziantep's withdrawal, awarded 3-0"
++884591,3,0,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234957 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Alanyaspor-Hatayspor, TSL 9 Apr 2023: not played after Hatayspor's withdrawal, awarded 3-0"
++884593,0,3,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234959 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Hatayspor-Fatih Karagumruk, TSL 16 Apr 2023: not played after Hatayspor's withdrawal, awarded 0-3"
++884599,0,3,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234965 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Gaziantep FK-Konyaspor, TSL 16 Apr 2023: not played after Gaziantep's withdrawal, awarded 0-3"
++884609,3,0,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234975 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Besiktas-Hatayspor, TSL 19 Apr 2023: not played after Hatayspor's withdrawal, awarded 3-0"
++884610,0,3,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234976 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Gaziantep FK-Alanyaspor, TSL 23 Apr 2023: not played after Gaziantep's withdrawal, awarded 0-3"
++884614,0,3,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234980 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Hatayspor-Ankaragucu, TSL 23 Apr 2023: not played after Hatayspor's withdrawal, awarded 0-3"
++884623,3,0,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234989 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Kayserispor-Gaziantep FK, TSL 30 Apr 2023: not played after Gaziantep's withdrawal, awarded 3-0"
++884627,3,0,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234993 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Basaksehir-Hatayspor, TSL 30 Apr 2023: not played after Hatayspor's withdrawal, awarded 3-0"
++884629,0,3,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=234995 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Gaziantep FK-Fatih Karagumruk, TSL 7 May 2023: not played after Gaziantep's withdrawal, awarded 0-3"
++884634,0,3,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235000 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Hatayspor-Istanbulspor, TSL 7 May 2023: not played after Hatayspor's withdrawal, awarded 0-3"
++884641,3,0,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235007 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Besiktas-Gaziantep FK, TSL 17 May 2023: not played after Gaziantep's withdrawal, awarded 3-0"
++884645,3,0,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235011 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Giresunspor-Hatayspor, TSL 17 May 2023: not played after Hatayspor's withdrawal, awarded 3-0"
++884653,0,3,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235019 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Hatayspor-Fenerbahce, TSL 21 May 2023: not played after Hatayspor's withdrawal, awarded 0-3"
++884654,0,3,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235020 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Gaziantep FK-Giresunspor, TSL 21 May 2023: not played after Gaziantep's withdrawal, awarded 0-3"
++884656,0,3,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235022 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Hatayspor-Umraniyespor, TSL 30 May 2023: not played after Hatayspor's withdrawal, awarded 0-3"
++884659,3,0,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235025 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Basaksehir-Gaziantep FK, TSL 30 May 2023: not played after Gaziantep's withdrawal, awarded 3-0"
++884669,0,3,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235035 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Gaziantep FK-Istanbulspor, TSL 3 Jun 2023: not played after Gaziantep's withdrawal, awarded 0-3"
++884672,3,0,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235038 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Antalyaspor-Hatayspor, TSL 3 Jun 2023: not played after Hatayspor's withdrawal, awarded 3-0"
++884675,0,3,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235041 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Hatayspor-Galatasaray, TSL 7 Jun 2023: not played after Hatayspor's withdrawal, awarded 0-3"
++884677,3,0,true,,not_played,,,,,,official,https://www.tff.org/Default.aspx?pageID=29&macId=235043 https://www.tff.org/default.aspx?pageID=687&ftxtID=39572,"Fenerbahce-Gaziantep FK, TSL 7 Jun 2023: not played after Gaziantep's withdrawal, awarded 3-0"
++649464,2,0,true,,not_played,,,,,,match_reports,https://newscentraltv.com/?p=44767 https://ghanaiantimes.com.gh/kotoko-host-al-hilal-dec-22-23/,"Asante Kotoko-Nouadhibou, CAFCL 6 Dec 2020: not played, Nouadhibou refused to play after COVID-19 cases; awarded 2-0"
++649468,2,0,true,,not_played,,,,,,match_reports,https://newscentraltv.com/?p=44767 https://guineenews.org/2020/12/06/preliminaires-interclubs-caf-tous-les-trois-clubs-guineens-elimines/,"Stade Malien-Ashanti GB, CAFCL 5 Dec 2020: not played after COVID-19 cases at Ashanti GB, awarded 2-0"
++652214,2,0,true,,not_played,,,,,,match_reports,https://graphic.com.gh/sports/football/asante-kotoko-out-of-caf-champions-league.html https://www.sporx.com/al-hilal-omdurman-asante-kotoko-maci-istatistik-9npl3utg3mpg902rny8b645ck,"Al Hilal Omdurman-Asante Kotoko, CAFCL 6 Jan 2021: not played, Asante Kotoko could not field a team after COVID-19 cases; awarded 2-0"
++933204,0,0,true,19862,not_played,,,,,,official,https://www.cafonline.com/caf-champions-league/news/volcan-club-de-moroni-disqualified-from-totalenergies-champions-league/ https://gazettengr.com/caf-disqualifies-volcan-club-for-failing-to-play-champions-league-match/,"La Passe-Volcan Club, CAFCL 16 Sep 2022: not played, Volcan Club did not arrive and were disqualified; won by La Passe with no score set"
++1186236,0,5,true,,not_played,,,,,,match_reports,https://sporza.be/nl/2024/05/28/geen-overmacht-voor-standard-westerlo-krijgt-forfaitzege-voor-groene-tafel-na-supportersprotest~1716897164078/ https://uk.soccerway.com/matches/2024/05/10/belgium/pro-league/standard-de-liege/kvc-westerlo/4338777/,"Standard Liege-Westerlo, BPL 10 May 2024: not played after Standard supporters blocked the team bus, awarded 0-5"
++608489,3,0,true,,played,0,0,,,,match_reports,https://www.lapresse.it/sport/2020/09/22/calcio-giudice-sportivo-verona-roma-3-0-a-tavolino/ https://sport.sky.it/calcio/serie-a/2020/11/10/verona-roma-ricorso-diawara-news,"Hellas Verona-Roma, SA 19 Sep 2020: played 0-0, awarded 3-0 after Roma fielded a player not on their squad list"
++1318799,0,3,true,,not_played,,,,,,official,https://www.fff.fr/article/13900-lorient-qualifie-pour-les-16es-de-finale.html https://www.fotmob.com/matches/tours-vs-lorient/2gqg4p,"Tours-Lorient, CDF 21 Dec 2024: not played, called off because Tours could not ensure crowd safety; lost by Tours by penalty, 0-3"
++1486096,1,1,false,,,,,2,3,,official,https://www.fff.fr/article/15570-les-resultats-des-clubs-ultramarins.html https://sports.orange.fr/football/coupe-de-france/calendrier-resultats-7eme-tour.html,"Etoile Matoury-Le Geldar, CDF 15 Nov 2025: played 1-1, 2-3 on penalties"
++590780,3,0,true,,not_played,,,,,,official,https://www.uefa.com/news-media/news/0260-1035795da3be-41fdb8281cb1-1000--uefa-appeals-body-renders-decision-on-ucl-first-qualifying-roun,"KI Klaksvik-Slovan Bratislava, UCL 19 Aug 2020: not played after Slovan Bratislava's squad was quarantined, awarded 3-0"
++590783,0,3,true,,not_played,,,,,,official,https://www.uefa.com/insideuefa/disciplinary/news/0260-101d7a577e05-dea7e69efeb2-1000--uefa-appeals-body-renders-decision-on-kf-drita,"Drita-Linfield, UCL 11 Aug 2020: not played after Drita's squad was quarantined, awarded 0-3"
++591150,3,0,true,,not_played,,,,,,official,https://www.uefa.com/insideuefa/disciplinary/news/0260-103577fa1e3e-bd49f9b94dc1-1000--uefa-appeals-body-renders-decision-on-uel-preliminary-round-mat/,"Lincoln Red Imps-Prishtina, UEL 18 Aug 2020: not played after COVID-19 cases at Prishtina, awarded 3-0"
++635812,3,0,true,,not_played,,,,,,official,https://www.uefa.com/news-media/news/0264-111ec5a43f08-60d12c855894-1000--cedb-villarreal-cf-v-qarabag-fk,"Villarreal-Qarabag, UEL 10 Dec 2020: not played after COVID-19 cases at Qarabag, awarded 3-0"
++787897,0,3,true,,not_played,,,,,,official,https://www.uefa.com/uefaconferenceleague/news/0270-14009a873227-d729fc1f988d-1000--tottenham-vs-rennes-forfeited/,"Tottenham-Rennes, UECL 9 Dec 2021: not played after COVID-19 cases at Tottenham, awarded 0-3"
++1169531,3,0,true,,not_played,,,,,,match_reports,https://www.insideworldfootball.com/2024/06/13/cayman-islands-forfeit-2026-qualifier-cuba-fear-us-visa-reprisals/ https://www.fotmob.com/en-GB/matches/cuba-vs-cayman-islands/jtysqyh,"Cuba-Cayman Islands, WCQCA 11 Jun 2024: not played after the Cayman Islands withdrew from travelling, awarded 3-0"
++1209259,0,3,true,,not_played,,,,,,official,https://www.uefa.com/uefaconferenceleague/match/2041126--dnipro-1-vs-puskas-akademia/ https://infostart.hu/sport/2024/07/23/konferencia-liga-meccs-nelkul-jutott-tovabb-a-puskas-akademia,"Dnipro-1-Puskas Akademia, UECL 25 Jul 2024: not played after UEFA excluded Dnipro-1, awarded 0-3"
++1209260,3,0,true,,not_played,,,,,,official,https://www.uefa.com/uefaconferenceleague/match/2041175--puskas-akademia-vs-dnipro-1/ https://infostart.hu/sport/2024/07/23/konferencia-liga-meccs-nelkul-jutott-tovabb-a-puskas-akademia,"Puskas Akademia-Dnipro-1, UECL 1 Aug 2024: not played after UEFA excluded Dnipro-1, awarded 3-0"
++649425,0,0,true,1040,not_played,,,,,,match_reports,https://www.alwihdainfo.com/football-la-caf-suspend-le-club-tchadien-gazelle-fc-et-lui-inflige-une-amende-a99846/ https://nannews.ng/caf-champions-league-how-16-teams-qualified-for-group-stage/,"Gazelle-Zamalek, CAF CL 2020-21 first round 1st leg 23 Dec 2020 (fixtured in Cairo): not played, Gazelle did not travel after a Chad ministry-federation dispute; CAF disqualified Gazelle (USD 5,000 fine, banned from 2021 and 2022 CAF club competitions); Zamalek through on walkover, no score set"
++649442,0,0,true,12423,not_played,,,,,,match_reports,https://libyaobserver.ly/sports/al-ahly-benghazi-qualifies-32-round-african-champions-league https://rsssf.org/tablesa/afcup2021.html,"Mekelle 70 Enderta-Al Ahli Benghazi, CAF CL 2020-21 preliminary round 2nd leg (provider date 5 Dec 2020): not played; Mekelle withdrew before the 1st leg (28 Nov, Cairo) citing the Tigray war and did not show; Al Ahli Benghazi through on walkover, no score set (RSSSF: w/o); some aggregators show 3-0 but no official score found"
++844614,0,0,true,173,not_played,,,,,,official,https://www.uefa.com/uefaeuropaleague/news/0272-14876ce2b5c2-4003fb32df94-1000--uefa-europa-league-round-of-16-draw/,"RB Leipzig-Spartak Moscow, UEL round of 16 1st leg 10 Mar 2022: not played, Spartak removed after UEFA suspended all Russian clubs (28 Feb 2022); UEFA: Leipzig qualify directly for the quarter-finals, no score set"
++874845,5,0,true,,abandoned,3,1,,,,match_reports,https://sporza.be/nl/matches/voetbal/jupiler-pro-league/2022-2023/regulier/14/standard-anderlecht-over-en-out-voor-mazzu-forfaitnederlaag-voor-anderlecht-na-vroegtijdig-beeindigde-treurmars~1655899689031/ https://bx1.be/?p=608099,"Standard Liege-Anderlecht, Pro League matchday 14, 23 Oct 2022: abandoned around the hour (bx1: 63') after Anderlecht fans threw fireworks twice, Standard leading 3-1; goals Verschaeren 2' (A), Raskin 20' (S, minute per ESPN), Fossey 27' (S), Zinckernagel 56' (S); Belgian FA disciplinary council set a 5-0 forfeit defeat for Anderlecht"
++1098362,0,0,true,13978,not_played,,,,,,match_reports,https://www.wakatsera.com/coup-detat-au-niger-les-clubs-nigeriens-declarent-forfait-aux-competitions-africaines/ https://www.fotmob.com/en-GB/matches/douanes-vs-gnn/1ex0ot01s,"AS GNN (Niger)-AS Douanes (Burkina Faso), CAF CL 2023-24 1st preliminary round 1st leg (provider date 25 Aug 2023): not played; Niger federation withdrew AS GNN on 23 Aug 2023 citing ECOWAS sanctions after the coup; Douanes through on walkover, no score set (FotMob shows the tie as an awarded win, return leg dated 1 Sep)"
++1100349,0,3,true,,not_played,,,,,,match_reports,https://www.koreajoongangdaily.com/sports/north-korea-lose-world-cup-qualifier-by-forfeit-after-refusing-to-host-japan/12243103 https://www.koreatimes.co.kr/amp/sports/20240330/japan-advances-in-world-cup-qualifying-with-forfeit-win-over-north-korea,"North Korea-Japan, WC 2026 AFC qualifying round 2 Group B, 26 Mar 2024 (Pyongyang): not played, North Korea called it off five days before and no neutral venue was agreed; FIFA declared it forfeited, 0-3 to Japan"
++1125896,3,0,true,,played,0,1,,,,official,https://www.inside.fifa.com/fr/media-releases/la-commission-de-discipline-de-la-fifa-sanctionne-la-federation-equato https://www.afrik-foot.com/coupe-du-monde-2026-la-guinee-equatoriale-fifa-defaite-tapis-vert-nsue-suspendu,"Liberia-Equatorial Guinea, WC 2026 CAF qualifying Group H, 20 Nov 2023: played, Equatorial Guinea won 1-0 on the pitch (Emilio Nsue 9', minute per FIFA match record); FIFA Disciplinary Committee (24 May 2024) ruled Nsue ineligible and declared it forfeited 3-0 to Liberia"
++1125960,0,3,true,,played,2,0,,,,official,https://inside.fifa.com/legal/judicial-bodies/news/disciplinary-committee-sanctions-south-african-football-association https://api.fifa.com/api/v3/live/football/520/288282/288289/400019682?language=en,"South Africa-Lesotho, WC 2026 CAF qualifying Group C, 21 Mar 2025 (Polokwane): played, South Africa won 2-0 on the pitch (Relebohile Mofokeng 60', Jayden Adams 64'); FIFA Disciplinary Committee (29 Sep 2025) ruled South Africa fielded ineligible Teboho Mokoena and declared it forfeited 0-3 to Lesotho"
++1125993,0,3,true,,not_played,,,,,,official,https://api.fifa.com/api/v3/calendar/matches?idSeason=288282&idStage=288289&count=500&language=en https://www.zambiamonitor.com/?p=64807,"Congo-Zambia, WC 2026 CAF qualifying Group E, scheduled 25 Mar 2025 in Brazzaville per FIFA (provider date 22 Mar): not played, Congo suspended by FIFA from 6 Feb 2025 for government interference; FIFA awarded 3-0 to Zambia (FIFA match id 400020013)"
++1239851,0,0,true,8060,not_played,,,,,,match_reports,https://oubanguimedias.com/2024/08/26/centrafrique-foot-red-star-paie-t-il-le-prix-du-pilotage-a-vue-du-foot-national/ https://malibook.net/2024/08/24/ligue-des-champions/,"Djoliba-Red Star de Bangui (Central African Republic), CAF Champions League 2024-25 1st preliminary round 2nd leg, scheduled 25 Aug 2024 in Bamako: CONFIRMED not played, Red Star forfeited the return leg for lack of money (Central African federation note to CAF dated 24 Aug 2024), first leg 0-0 in Douala, Djoliba went through (Oubangui Medias 26 Aug 2024; Malibook 24 Aug 2024). UNRESOLVED: whether CAF recorded a score; no CAF record found (CAF archive pages cover only group and knockout stages), the two reports name no score, and the aggregators disagree (Sofascore awarded 3-0, FotMob awarded win shown 0-0); official score left empty for that reason, not because no score was set. Provider names the away team wrongly as Red Star FC 93 No source states a score; the provider's is kept."
++1388000,0,0,true,,abandoned,0,0,,,,official,https://ligue1.com/fr/articles/l1_article_5189- https://ligue1.com/fr/articles/l1_article_5119-,"Nantes-Toulouse, Ligue 1 matchday 34, 17 May 2026: abandoned at 0-0 shortly after 20' when Nantes fans lit flares and invaded the pitch, not resumed on the prefect's decision; LFP disciplinary commission (28 May 2026) ratified the 0-0 score at the stoppage; no goals"
++1535287,0,3,true,,abandoned,0,0,,,,match_reports,https://www.beinsports.com/en-us/soccer/conmebol-libertadores/articles/conmebol-punish-dim-after-flamengo-match-chaos-2026-05-21 https://www.espn.com/soccer/commentary/_/gameId/401865517,"Independiente Medellin-Flamengo, Libertadores Group A matchday 4, 7 May 2026 local (provider 8 May UTC): abandoned at 0-0 in the first five minutes after home fans threw fireworks and objects and tried to invade the pitch; CONMEBOL awarded 3-0 to Flamengo; no goals"
++649426,0,0,true,1040,not_played,,,,,,match_reports,https://www.btolat.com/news/226472 https://thesun.ng/2020-21-caf-champions-league-all-16-qualifiers-for-group-stage-emerge/,"Zamalek-Gazelle, CAF Champions League 2020-21 first round, scheduled 2nd leg 5 Jan 2021 (both legs set for Cairo): not played; Gazelle (Chad) never arrived in Cairo after a dispute between Chad's sports ministry and its federation, CAF deemed them withdrawn and sent Zamalek to the group stage (CAF letter to Zamalek 21 Dec 2020); no score reported, provider's 0-0 is not an official result"
++649454,0,0,true,15566,not_played,,,,,,match_reports,https://newscentraltv.com/?p=44835 https://rsssf.org/tablesa/afcup2021.html,"GR/SIAF (Garde Republicaine, Djibouti)-Gazelle, CAF Champions League 2020-21 preliminary round, return leg set for Djibouti 4 Dec 2020: not played; cash-strapped GR/SIAF failed to travel to N'Djamena (RSSSF: no-show for the 29 Nov first leg) and Gazelle went through on walkover without the return leg; no score reported, provider's 0-0 is not an official result; RSSSF is the one stats aggregator"
++844615,0,0,true,173,not_played,,,,,,official,https://editorial.uefa.com/resources/0273-148f20d27980-23a90d5c0d62-1000/20220228_circular_2022_10_en.pdf,"Spartak Moscow-RB Leipzig, UEL 2021-22 round of 16 2nd leg 17 Mar 2022: not played; UEFA Executive Committee suspended Russian clubs on 28 Feb 2022 and declared Leipzig automatically qualified for the quarter-finals; no score set, provider's 0-0 is not an official result"
++874880,0,5,true,,abandoned,1,0,,,,match_reports,https://brf.be/sport/1709313 https://sporza.be/nl/2023/04/11/charleroi-kv-mechelen-wordt-niet-herspeeld-kvm-krijgt-de-3-punt~1681216637016,"Charleroi-KV Mechelen, Belgian Pro League 2022-23 matchday 17, 12 Nov 2022: abandoned around the 67th minute (reports vary 67-70) after home fans threw flares onto the pitch, Charleroi leading 1-0 (Nadhir Benbouali 52'); Pro League first gave Mechelen a forfeit win, the Disciplinary Council then ordered a replay (Mar 2023), and the Belgian sports arbitration court (BAS/CBAS) ruled on 11 Apr 2023: no replay, 0-5 forfeit defeat for Charleroi"
++1098395,3,0,true,,not_played,,,,,,match_reports,https://www.radiotamazuj.org/en/news/article/salaam-fc-bor-withdraw-from-caf-champions-league-over-financing https://cecafaonline.com/al-merreikh-young-africans-apr-qualify-for-next-stage-of-caf-champions-league/,"Al Hilal Omdurman-Salaam FC Bor (South Sudan), CAF Champions League 2023-24 1st preliminary round 2nd leg, scheduled 26 Aug 2023: CONFIRMED not played, Salaam FC Bor withdrew because it could not pay to travel to Morocco, where the tie was to be played, and Al Hilal went through (Radio Tamazuj 21 Aug 2023; CECAFA 27 Aug 2023: Al Hilal through on a walkover). UNRESOLVED: whether CAF set a 3-0 score; neither report gives a score, no CAF record found, only aggregators show 3-0 (FotMob awarded win 3-0, the-sports.org 3-0); official score left empty for that reason. CECAFA and the provider call the club Wau Salaam, Radio Tamazuj and CECAFA's June 2023 entry article call it Salaam FC Bor No source states a score; the provider's is kept."
++1125867,0,3,true,,played,1,0,,,,official,https://inside.fifa.com/legal/media-releases/fifa-disciplinary-committee-sanctions-the-equatorial-guinean-football-association https://api.fifa.com/api/v3/live/football/520/288282/288289/400017619?language=en,"Equatorial Guinea-Namibia, World Cup 2026 qualifying Africa matchday 1, 15 Nov 2023: played, Equatorial Guinea won 1-0 on the pitch (Emilio Nsue 67'); FIFA Disciplinary Committee (24 May 2024) declared it lost by forfeit 0-3 because Nsue was ineligible"
++1125913,0,3,true,,not_played,,,,,,official,https://api.fifa.com/api/v3/live/football/520/288282/288289/400018187?language=en https://es.besoccer.com/noticia/congo-no-se-presento-ante-niger-por-problemas-diplomaticos-1318641,"Congo-Niger, World Cup 2026 qualifying Africa matchday 3, 6 Jun 2024: not played; Congo did not turn up for their own home tie (FIFA record: venue Stade des Martyrs, Kinshasa, no line-ups, no goals) and Niger were awarded a 3-0 forfeit win; BeSoccer's account of the venue and reason is muddled"
++1125967,3,0,true,,not_played,,,,,,official,https://api.fifa.com/api/v3/calendar/matches?idCompetition=520&idSeason=288282&from=2025-03-20T00:00:00Z&to=2025-03-22T00:00:00Z&count=100&language=en https://digitalhub.fifa.com/m/49a18836a3532246/original/Circular-1922_Suspension-of-the-Congolese-Football-Association-FECOFOOT.pdf,"Tanzania-Congo, World Cup 2026 qualifying Africa matchday 5, March 2025: not played; FIFA suspended the Congolese federation (FECOFOOT) from 6 Feb to 14 May 2025, barring its teams from international competition; FIFA records Tanzania 3-0 (FIFA's record dates it 21 Mar 2025, provider 19 Mar)"
++1126084,3,0,true,,not_played,,,,,,official,https://api.fifa.com/api/v3/live/football/520/288282/288289/400021074?language=en https://africasoccer.com/equatorial-guinea-reappoints-coach-juan-micha-obiang-after-suspension/,"Malawi-Equatorial Guinea, World Cup 2026 qualifying Africa matchday 9, 9 Oct 2025: not played; Equatorial Guinea did not travel to Malawi (players refused over poor travel arrangements) and forfeited; FIFA records Malawi 3-0, no goals"
++1361880,0,3,true,,abandoned,0,0,,,,match_reports,https://www.gazetaesportiva.com/times/fortaleza/por-invasao-de-campo-jogo-entre-fortaleza-e-colo-colo-na-libertadores-e-cancelado/ https://mais.opovo.com.br/jornal/esportes/2025/04/11/partida-entre-colo-colo-e-fortaleza-e-cancelada-apos-invasao-e-mortes-fora-do-estadio.html,"Colo-Colo-Fortaleza, Copa Libertadores 2025 group stage matchday 2, 10 Apr 2025 (Santiago): stopped when home fans invaded the pitch, score 0-0 (Gazeta Esportiva: 0-0, 24 min into the second half; O Povo: 0-0); reports give the stoppage minute as 68 to 72; CONMEBOL then called the match off; on-pitch score from the two Brazilian reports; the 0-3 to Fortaleza is the CONMEBOL Disciplinary Unit decision published 30 Apr 2025 (https://www.conmebol.com/unidaddisciplinaria/multa-y-advertencia-al-club-social-y-deportivo-colo-colo-11/)"
++1508003,1,0,false,,,,,,,AET,match_reports,https://www.skysports.com/football/news/13615545 https://www.theguardian.com/football/2026/nov/24/afcon-verdict-senegal-morocco-africa-cup-of-nations-champions-court-ruling-cas,"Senegal-Morocco, AFCON 2025 final, 18 Jan 2026 (Rabat): Senegal won 1-0 after extra time (Pape Gueye). The Court of Arbitration for Sport (24 Nov 2026) set aside the CAF Appeal Board's 0-3 forfeit award of 17 Mar 2026 and confirmed the result on the pitch; the provider files the match as a walkover."
++78693,1,0,false,,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2025440,"Astana-APOEL, UEL play-off 2nd leg 30 Aug 2018: 1-0 after extra time (Pedro Henrique pen 16'), 1-1 on aggregate, Astana won 2-1 on penalties; stored 2-0 is wrong"
++78910,1,0,false,,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2024729,"Riga-CSKA Sofia, UEL 1st qualifying round 2nd leg 19 Jul 2018: 1-0 after extra time (Antonijs Cernomordijs 44'), 1-1 on aggregate, CSKA Sofia won 5-3 on penalties; stored 2-0 is wrong"
++78980,1,1,false,,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2024542,"St Joseph's-B36 Torshavn, UEL preliminary round 2nd leg 5 Jul 2018: 1-1 after extra time (Cieslewicz pen 14' for B36, Jose Luis Otero 88' for St Joseph's), 2-2 on aggregate, B36 won 4-2 on penalties; stored 2-2 is the aggregate"
++112252,1,1,false,,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2026928,"Chelsea-Eintracht Frankfurt, UEL semi-final 2nd leg 9 May 2019: 1-1 after extra time (Loftus-Cheek 28', Jovic 49'), 2-2 on aggregate, Chelsea won 4-3 on penalties; stored 2-2 is the aggregate"
++158976,1,1,false,,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2026955 https://africa.espn.com/football/match/_/gameId/543718,"Sutjeska-Slovan Bratislava, UCL 1st qualifying round 2nd leg 17 Jul 2019: 1-1 after extra time (stored 2-2 is the aggregate), Sutjeska won 3-2 on penalties. UEFA match data and ESPN agree on both goals"
++232975,1,1,false,,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2027006 https://thedailyherald.sx/sport/international-sports/ajax-red-star-through-as-celtic-and-porto-crash-out,"FC Copenhagen-Crvena Zvezda, UCL 3rd qualifying round 2nd leg 13 Aug 2019: 1-1 after extra time (stored 2-2 is the aggregate), Crvena Zvezda won 7-6 on penalties. Reuters (Daily Herald) names the same scorers"
++253614,3,2,false,,,,,,,,official,https://assets.the-afc.com/migration/a/f/afc-champions-league-quarter-finals-official-programme https://news.cgtn.com/news/2019-06-25/AFC-Champions-League-Guangzhou-Evergrande-seals-quarter-final-berth-HOL4LrOY6s/share_amp.html,"Shandong Luneng-Guangzhou Evergrande, AFC CL round of 16 2nd leg 25 Jun 2019: 3-2 after extra time (2-1 after 90'), 4-4 on aggregate, Guangzhou won 6-5 on penalties. AFC quarter-final official programme (PDF, too large for WebFetch, read via download and text extraction) lists Zhou Haibin 62, Fellaini 70, Liu Junshuai 93; Paulinho 13, 103. CGTN, Reuters (sbs.com.au) and ESPN name the same five scorers"
++253618,1,1,false,,,,,,,,official,https://www.the-afc.com/en/club/afc_champions_league/news/cool_shanghai_sipg_seal_quarter-final_berth.html https://english.stadiumastro.com/node/224958,"Jeonbuk Hyundai Motors-Shanghai SIPG, AFC CL round of 16 2nd leg 26 Jun 2019: 1-1 after extra time (stored 2-2 is the aggregate), SIPG won 5-3 on penalties. AFC report names Kim Shin-wook and Hulk; Stadium Astro and the AFC quarter-final official programme give 27' and 80'"
++253736,1,1,false,,,,,,,,match_reports,https://www.offside.hk/?p=13559 https://www.fotmob.com/matches/kitchee-vs-perak/p2o65ol,"Perak-Kitchee, AFC CL preliminary stage 2 12 Feb 2019: 1-1 after extra time (AFC report), Perak won 6-5 on penalties. Scorers agree in all sources (Wander Luiz for Perak, Li Ngai Hoi for Kitchee); minutes do not: offside.hk and FotMob 14' and 88', NST 13' and 86', Sinar Harian 14' and 85'. AFC report gives the score but no scorers"
++253755,0,3,false,,,,,,,,match_reports,https://www.koreajoongangdaily.com/sports/suwon-wins-korean-derby-to-reach-acl-semis/10388127 https://www.omanobserver.om/ampArticle/47812,"Suwon Bluewings-Jeonbuk Motors, AFC CL quarter-final 2nd leg 19 Sep 2018 at Suwon World Cup Stadium: 0-3 after extra time (Adriano 11', Choi Bo-kyung 51', Kim Shin-wook 71', all Jeonbuk), 3-3 on aggregate, Suwon won 4-2 on penalties; stored 0-6 is wrong. Inside World Football names the same scorers; AFC report names Adriano 11' only"
++253891,5,1,false,,,,,,,,official,https://www.the-afc.com/en/club/afc_champions_league/news/afc_champions_league_quarter-finals_second-leg_shanghai_edge_gutsy_guangzhou_on_penalties.html https://www.espn.co.uk/football/report/_/gameId/479546,"Guangzhou Evergrande-Shanghai SIPG, AFC CL quarter-final 2nd leg 12 Sep 2017: 5-1 after extra time (Alan 21', 35'; Ricardo Goulart 83', 90+1', 118' pen; Hulk 110' for SIPG), 5-5 on aggregate, SIPG won 5-4 on penalties; stored 9-1 is wrong"
++254009,1,1,false,,,,,,,,match_reports,https://www.spotvnews.co.kr/news/articleView.html?idxno=110070 https://www.hankookilbo.com/news/article/201702072143867935,"Ulsan Hyundai-Kitchee, AFC CL play-off 7 Feb 2017 (single match, Ulsan Munsu): 1-1 after extra time (Kim Sung-hwan first-half added time, Kim Bong-jin 47'), Ulsan won 4-3 on penalties; stored 2-2 is wrong. AFC results list (the-afc.com Brisbane Roar line-up article) and SCMP agree on 1-1 aet 4-3 pens and SCMP names the same scorers"
++254048,3,2,false,,,,,,,,official,https://www.the-afc.com/en/club/afc_champions_league/news/acl_rd16_-_2nd_leg_fc_seoul_3-2_urawa_reds_3-3_agg_7-6_pens.html https://nocutnews.co.kr/news/4598754,"FC Seoul-Urawa Red Diamonds, AFC CL round of 16 2nd leg 25 May 2016: 3-2 after extra time (Damjanovic 29', Adriano 94', Lee Tadanari 112' and 115', Go Yo-han 120+2'), 3-3 on aggregate, Seoul won 7-6 on penalties; stored 4-2 is wrong. J.League report (jleague.jp/news/article/5942) names the same scorers"
++254155,2,2,false,,,,,,,,match_reports,https://www.khaleejtimes.com/sport/local/al-jazira-advance-in-acl https://www.espn.co.cr/futbol/partido/_/juegoId/443052/al-sadd-al-jazira,"Al Jazira-Al Sadd, AFC CL play-off 9 Feb 2016 (Mohammed bin Zayed Stadium): 2-2 after extra time (Sanhaji 22' and 88' for Al Sadd, Kenwyne Jones 45' and Ali Mabkhout 65' for Al Jazira), Al Jazira won 5-4 on penalties; stored 4-4 is wrong. QFA and QSL reports name the same scorers but give 23' and 66'"
++349900,2,1,false,,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2021928 https://www.sportsmole.co.uk/football/europa-league-qualifying/skenderbeu-korce-vs-mlada-boleslav_game_64811.html,"Skenderbeu-Mlada Boleslav, UEL 3rd qualifying round 2nd leg 3 Aug 2017: 2-1 after extra time (no extra-time goals), 3-3 on aggregate, Skenderbeu won 4-2 on penalties (stored 4-2 is the shoot-out). Sports Mole gives the same scorers and minutes"
++349996,2,1,false,,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2021866,"FK Trakai (UEFA: Riteriai)-IFK Norrkoping, UEL 2nd qualifying round 2nd leg 20 Jul 2017: 2-1 after extra time, 3-3 on aggregate, Trakai won 5-3 on penalties"
++350062,2,1,false,,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2021789 https://n1info.rs/sport-klub/fudbal/a281476-LE-Penali-kobni-za-Sarajevo/,"Sarajevo-Zaria Balti, UEL 1st qualifying round 2nd leg 6 Jul 2017: 2-1 after extra time (UEFA and N1 agree), Zaria Balti won 6-5 on penalties. Scorer of the 60' goal for Zaria disputed: UEFA match data records a Marko Mihojevic (Sarajevo) own goal; N1 (Zagniailov) and the provider (S. Zagynaylov, id 76495) credit Zaria's Serhiy Zagynailov. Hebibovic 13' and Kadusic 35' pen (Sarajevo) are undisputed"
++368830,2,1,false,,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2028140 https://en.paperjam.lu/article/delano_football-f91-qualify-again,"F91 Dudelange-Ararat-Armenia, UEL play-off 2nd leg 29 Aug 2019: 2-1 after extra time, 3-3 on aggregate, Dudelange won 5-4 on penalties. Paperjam names the same scorers"
++368990,1,0,false,,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2027691 https://www.croatiaweek.com/?p=80473,"Osijek-CSKA Sofia, UEL 2nd qualifying round 2nd leg 1 Aug 2019: 1-0 after extra time, 1-1 on aggregate, CSKA Sofia won 4-3 on penalties. Croatia Week names the same scorer"
++369088,2,0,false,,,,,,,,official,https://match.uefa.com/v5/matches?matchId=2027606,"Spartak Trnava-Radnik Bijeljina, UEL 1st qualifying round 2nd leg 18 Jul 2019: 2-0 after extra time (Sobczyk 10', Mihalek 87'), 2-2 on aggregate, Trnava won 3-2 on penalties; stored 4-0 is wrong"
++1451305,2,2,false,,,,,4,5,,match_reports,https://www.sctfc.com/articles/match-report-abbey-hulton-united-2-2p-sutton-coldfield-town-fc https://www.footballwebpages.co.uk/abbey-hulton-united https://fchd.info/ABBEYHU.HTM,"Abbey Hulton-Sutton Coldfield Town, FAC 1 Sep 2025: 2-2, 4-5 on penalties"
++1469180,1,1,false,,,,,5,3,,match_reports,https://www.banburyunitedfc.co.uk/teams/24168/fixtures-results?season=93391 https://lichfieldlive.co.uk/2025/09/17/shootout-disappointment-for-chasetown-as-they-exit-the-fa-cup/,"Banbury United-Chasetown, FAC 16 Sep 2025: 1-1, 5-3 on penalties"
++1469185,1,1,false,,,,,5,3,,match_reports,https://frometownfc.com/2025/09/19/gallery-frome-town-fc-1p-1-shaftesbury-fc-fa-cup/ https://www.frometimes.co.uk/frome-hold-nerve-in-penalty-shoot-out-to-clinch-fa-cup-win/,"Frome Town-Shaftesbury Town, FAC 17 Sep 2025: 1-1, 5-3 on penalties"
++1469758,1,0,false,,,,,4,2,,official,https://www.cafonline.com/caf-champions-league/news/fixtures-and-results-of-the-second-leg-of-first-preliminary-round-of-202526-totalenergies-caf-champions-league/,"Nsingizini Hotspurs-Simba Bhora, CAFCL 28 Sep 2025: 1-0, 1-1 on aggregate, 4-2 on penalties"
++1485811,0,0,false,,,,,5,3,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Avranches-Gobelins, CDF 15 Nov 2025: 0-0, 5-3 on penalties"
++1485828,0,0,false,,,,,4,3,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Vendée Fontenay-Chamalières, CDF 15 Nov 2025: 0-0, 4-3 on penalties"
++1486227,0,0,false,,,,,4,3,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Seyssinet-Pariset-Aubagne, CDF 15 Nov 2025: 0-0, 4-3 on penalties"
++1485837,1,1,false,,,,,4,2,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Steenvoorde-Chambly Thelle FC, CDF 15 Nov 2025: 1-1, 4-2 on penalties"
++1485835,0,0,false,,,,,2,4,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Sablé-Saint-Malo, CDF 15 Nov 2025: 0-0, 2-4 on penalties"
++1485830,2,2,false,,,,,7,6,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html https://www.lavoixdunord.fr/1646771/article/2025-11-16/coupe-de-france-croix-encore-au-bout-du-suspense,"Croix Football IC-Racing Colombes 92, CDF 15 Nov 2025: 2-2, 7-6 on penalties"
++1485883,0,0,false,,,,,5,4,,official,https://www.fff.fr/article/15570-les-resultats-des-clubs-ultramarins.html,"Espoir Ste Luce-Eveil, CDF 15 Nov 2025: 0-0, 5-4 on penalties"
++1485817,2,2,false,,,,,5,6,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html https://www.macommune.info/coupe-de-france-sochaux-lemporte-finalement-aux-tirs-au-but-a-pontarlier/,"Pontarlier-Sochaux, CDF 15 Nov 2025: 2-2, 5-6 on penalties"
++1485832,1,1,false,,,,,5,6,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Loon-Plage-Stade Béthunois, CDF 15 Nov 2025: 1-1, 5-6 on penalties"
++1485874,1,1,false,,,,,3,4,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Villars-l'Isle-Sarre Union, CDF 15 Nov 2025: 1-1, 3-4 on penalties"
++1485818,1,1,false,,,,,3,4,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Andrézieux-Hauts Lyonnais, CDF 15 Nov 2025: 1-1, 3-4 on penalties"
++1485823,2,2,false,,,,,5,4,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"APM Metz-Fleury 91, CDF 15 Nov 2025: 2-2, 5-4 on penalties"
++1485857,1,1,false,,,,,2,4,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Saint-Meziery-Périgny, CDF 16 Nov 2025: 1-1, 2-4 on penalties"
++1485888,1,1,false,,,,,4,5,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Etoile Bobigny-Villeneuve-la-Garenne, CDF 16 Nov 2025: 1-1, 4-5 on penalties"
++1485896,1,1,false,,,,,7,8,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Pen Hir-Les Sables-d'Olonne, CDF 16 Nov 2025: 1-1, 7-8 on penalties"
++1485890,4,4,false,,,,,3,4,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Nord Lozère-Ecotay Moingt, CDF 16 Nov 2025: 4-4, 3-4 on penalties"
++1485864,1,1,false,,,,,3,4,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Vitré-Plouvorn, CDF 16 Nov 2025: 1-1, 3-4 on penalties"
++1485893,1,1,false,,,,,2,3,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Saint-Brice Courcelles-Bogny, CDF 16 Nov 2025: 1-1, 2-3 on penalties"
++1485856,0,0,false,,,,,4,2,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Saint-Cyr Collonges-Thonon Évian, CDF 16 Nov 2025: 0-0, 4-2 on penalties"
++1485894,2,2,false,,,,,2,3,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Wittenheim-Freyming, CDF 16 Nov 2025: 2-2, 2-3 on penalties"
++1485889,0,0,false,,,,,2,4,,official,https://www.fff.fr/article/15734-7e-tour-tous-les-resultats.html,"Mauguio Carnon-Selongey, CDF 16 Nov 2025: 0-0, 2-4 on penalties"
++1486811,2,2,false,,,,,4,1,,official,https://www.fff.fr/article/15845-tout-sur-le-8e-tour.html,"Raon l'Etape-Mulhouse, CDF 29 Nov 2025: 2-2, 4-1 on penalties"
++1486822,0,0,false,,,,,20,21,,official,https://www.fff.fr/article/15845-tout-sur-le-8e-tour.html,"Steenvoorde-Stade Béthunois, CDF 29 Nov 2025: 0-0, 20-21 on penalties"
++1486814,0,0,false,,,,,5,4,,official,https://www.fff.fr/article/15845-tout-sur-le-8e-tour.html,"Saint-Cyr Collonges-Rhone-Vallee, CDF 30 Nov 2025: 0-0, 5-4 on penalties"
++1640766,1,1,false,,,,,4,3,,match_reports,https://wsmafc.co.uk/match-highlights-wimborne-town-1-1-wsm-afc-4-3-on-pens/ https://www.footballwebpages.co.uk/fa-cup/20260922,"Wimborne Town-Weston-super-Mare, FAC 22 Sep 2026: 1-1, 4-3 on penalties"
++1647959,2,2,false,,,,,0,3,,match_reports,https://news.footeo.com/2026/11/13/coupe-de-france-un-premier-club-de-ligue-2-elimine-une-ligue-3-a-tremble-17665 https://www.sportclub-reims.fr/2026/11/reims-neuvillette-sarrete-au-7e-tour-de-coupe-de-france-face-a-valenciennes-aux-tirs-au-but/,"La Neuvillette-Valenciennes, CDF 13 Nov 2026: 2-2, 0-3 on penalties"
++1647930,3,3,false,,,,,3,4,,official,https://epreuves.fff.fr/competition/match/81005209-st-bethunois-a-s-nancy-lorraine https://news.footeo.com/2026/11/14/coupe-de-france-les-resultats-complets-hecatombe-en-ligue-2-17753,"Stade Béthunois-Nancy, CDF 14 Nov 2026: 3-3, 3-4 on penalties"
++1647931,2,2,false,,,,,3,5,,match_reports,https://news.footeo.com/2026/11/14/coupe-de-france-les-resultats-complets-hecatombe-en-ligue-2-17753 https://www.433foot.fr/resultats-et-programme-du-7eme-tour-de-la-coupe-de-france-avec-les-exploits-de-st-ouen-laumone-et-lannions-n2/,"Boulay-Sochaux, CDF 14 Nov 2026: 2-2, 3-5 on penalties"
++1647932,3,3,false,,,,,1,3,,match_reports,https://news.footeo.com/2026/11/14/coupe-de-france-les-resultats-complets-hecatombe-en-ligue-2-17753 https://www.433foot.fr/resultats-et-programme-du-7eme-tour-de-la-coupe-de-france-avec-les-exploits-de-st-ouen-laumone-et-lannions-n2/,"Boulazac-Anglet, CDF 14 Nov 2026: 3-3, 1-3 on penalties"
++1647944,2,2,false,,,,,3,4,,official,https://epreuves.fff.fr/competition/match/81006310-fc-claira-saint-laurent-a-s-puissalicon-magalas https://www.433foot.fr/resultats-et-programme-du-7eme-tour-de-la-coupe-de-france-avec-les-exploits-de-st-ouen-laumone-et-lannions-n2/,"Claira Saint-Laurent-Puissalicon Magalas, CDF 14 Nov 2026: 2-2, 3-4 on penalties"
++1647945,0,0,false,,,,,3,4,,match_reports,https://news.footeo.com/2026/11/14/coupe-de-france-les-resultats-complets-hecatombe-en-ligue-2-17753 https://www.433foot.fr/resultats-et-programme-du-7eme-tour-de-la-coupe-de-france-avec-les-exploits-de-st-ouen-laumone-et-lannions-n2/,"Saint-Brieuc-Rouen, CDF 14 Nov 2026: 0-0, 3-4 on penalties"
++1647951,2,2,false,,,,,1,4,,match_reports,https://news.footeo.com/2026/11/14/coupe-de-france-les-resultats-complets-hecatombe-en-ligue-2-17753 https://www.433foot.fr/resultats-et-programme-du-7eme-tour-de-la-coupe-de-france-avec-les-exploits-de-st-ouen-laumone-et-lannions-n2/,"Cournon-Chassieu Décines, CDF 14 Nov 2026: 2-2, 1-4 on penalties"
++1647960,0,0,false,,,,,4,3,,match_reports,https://news.footeo.com/2026/11/14/coupe-de-france-les-resultats-complets-hecatombe-en-ligue-2-17753 https://www.433foot.fr/resultats-et-programme-du-7eme-tour-de-la-coupe-de-france-avec-les-exploits-de-st-ouen-laumone-et-lannions-n2/,"Lannion-Guingamp, CDF 14 Nov 2026: 0-0, 4-3 on penalties"
++1647978,2,2,false,,,,,2,3,,match_reports,https://news.footeo.com/2026/11/14/coupe-de-france-les-resultats-complets-hecatombe-en-ligue-2-17753 https://www.433foot.fr/resultats-et-programme-du-7eme-tour-de-la-coupe-de-france-avec-les-exploits-de-st-ouen-laumone-et-lannions-n2/,"Pontivy-TA Rennes, CDF 14 Nov 2026: 2-2, 2-3 on penalties"
++1647985,2,2,false,,,,,5,4,,match_reports,https://news.footeo.com/2026/11/14/coupe-de-france-les-resultats-complets-hecatombe-en-ligue-2-17753 https://www.433foot.fr/resultats-et-programme-du-7eme-tour-de-la-coupe-de-france-avec-les-exploits-de-st-ouen-laumone-et-lannions-n2/,"Saint-Omer-Vire, CDF 14 Nov 2026: 2-2, 5-4 on penalties"
++1648006,2,2,false,,,,,3,5,,match_reports,https://news.footeo.com/2026/11/14/coupe-de-france-les-resultats-complets-hecatombe-en-ligue-2-17753 https://www.433foot.fr/resultats-et-programme-du-7eme-tour-de-la-coupe-de-france-avec-les-exploits-de-st-ouen-laumone-et-lannions-n2/,"Vesoul-Fleury, CDF 14 Nov 2026: 2-2, 3-5 on penalties"
+diff --git a/dbt_project/seeds/reference_facts.csv b/dbt_project/seeds/reference_facts.csv
+new file mode 100644
+index 00000000..d13450b9
+--- /dev/null
++++ b/dbt_project/seeds/reference_facts.csv
+@@ -0,0 +1,349 @@
++league_code,season,fact,table_name,subject_id,expected_value,source,working
++ACN,2023,title,,1569,,https://en.wikipedia.org/wiki/2023_AFC_Asian_Cup_final,"Qatar, AFC Asian Cup 2023: won the title."
++AFCCL,2024,title,,2929,,https://en.wikipedia.org/wiki/2025_AFC_Champions_League_Elite_final,"Al-Ahli, AFC Champions League Elite 2024-25: won the title."
++AFCCL,2025,title,,2929,,https://en.wikipedia.org/wiki/2025%E2%80%9326_AFC_Champions_League_Elite,"Al-Ahli, AFC Champions League Elite 2025-26: won the title."
++AFCON,2025,title,,13,,https://en.wikipedia.org/wiki/2025_Africa_Cup_of_Nations_final,"Senegal, Africa Cup of Nations 2025 (on-pitch result reinstated by the Court of Arbitration for Sport, 24 Nov 2026): won the title."
++APD,2024,draws,Liga Profesional,456,9,https://en.wikipedia.org/wiki/2024_Argentine_Primera_Divisi%C3%B3n,"Talleres Cordoba, Argentine Primera División 2024: P27 W13 D9 L5 34:27 48 pts."
++APD,2024,goals,,35670,13,https://en.wikipedia.org/wiki/2024_Argentine_Primera_Divisi%C3%B3n,"F. Jara (Belgrano Cordoba), Argentine Primera División 2024: 13 league goals."
++APD,2024,goals_against,Liga Profesional,456,27,https://en.wikipedia.org/wiki/2024_Argentine_Primera_Divisi%C3%B3n,"Talleres Cordoba, Argentine Primera División 2024: P27 W13 D9 L5 34:27 48 pts."
++APD,2024,goals_for,Liga Profesional,456,34,https://en.wikipedia.org/wiki/2024_Argentine_Primera_Divisi%C3%B3n,"Talleres Cordoba, Argentine Primera División 2024: P27 W13 D9 L5 34:27 48 pts."
++APD,2024,losses,Liga Profesional,456,5,https://en.wikipedia.org/wiki/2024_Argentine_Primera_Divisi%C3%B3n,"Talleres Cordoba, Argentine Primera División 2024: P27 W13 D9 L5 34:27 48 pts."
++APD,2024,played,Liga Profesional,456,27,https://en.wikipedia.org/wiki/2024_Argentine_Primera_Divisi%C3%B3n,"Talleres Cordoba, Argentine Primera División 2024: P27 W13 D9 L5 34:27 48 pts."
++APD,2024,points,Liga Profesional,438,51,https://en.wikipedia.org/wiki/2024_Argentine_Primera_Divisi%C3%B3n,"Velez Sarsfield, Argentine Primera División 2024: 51 points."
++APD,2024,points,Liga Profesional,456,48,https://en.wikipedia.org/wiki/2024_Argentine_Primera_Divisi%C3%B3n,"Talleres Cordoba, Argentine Primera División 2024: P27 W13 D9 L5 34:27 48 pts."
++APD,2024,table_first,Liga Profesional,438,,https://en.wikipedia.org/wiki/2024_Argentine_Primera_Divisi%C3%B3n,"Velez Sarsfield, Argentine Primera División 2024: first in the final table."
++APD,2024,table_last,Liga Profesional,2432,,https://en.wikipedia.org/wiki/2024_Argentine_Primera_Divisi%C3%B3n,"Barracas Central, Argentine Primera División 2024: last in the final table."
++APD,2024,top_scorer,,35670,,https://en.wikipedia.org/wiki/2024_Argentine_Primera_Divisi%C3%B3n,"F. Jara (Belgrano Cordoba), Argentine Primera División 2024: top scorer."
++APD,2024,wins,Liga Profesional,456,13,https://en.wikipedia.org/wiki/2024_Argentine_Primera_Divisi%C3%B3n,"Talleres Cordoba, Argentine Primera División 2024: P27 W13 D9 L5 34:27 48 pts."
++APD,2025,title,,450,,https://en.wikipedia.org/wiki/2025_Argentine_Primera_Divisi%C3%B3n,"Estudiantes de La Plata, Primera División Clausura 2025: won the title."
++BL1,2024,goals,,184,26,https://en.wikipedia.org/wiki/2024%E2%80%9325_Bundesliga,"H. Kane (Bayern München), Bundesliga 2024-25: 26 league goals."
++BL1,2024,points,Bundesliga,157,82,https://en.wikipedia.org/wiki/2024%E2%80%9325_Bundesliga,"Bayern München, Bundesliga 2024-25: 82 points."
++BL1,2024,table_first,Bundesliga,157,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Bundesliga,"Bayern München, Bundesliga 2024-25: first in the final table."
++BL1,2024,table_last,Bundesliga,176,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Bundesliga,"VfL Bochum, Bundesliga 2024-25: last in the final table."
++BL1,2024,top_scorer,,184,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Bundesliga,"H. Kane (Bayern München), Bundesliga 2024-25: top scorer."
++BL1,2025,draws,Bundesliga,175,11,https://en.wikipedia.org/wiki/2025%E2%80%9326_Bundesliga,"Hamburger SV, Bundesliga 2025-26: P34 W9 D11 L14 40:54 38 pts."
++BL1,2025,goals,,184,36,https://en.wikipedia.org/wiki/2025%E2%80%9326_Bundesliga,"H. Kane (Bayern München), Bundesliga 2025-26: 36 league goals."
++BL1,2025,goals_against,Bundesliga,175,54,https://en.wikipedia.org/wiki/2025%E2%80%9326_Bundesliga,"Hamburger SV, Bundesliga 2025-26: P34 W9 D11 L14 40:54 38 pts."
++BL1,2025,goals_for,Bundesliga,175,40,https://en.wikipedia.org/wiki/2025%E2%80%9326_Bundesliga,"Hamburger SV, Bundesliga 2025-26: P34 W9 D11 L14 40:54 38 pts."
++BL1,2025,losses,Bundesliga,175,14,https://en.wikipedia.org/wiki/2025%E2%80%9326_Bundesliga,"Hamburger SV, Bundesliga 2025-26: P34 W9 D11 L14 40:54 38 pts."
++BL1,2025,played,Bundesliga,175,34,https://en.wikipedia.org/wiki/2025%E2%80%9326_Bundesliga,"Hamburger SV, Bundesliga 2025-26: P34 W9 D11 L14 40:54 38 pts."
++BL1,2025,points,Bundesliga,157,89,https://en.wikipedia.org/wiki/2025%E2%80%9326_Bundesliga,"Bayern München, Bundesliga 2025-26: 89 points."
++BL1,2025,points,Bundesliga,175,38,https://en.wikipedia.org/wiki/2025%E2%80%9326_Bundesliga,"Hamburger SV, Bundesliga 2025-26: P34 W9 D11 L14 40:54 38 pts."
++BL1,2025,table_first,Bundesliga,157,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Bundesliga,"Bayern München, Bundesliga 2025-26: first in the final table."
++BL1,2025,table_last,Bundesliga,186,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Bundesliga,"FC St. Pauli, Bundesliga 2025-26: last in the final table."
++BL1,2025,top_scorer,,184,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Bundesliga,"H. Kane (Bayern München), Bundesliga 2025-26: top scorer."
++BL1,2025,wins,Bundesliga,175,9,https://en.wikipedia.org/wiki/2025%E2%80%9326_Bundesliga,"Hamburger SV, Bundesliga 2025-26: P34 W9 D11 L14 40:54 38 pts."
++BL2,2024,goals,,25362,22,https://en.wikipedia.org/wiki/2024%E2%80%9325_2._Bundesliga,"D. Selke (Hamburger SV), 2. Bundesliga 2024-25: 22 league goals."
++BL2,2024,points,2. Bundesliga,192,61,https://en.wikipedia.org/wiki/2024%E2%80%9325_2._Bundesliga,"1. FC Köln, 2. Bundesliga 2024-25: 61 points."
++BL2,2024,table_first,2. Bundesliga,192,,https://en.wikipedia.org/wiki/2024%E2%80%9325_2._Bundesliga,"1. FC Köln, 2. Bundesliga 2024-25: first in the final table."
++BL2,2024,table_last,2. Bundesliga,177,,https://en.wikipedia.org/wiki/2024%E2%80%9325_2._Bundesliga,"SSV Jahn Regensburg, 2. Bundesliga 2024-25: last in the final table."
++BL2,2024,top_scorer,,25362,,https://en.wikipedia.org/wiki/2024%E2%80%9325_2._Bundesliga,"D. Selke (Hamburger SV), 2. Bundesliga 2024-25: top scorer."
++BL2,2025,draws,2. Bundesliga,183,8,https://en.wikipedia.org/wiki/2025%E2%80%9326_2._Bundesliga,"Dynamo Dresden, 2. Bundesliga 2025-26: P34 W11 D8 L15 54:53 41 pts."
++BL2,2025,goals,,196500,19,https://en.wikipedia.org/wiki/2025%E2%80%9326_2._Bundesliga,"N. Futkeu (SpVgg Greuther Fürth), 2. Bundesliga 2025-26: 19 league goals. The relegation play-off goal is not a league goal."
++BL2,2025,goals_against,2. Bundesliga,183,53,https://en.wikipedia.org/wiki/2025%E2%80%9326_2._Bundesliga,"Dynamo Dresden, 2. Bundesliga 2025-26: P34 W11 D8 L15 54:53 41 pts."
++BL2,2025,goals_for,2. Bundesliga,183,54,https://en.wikipedia.org/wiki/2025%E2%80%9326_2._Bundesliga,"Dynamo Dresden, 2. Bundesliga 2025-26: P34 W11 D8 L15 54:53 41 pts."
++BL2,2025,losses,2. Bundesliga,183,15,https://en.wikipedia.org/wiki/2025%E2%80%9326_2._Bundesliga,"Dynamo Dresden, 2. Bundesliga 2025-26: P34 W11 D8 L15 54:53 41 pts."
++BL2,2025,played,2. Bundesliga,183,34,https://en.wikipedia.org/wiki/2025%E2%80%9326_2._Bundesliga,"Dynamo Dresden, 2. Bundesliga 2025-26: P34 W11 D8 L15 54:53 41 pts."
++BL2,2025,points,2. Bundesliga,174,70,https://en.wikipedia.org/wiki/2025%E2%80%9326_2._Bundesliga,"FC Schalke 04, 2. Bundesliga 2025-26: 70 points."
++BL2,2025,points,2. Bundesliga,183,41,https://en.wikipedia.org/wiki/2025%E2%80%9326_2._Bundesliga,"Dynamo Dresden, 2. Bundesliga 2025-26: P34 W11 D8 L15 54:53 41 pts."
++BL2,2025,table_first,2. Bundesliga,174,,https://en.wikipedia.org/wiki/2025%E2%80%9326_2._Bundesliga,"FC Schalke 04, 2. Bundesliga 2025-26: first in the final table."
++BL2,2025,table_last,2. Bundesliga,1313,,https://en.wikipedia.org/wiki/2025%E2%80%9326_2._Bundesliga,"Preußen Münster, 2. Bundesliga 2025-26: last in the final table."
++BL2,2025,top_scorer,,196500,,https://en.wikipedia.org/wiki/2025%E2%80%9326_2._Bundesliga,"N. Futkeu (SpVgg Greuther Fürth), 2. Bundesliga 2025-26: top scorer."
++BL2,2025,wins,2. Bundesliga,183,11,https://en.wikipedia.org/wiki/2025%E2%80%9326_2._Bundesliga,"Dynamo Dresden, 2. Bundesliga 2025-26: P34 W11 D8 L15 54:53 41 pts."
++BPL,2024,goals,,110153,21,https://en.wikipedia.org/wiki/2024%E2%80%9325_Belgian_Pro_League,"T. Arokodare (Genk), Belgian Pro League 2024-25: 21 league goals."
++BPL,2024,goals,,129126,21,https://en.wikipedia.org/wiki/2024%E2%80%9325_Belgian_Pro_League,"A. Bertaccini (St. Truiden), Belgian Pro League 2024-25: 21 league goals."
++BPL,2024,points,Championship Round,1393,56,https://en.wikipedia.org/wiki/2024%E2%80%9325_Belgian_Pro_League,"Union St. Gilloise, Belgian Pro League 2024-25, Championship Round: 56 points."
++BPL,2024,table_first,Championship Round,1393,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Belgian_Pro_League,"Union St. Gilloise, Belgian Pro League 2024-25, Championship Round: first in the final table."
++BPL,2024,table_last,Relegation Round,263,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Belgian_Pro_League,"Beerschot VA, Belgian Pro League 2024-25, Relegation Round: last in the final table."
++BPL,2024,top_scorer,,110153,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Belgian_Pro_League,"T. Arokodare (Genk), Belgian Pro League 2024-25: top scorer."
++BPL,2024,top_scorer,,129126,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Belgian_Pro_League,"A. Bertaccini (St. Truiden), Belgian Pro League 2024-25: top scorer."
++BPL,2025,goals,,287923,19,https://en.wikipedia.org/wiki/2025%E2%80%9326_Belgian_Pro_League,"N. Tresoldi (Club Brugge KV), Belgian Pro League 2025-26: 19 league goals."
++BPL,2025,points,"Pro League , Championship Round",569,57,https://en.wikipedia.org/wiki/2025%E2%80%9326_Belgian_Pro_League,"Club Brugge KV, Belgian Pro League 2025-26, Pro League , Championship Round: 57 points."
++BPL,2025,table_first,"Pro League , Championship Round",569,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Belgian_Pro_League,"Club Brugge KV, Belgian Pro League 2025-26, Pro League , Championship Round: first in the final table."
++BPL,2025,table_last,"Pro League , Relegation Round",6215,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Belgian_Pro_League,"Dender, Belgian Pro League 2025-26, Pro League , Relegation Round: last in the final table."
++BPL,2025,top_scorer,,287923,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Belgian_Pro_League,"N. Tresoldi (Club Brugge KV), Belgian Pro League 2025-26: top scorer."
++BSA,2024,draws,Serie A,136,8,https://en.wikipedia.org/wiki/2024_Campeonato_Brasileiro_S%C3%A9rie_A,"Vitoria, Brasileirão Série A 2024: P38 W13 D8 L17 45:52 47 pts."
++BSA,2024,goals,,9893,15,https://en.wikipedia.org/wiki/2024_Campeonato_Brasileiro_S%C3%A9rie_A,"Alerrandro (Vitoria), Brasileirão Série A 2024: 15 league goals."
++BSA,2024,goals,,10007,15,https://en.wikipedia.org/wiki/2024_Campeonato_Brasileiro_S%C3%A9rie_A,"Yuri Alberto (Corinthians), Brasileirão Série A 2024: 15 league goals."
++BSA,2024,goals_against,Serie A,136,52,https://en.wikipedia.org/wiki/2024_Campeonato_Brasileiro_S%C3%A9rie_A,"Vitoria, Brasileirão Série A 2024: P38 W13 D8 L17 45:52 47 pts."
++BSA,2024,goals_for,Serie A,136,45,https://en.wikipedia.org/wiki/2024_Campeonato_Brasileiro_S%C3%A9rie_A,"Vitoria, Brasileirão Série A 2024: P38 W13 D8 L17 45:52 47 pts."
++BSA,2024,losses,Serie A,136,17,https://en.wikipedia.org/wiki/2024_Campeonato_Brasileiro_S%C3%A9rie_A,"Vitoria, Brasileirão Série A 2024: P38 W13 D8 L17 45:52 47 pts."
++BSA,2024,played,Serie A,136,38,https://en.wikipedia.org/wiki/2024_Campeonato_Brasileiro_S%C3%A9rie_A,"Vitoria, Brasileirão Série A 2024: P38 W13 D8 L17 45:52 47 pts."
++BSA,2024,points,Serie A,120,79,https://en.wikipedia.org/wiki/2024_Campeonato_Brasileiro_S%C3%A9rie_A,"Botafogo, Brasileirão Série A 2024: 79 points."
++BSA,2024,points,Serie A,136,47,https://en.wikipedia.org/wiki/2024_Campeonato_Brasileiro_S%C3%A9rie_A,"Vitoria, Brasileirão Série A 2024: P38 W13 D8 L17 45:52 47 pts."
++BSA,2024,table_first,Serie A,120,,https://en.wikipedia.org/wiki/2024_Campeonato_Brasileiro_S%C3%A9rie_A,"Botafogo, Brasileirão Série A 2024: first in the final table."
++BSA,2024,table_last,Serie A,1193,,https://en.wikipedia.org/wiki/2024_Campeonato_Brasileiro_S%C3%A9rie_A,"Cuiaba, Brasileirão Série A 2024: last in the final table."
++BSA,2024,top_scorer,,9893,,https://en.wikipedia.org/wiki/2024_Campeonato_Brasileiro_S%C3%A9rie_A,"Alerrandro (Vitoria), Brasileirão Série A 2024: top scorer."
++BSA,2024,top_scorer,,10007,,https://en.wikipedia.org/wiki/2024_Campeonato_Brasileiro_S%C3%A9rie_A,"Yuri Alberto (Corinthians), Brasileirão Série A 2024: top scorer."
++BSA,2024,wins,Serie A,136,13,https://en.wikipedia.org/wiki/2024_Campeonato_Brasileiro_S%C3%A9rie_A,"Vitoria, Brasileirão Série A 2024: P38 W13 D8 L17 45:52 47 pts."
++BSA,2025,goals,,10008,21,https://en.wikipedia.org/wiki/2025_Campeonato_Brasileiro_S%C3%A9rie_A,"Kaio Jorge (Cruzeiro), Brasileirão Série A 2025: 21 league goals."
++BSA,2025,points,Serie A,127,79,https://en.wikipedia.org/wiki/2025_Campeonato_Brasileiro_S%C3%A9rie_A,"Flamengo, Brasileirão Série A 2025: 79 points."
++BSA,2025,table_first,Serie A,127,,https://en.wikipedia.org/wiki/2025_Campeonato_Brasileiro_S%C3%A9rie_A,"Flamengo, Brasileirão Série A 2025: first in the final table."
++BSA,2025,table_last,Serie A,123,,https://en.wikipedia.org/wiki/2025_Campeonato_Brasileiro_S%C3%A9rie_A,"Sport Recife, Brasileirão Série A 2025: last in the final table."
++BSA,2025,top_scorer,,10008,,https://en.wikipedia.org/wiki/2025_Campeonato_Brasileiro_S%C3%A9rie_A,"Kaio Jorge (Cruzeiro), Brasileirão Série A 2025: top scorer."
++CAFCL,2024,title,,1036,,https://en.wikipedia.org/wiki/2025_CAF_Champions_League_final,"Pyramids, CAF Champions League 2024-25: won the title."
++CAFCL,2025,title,,2699,,https://en.wikipedia.org/wiki/2026_CAF_Champions_League_final,"Mamelodi Sundowns, CAF Champions League 2025-26: won the title."
++CCCU,2025,title,,2295,,https://en.wikipedia.org/wiki/2025_CONCACAF_Champions_Cup_final,"Cruz Azul, CONCACAF Champions Cup 2025: won the title."
++CCCU,2026,title,,2281,,https://en.wikipedia.org/wiki/2026_CONCACAF_Champions_Cup,"Toluca, CONCACAF Champions Cup 2026: won the title."
++CDF,2024,title,,85,,https://en.wikipedia.org/wiki/2025_Coupe_de_France_final,"Paris Saint-Germain, Coupe de France 2024-25: won the title."
++CDF,2025,title,,116,,https://en.wikipedia.org/wiki/2026_Coupe_de_France_final,"Lens, Coupe de France 2025-26: won the title."
++CDR,2024,title,,529,,https://en.wikipedia.org/wiki/2025_Copa_del_Rey_final,"Barcelona, Copa del Rey 2024-25: won the title."
++CDR,2025,title,,548,,https://en.wikipedia.org/wiki/2026_Copa_del_Rey_final,"Real Sociedad, Copa del Rey 2025-26: won the title."
++CIT,2024,title,,500,,https://en.wikipedia.org/wiki/2025_Coppa_Italia_final,"Bologna, Coppa Italia 2024-25: won the title."
++CIT,2025,title,,505,,https://en.wikipedia.org/wiki/2026_Coppa_Italia_final,"Inter Milan, Coppa Italia 2025-26: won the title."
++CNL,2024,title,,16,,https://en.wikipedia.org/wiki/2025_CONCACAF_Nations_League_Finals,"Mexico, CONCACAF Nations League 2024-25: won the title."
++COAM,2024,title,,26,,https://en.wikipedia.org/wiki/2024_Copa_Am%C3%A9rica_final,"Argentina, Copa América 2024: won the title."
++CWC,2025,title,,49,,https://en.wikipedia.org/wiki/2025_FIFA_Club_World_Cup_final,"Chelsea, FIFA Club World Cup 2025: won the title."
++DFBP,2024,title,,172,,https://en.wikipedia.org/wiki/2025_DFB-Pokal_final,"VfB Stuttgart, DFB-Pokal 2024-25: won the title."
++DFBP,2025,title,,157,,https://en.wikipedia.org/wiki/2026_DFB-Pokal_final,"Bayern München, DFB-Pokal 2025-26: won the title."
++ED,2024,draws,Eredivisie,194,6,https://en.wikipedia.org/wiki/2024%E2%80%9325_Eredivisie,"AFC Ajax, Eredivisie 2024-25: P34 W24 D6 L4 67:32 78 pts."
++ED,2024,goals,,37784,24,https://en.wikipedia.org/wiki/2024%E2%80%9325_Eredivisie,"S. Steijn (FC Twente), Eredivisie 2024-25: 24 league goals. Conference League play-off goals are not league goals."
++ED,2024,goals_against,Eredivisie,194,32,https://en.wikipedia.org/wiki/2024%E2%80%9325_Eredivisie,"AFC Ajax, Eredivisie 2024-25: P34 W24 D6 L4 67:32 78 pts."
++ED,2024,goals_for,Eredivisie,194,67,https://en.wikipedia.org/wiki/2024%E2%80%9325_Eredivisie,"AFC Ajax, Eredivisie 2024-25: P34 W24 D6 L4 67:32 78 pts."
++ED,2024,losses,Eredivisie,194,4,https://en.wikipedia.org/wiki/2024%E2%80%9325_Eredivisie,"AFC Ajax, Eredivisie 2024-25: P34 W24 D6 L4 67:32 78 pts."
++ED,2024,played,Eredivisie,194,34,https://en.wikipedia.org/wiki/2024%E2%80%9325_Eredivisie,"AFC Ajax, Eredivisie 2024-25: P34 W24 D6 L4 67:32 78 pts."
++ED,2024,points,Eredivisie,194,78,https://en.wikipedia.org/wiki/2024%E2%80%9325_Eredivisie,"AFC Ajax, Eredivisie 2024-25: P34 W24 D6 L4 67:32 78 pts."
++ED,2024,points,Eredivisie,197,79,https://en.wikipedia.org/wiki/2024%E2%80%9325_Eredivisie,"PSV Eindhoven, Eredivisie 2024-25: 79 points."
++ED,2024,table_first,Eredivisie,197,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Eredivisie,"PSV Eindhoven, Eredivisie 2024-25: first in the final table."
++ED,2024,table_last,Eredivisie,419,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Eredivisie,"Almere City FC, Eredivisie 2024-25: last in the final table."
++ED,2024,top_scorer,,37784,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Eredivisie,"S. Steijn (FC Twente), Eredivisie 2024-25: top scorer."
++ED,2024,wins,Eredivisie,194,24,https://en.wikipedia.org/wiki/2024%E2%80%9325_Eredivisie,"AFC Ajax, Eredivisie 2024-25: P34 W24 D6 L4 67:32 78 pts."
++ED,2025,goals,,72155,25,https://en.wikipedia.org/wiki/2025%E2%80%9326_Eredivisie,"A. Ueda (Feyenoord), Eredivisie 2025-26: 25 league goals."
++ED,2025,points,Eredivisie,197,84,https://en.wikipedia.org/wiki/2025%E2%80%9326_Eredivisie,"PSV Eindhoven, Eredivisie 2025-26: 84 points."
++ED,2025,table_first,Eredivisie,197,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Eredivisie,"PSV Eindhoven, Eredivisie 2025-26: first in the final table."
++ED,2025,table_last,Eredivisie,206,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Eredivisie,"Heracles Almelo, Eredivisie 2025-26: last in the final table."
++ED,2025,top_scorer,,72155,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Eredivisie,"A. Ueda (Feyenoord), Eredivisie 2025-26: top scorer."
++EKS,2024,goals,,26665,28,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ekstraklasa,"E. Koulouris (Pogon Szczecin), Ekstraklasa 2024-25: 28 league goals."
++EKS,2024,points,Ekstraklasa,347,70,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ekstraklasa,"Lech Poznan, Ekstraklasa 2024-25: 70 points."
++EKS,2024,table_first,Ekstraklasa,347,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ekstraklasa,"Lech Poznan, Ekstraklasa 2024-25: first in the final table."
++EKS,2024,table_last,Ekstraklasa,3490,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ekstraklasa,"Puszcza Niepołomice, Ekstraklasa 2024-25: last in the final table."
++EKS,2024,top_scorer,,26665,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ekstraklasa,"E. Koulouris (Pogon Szczecin), Ekstraklasa 2024-25: top scorer."
++EKS,2025,draws,Ekstraklasa,343,7,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ekstraklasa,"Lechia Gdansk, Ekstraklasa 2025-26: P34 W12 D7 L15 62:65 38 pts. 5 points deducted."
++EKS,2025,goals,,61211,20,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ekstraklasa,"T. Bobček (Lechia Gdansk), Ekstraklasa 2025-26: 20 league goals."
++EKS,2025,goals_against,Ekstraklasa,343,65,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ekstraklasa,"Lechia Gdansk, Ekstraklasa 2025-26: P34 W12 D7 L15 62:65 38 pts. 5 points deducted."
++EKS,2025,goals_for,Ekstraklasa,343,62,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ekstraklasa,"Lechia Gdansk, Ekstraklasa 2025-26: P34 W12 D7 L15 62:65 38 pts. 5 points deducted."
++EKS,2025,losses,Ekstraklasa,343,15,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ekstraklasa,"Lechia Gdansk, Ekstraklasa 2025-26: P34 W12 D7 L15 62:65 38 pts. 5 points deducted."
++EKS,2025,played,Ekstraklasa,343,34,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ekstraklasa,"Lechia Gdansk, Ekstraklasa 2025-26: P34 W12 D7 L15 62:65 38 pts. 5 points deducted."
++EKS,2025,points,Ekstraklasa,343,38,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ekstraklasa,"Lechia Gdansk, Ekstraklasa 2025-26: P34 W12 D7 L15 62:65 38 pts. 5 points deducted."
++EKS,2025,points,Ekstraklasa,347,60,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ekstraklasa,"Lech Poznan, Ekstraklasa 2025-26: 60 points."
++EKS,2025,table_first,Ekstraklasa,347,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ekstraklasa,"Lech Poznan, Ekstraklasa 2025-26: first in the final table."
++EKS,2025,table_last,Ekstraklasa,3487,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ekstraklasa,"Nieciecza, Ekstraklasa 2025-26: last in the final table."
++EKS,2025,top_scorer,,61211,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ekstraklasa,"T. Bobček (Lechia Gdansk), Ekstraklasa 2025-26: top scorer."
++EKS,2025,wins,Ekstraklasa,343,12,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ekstraklasa,"Lechia Gdansk, Ekstraklasa 2025-26: P34 W12 D7 L15 62:65 38 pts. 5 points deducted."
++EURO,2024,title,,9,,https://en.wikipedia.org/wiki/UEFA_Euro_2024_final,"Spain, UEFA Euro 2024: won the title."
++FAC,2024,title,,52,,https://en.wikipedia.org/wiki/2025_FA_Cup_final,"Crystal Palace, FA Cup 2024-25: won the title."
++FAC,2025,title,,50,,https://en.wikipedia.org/wiki/2026_FA_Cup_final,"Manchester City, FA Cup 2025-26: won the title."
++GCUP,2025,title,,16,,https://en.wikipedia.org/wiki/2025_CONCACAF_Gold_Cup_final,"Mexico, CONCACAF Gold Cup 2025: won the title."
++J1,2025,goals,,9550,21,https://en.wikipedia.org/wiki/2025_J1_League,"Léo Ceará (Kashima), J1 League 2025: 21 league goals."
++J1,2025,points,J-League,290,76,https://en.wikipedia.org/wiki/2025_J1_League,"Kashima, J1 League 2025: 76 points."
++J1,2025,table_first,J-League,290,,https://en.wikipedia.org/wiki/2025_J1_League,"Kashima, J1 League 2025: first in the final table."
++J1,2025,table_last,J-League,311,,https://en.wikipedia.org/wiki/2025_J1_League,"Albirex Niigata, J1 League 2025: last in the final table."
++J1,2025,top_scorer,,9550,,https://en.wikipedia.org/wiki/2025_J1_League,"Léo Ceará (Kashima), J1 League 2025: top scorer."
++J1,2026,goals,,9550,10,https://en.wikipedia.org/wiki/J1_100_Year_Vision_League,"Léo Ceará (Kashima), J1 League 2026: 10 league goals."
++J1,2026,goals,,33976,10,https://en.wikipedia.org/wiki/J1_100_Year_Vision_League,"Y. Yamagishi (Nagoya Grampus), J1 League 2026: 10 league goals."
++J1,2026,goals,,352457,10,https://en.wikipedia.org/wiki/J1_100_Year_Vision_League,"K. Tanimura (Yokohama F. Marinos), J1 League 2026: 10 league goals."
++J1,2026,points,East,290,45,https://en.wikipedia.org/wiki/J1_100_Year_Vision_League,"Kashima, J1 League 2026, East: 45 points."
++J1,2026,points,West,289,35,https://en.wikipedia.org/wiki/J1_100_Year_Vision_League,"Vissel Kobe, J1 League 2026, West: 35 points."
++J1,2026,table_first,East,290,,https://en.wikipedia.org/wiki/J1_100_Year_Vision_League,"Kashima, J1 League 2026, East: first in the final table."
++J1,2026,table_first,West,289,,https://en.wikipedia.org/wiki/J1_100_Year_Vision_League,"Vissel Kobe, J1 League 2026, West: first in the final table."
++J1,2026,table_last,East,301,,https://en.wikipedia.org/wiki/J1_100_Year_Vision_League,"JEF United Chiba, J1 League 2026, East: last in the final table."
++J1,2026,table_last,West,316,,https://en.wikipedia.org/wiki/J1_100_Year_Vision_League,"Avispa Fukuoka, J1 League 2026, West: last in the final table."
++J1,2026,title,,289,,https://en.wikipedia.org/wiki/J1_100_Year_Vision_League,"Vissel Kobe, J1 100 Year Vision League: won the title."
++J1,2026,top_scorer,,9550,,https://en.wikipedia.org/wiki/J1_100_Year_Vision_League,"Léo Ceará (Kashima), J1 League 2026: top scorer."
++J1,2026,top_scorer,,33976,,https://en.wikipedia.org/wiki/J1_100_Year_Vision_League,"Y. Yamagishi (Nagoya Grampus), J1 League 2026: top scorer."
++J1,2026,top_scorer,,352457,,https://en.wikipedia.org/wiki/J1_100_Year_Vision_League,"K. Tanimura (Yokohama F. Marinos), J1 League 2026: top scorer."
++KL1,2024,goals,,34822,15,https://en.wikipedia.org/wiki/2024_K_League_1,"S. Mugoša (Incheon United), K League 1 2024: 15 league goals."
++KL1,2024,points,K League 1: Championship Round,2767,72,https://en.wikipedia.org/wiki/2024_K_League_1,"Ulsan Hyundai FC, K League 1 2024, K League 1: Championship Round: 72 points."
++KL1,2024,table_first,K League 1: Championship Round,2767,,https://en.wikipedia.org/wiki/2024_K_League_1,"Ulsan Hyundai FC, K League 1 2024, K League 1: Championship Round: first in the final table."
++KL1,2024,table_last,K League 1: Relegation Round,2763,,https://en.wikipedia.org/wiki/2024_K_League_1,"Incheon United, K League 1 2024, K League 1: Relegation Round: last in the final table."
++KL1,2024,top_scorer,,34822,,https://en.wikipedia.org/wiki/2024_K_League_1,"S. Mugoša (Incheon United), K League 1 2024: top scorer."
++KL1,2025,points,"K-League 1 2025, Championship Round",2762,79,https://en.wikipedia.org/wiki/2025_K_League_1,"Jeonbuk Motors, K League 1 2025, K-League 1 2025, Championship Round: 79 points."
++KL1,2025,table_first,"K-League 1 2025, Championship Round",2762,,https://en.wikipedia.org/wiki/2025_K_League_1,"Jeonbuk Motors, K League 1 2025, K-League 1 2025, Championship Round: first in the final table."
++KL1,2025,table_last,"K-League 1 2025, Relegation Round",2747,,https://en.wikipedia.org/wiki/2025_K_League_1,"Daegu FC, K League 1 2025, K-League 1 2025, Relegation Round: last in the final table."
++L1,2024,draws,Ligue 1,108,9,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ligue_1,"AJ Auxerre, Ligue 1 2024-25: P34 W11 D9 L14 48:51 42 pts."
++L1,2024,goals,,153,21,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ligue_1,"O. Dembélé (Paris Saint-Germain FC), Ligue 1 2024-25: 21 league goals."
++L1,2024,goals,,897,21,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ligue_1,"M. Greenwood (Olympique de Marseille), Ligue 1 2024-25: 21 league goals."
++L1,2024,goals_against,Ligue 1,108,51,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ligue_1,"AJ Auxerre, Ligue 1 2024-25: P34 W11 D9 L14 48:51 42 pts."
++L1,2024,goals_for,Ligue 1,108,48,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ligue_1,"AJ Auxerre, Ligue 1 2024-25: P34 W11 D9 L14 48:51 42 pts."
++L1,2024,losses,Ligue 1,108,14,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ligue_1,"AJ Auxerre, Ligue 1 2024-25: P34 W11 D9 L14 48:51 42 pts."
++L1,2024,played,Ligue 1,108,34,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ligue_1,"AJ Auxerre, Ligue 1 2024-25: P34 W11 D9 L14 48:51 42 pts."
++L1,2024,points,Ligue 1,85,84,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ligue_1,"Paris Saint-Germain FC, Ligue 1 2024-25: 84 points."
++L1,2024,points,Ligue 1,108,42,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ligue_1,"AJ Auxerre, Ligue 1 2024-25: P34 W11 D9 L14 48:51 42 pts."
++L1,2024,table_first,Ligue 1,85,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ligue_1,"Paris Saint-Germain FC, Ligue 1 2024-25: first in the final table."
++L1,2024,table_last,Ligue 1,82,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ligue_1,"Montpellier, Ligue 1 2024-25: last in the final table."
++L1,2024,top_scorer,,153,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ligue_1,"O. Dembélé (Paris Saint-Germain FC), Ligue 1 2024-25: top scorer."
++L1,2024,top_scorer,,897,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ligue_1,"M. Greenwood (Olympique de Marseille), Ligue 1 2024-25: top scorer."
++L1,2024,wins,Ligue 1,108,11,https://en.wikipedia.org/wiki/2024%E2%80%9325_Ligue_1,"AJ Auxerre, Ligue 1 2024-25: P34 W11 D9 L14 48:51 42 pts."
++L1,2025,draws,Ligue 1,84,11,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"OGC Nice, Ligue 1 2025-26: P34 W7 D11 L16 37:60 32 pts. The relegation play-off against Saint-Étienne is not a league match."
++L1,2025,draws,Ligue 1,94,8,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"Stade Rennais FC, Ligue 1 2025-26: P34 W17 D8 L9 59:50 59 pts."
++L1,2025,goals,,163004,21,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"E. Lepaul (Stade Rennais FC), Ligue 1 2025-26: 21 league goals."
++L1,2025,goals_against,Ligue 1,84,60,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"OGC Nice, Ligue 1 2025-26: P34 W7 D11 L16 37:60 32 pts. The relegation play-off against Saint-Étienne is not a league match."
++L1,2025,goals_against,Ligue 1,94,50,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"Stade Rennais FC, Ligue 1 2025-26: P34 W17 D8 L9 59:50 59 pts."
++L1,2025,goals_for,Ligue 1,84,37,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"OGC Nice, Ligue 1 2025-26: P34 W7 D11 L16 37:60 32 pts. The relegation play-off against Saint-Étienne is not a league match."
++L1,2025,goals_for,Ligue 1,94,59,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"Stade Rennais FC, Ligue 1 2025-26: P34 W17 D8 L9 59:50 59 pts."
++L1,2025,losses,Ligue 1,84,16,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"OGC Nice, Ligue 1 2025-26: P34 W7 D11 L16 37:60 32 pts. The relegation play-off against Saint-Étienne is not a league match."
++L1,2025,losses,Ligue 1,94,9,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"Stade Rennais FC, Ligue 1 2025-26: P34 W17 D8 L9 59:50 59 pts."
++L1,2025,played,Ligue 1,84,34,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"OGC Nice, Ligue 1 2025-26: P34 W7 D11 L16 37:60 32 pts. The relegation play-off against Saint-Étienne is not a league match."
++L1,2025,played,Ligue 1,94,34,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"Stade Rennais FC, Ligue 1 2025-26: P34 W17 D8 L9 59:50 59 pts."
++L1,2025,points,Ligue 1,84,32,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"OGC Nice, Ligue 1 2025-26: P34 W7 D11 L16 37:60 32 pts. The relegation play-off against Saint-Étienne is not a league match."
++L1,2025,points,Ligue 1,85,76,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"Paris Saint-Germain FC, Ligue 1 2025-26: 76 points."
++L1,2025,points,Ligue 1,94,59,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"Stade Rennais FC, Ligue 1 2025-26: P34 W17 D8 L9 59:50 59 pts."
++L1,2025,table_first,Ligue 1,85,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"Paris Saint-Germain FC, Ligue 1 2025-26: first in the final table."
++L1,2025,table_last,Ligue 1,112,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"FC Metz, Ligue 1 2025-26: last in the final table."
++L1,2025,top_scorer,,163004,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"E. Lepaul (Stade Rennais FC), Ligue 1 2025-26: top scorer."
++L1,2025,wins,Ligue 1,84,7,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"OGC Nice, Ligue 1 2025-26: P34 W7 D11 L16 37:60 32 pts. The relegation play-off against Saint-Étienne is not a league match."
++L1,2025,wins,Ligue 1,94,17,https://en.wikipedia.org/wiki/2025%E2%80%9326_Ligue_1,"Stade Rennais FC, Ligue 1 2025-26: P34 W17 D8 L9 59:50 59 pts."
++LIBER,2025,title,,127,,https://en.wikipedia.org/wiki/2025_Copa_Libertadores_final,"Flamengo, Copa Libertadores 2025: won the title."
++LIBER,2026,title,,121,,https://en.wikipedia.org/wiki/2026_Copa_Libertadores,"Palmeiras, Copa Libertadores 2026: won the title."
++LMX,2024,title,,2281,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Liga_MX_season,"Toluca, Liga MX Clausura 2025: won the title."
++LMX,2025,title,,2295,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Liga_MX_season,"Cruz Azul, Liga MX Clausura 2026: won the title."
++LP,2024,draws,Primeira Liga,4716,9,https://en.wikipedia.org/wiki/2024%E2%80%9325_Primeira_Liga,"Casa Pia AC, Primeira Liga 2024-25: P34 W12 D9 L13 39:44 45 pts."
++LP,2024,goals,,18979,39,https://en.wikipedia.org/wiki/2024%E2%80%9325_Primeira_Liga,"V. Gyökeres (Sporting CP), Primeira Liga 2024-25: 39 league goals."
++LP,2024,goals_against,Primeira Liga,4716,44,https://en.wikipedia.org/wiki/2024%E2%80%9325_Primeira_Liga,"Casa Pia AC, Primeira Liga 2024-25: P34 W12 D9 L13 39:44 45 pts."
++LP,2024,goals_for,Primeira Liga,4716,39,https://en.wikipedia.org/wiki/2024%E2%80%9325_Primeira_Liga,"Casa Pia AC, Primeira Liga 2024-25: P34 W12 D9 L13 39:44 45 pts."
++LP,2024,losses,Primeira Liga,4716,13,https://en.wikipedia.org/wiki/2024%E2%80%9325_Primeira_Liga,"Casa Pia AC, Primeira Liga 2024-25: P34 W12 D9 L13 39:44 45 pts."
++LP,2024,played,Primeira Liga,4716,34,https://en.wikipedia.org/wiki/2024%E2%80%9325_Primeira_Liga,"Casa Pia AC, Primeira Liga 2024-25: P34 W12 D9 L13 39:44 45 pts."
++LP,2024,points,Primeira Liga,228,82,https://en.wikipedia.org/wiki/2024%E2%80%9325_Primeira_Liga,"Sporting CP, Primeira Liga 2024-25: 82 points."
++LP,2024,points,Primeira Liga,4716,45,https://en.wikipedia.org/wiki/2024%E2%80%9325_Primeira_Liga,"Casa Pia AC, Primeira Liga 2024-25: P34 W12 D9 L13 39:44 45 pts."
++LP,2024,table_first,Primeira Liga,228,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Primeira_Liga,"Sporting CP, Primeira Liga 2024-25: first in the final table."
++LP,2024,table_last,Primeira Liga,222,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Primeira_Liga,"Boavista, Primeira Liga 2024-25: last in the final table."
++LP,2024,top_scorer,,18979,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Primeira_Liga,"V. Gyökeres (Sporting CP), Primeira Liga 2024-25: top scorer."
++LP,2024,wins,Primeira Liga,4716,12,https://en.wikipedia.org/wiki/2024%E2%80%9325_Primeira_Liga,"Casa Pia AC, Primeira Liga 2024-25: P34 W12 D9 L13 39:44 45 pts."
++LP,2025,draws,Primeira Liga,240,6,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"FC Arouca, Primeira Liga 2025-26: P34 W12 D6 L16 47:64 42 pts."
++LP,2025,draws,Primeira Liga,4716,12,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"Casa Pia AC, Primeira Liga 2025-26: P34 W6 D12 L16 31:57 30 pts. The relegation play-off is not a league match."
++LP,2025,goals,,47237,28,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"L. Suárez (Sporting CP), Primeira Liga 2025-26: 28 league goals."
++LP,2025,goals_against,Primeira Liga,240,64,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"FC Arouca, Primeira Liga 2025-26: P34 W12 D6 L16 47:64 42 pts."
++LP,2025,goals_against,Primeira Liga,4716,57,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"Casa Pia AC, Primeira Liga 2025-26: P34 W6 D12 L16 31:57 30 pts. The relegation play-off is not a league match."
++LP,2025,goals_for,Primeira Liga,240,47,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"FC Arouca, Primeira Liga 2025-26: P34 W12 D6 L16 47:64 42 pts."
++LP,2025,goals_for,Primeira Liga,4716,31,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"Casa Pia AC, Primeira Liga 2025-26: P34 W6 D12 L16 31:57 30 pts. The relegation play-off is not a league match."
++LP,2025,losses,Primeira Liga,240,16,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"FC Arouca, Primeira Liga 2025-26: P34 W12 D6 L16 47:64 42 pts."
++LP,2025,losses,Primeira Liga,4716,16,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"Casa Pia AC, Primeira Liga 2025-26: P34 W6 D12 L16 31:57 30 pts. The relegation play-off is not a league match."
++LP,2025,played,Primeira Liga,240,34,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"FC Arouca, Primeira Liga 2025-26: P34 W12 D6 L16 47:64 42 pts."
++LP,2025,played,Primeira Liga,4716,34,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"Casa Pia AC, Primeira Liga 2025-26: P34 W6 D12 L16 31:57 30 pts. The relegation play-off is not a league match."
++LP,2025,points,Primeira Liga,212,88,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"FC Porto, Primeira Liga 2025-26: 88 points."
++LP,2025,points,Primeira Liga,240,42,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"FC Arouca, Primeira Liga 2025-26: P34 W12 D6 L16 47:64 42 pts."
++LP,2025,points,Primeira Liga,4716,30,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"Casa Pia AC, Primeira Liga 2025-26: P34 W6 D12 L16 31:57 30 pts. The relegation play-off is not a league match."
++LP,2025,table_first,Primeira Liga,212,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"FC Porto, Primeira Liga 2025-26: first in the final table."
++LP,2025,table_last,Primeira Liga,21595,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"AVS, Primeira Liga 2025-26: last in the final table."
++LP,2025,top_scorer,,47237,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"L. Suárez (Sporting CP), Primeira Liga 2025-26: top scorer."
++LP,2025,wins,Primeira Liga,240,12,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"FC Arouca, Primeira Liga 2025-26: P34 W12 D6 L16 47:64 42 pts."
++LP,2025,wins,Primeira Liga,4716,6,https://en.wikipedia.org/wiki/2025%E2%80%9326_Primeira_Liga,"Casa Pia AC, Primeira Liga 2025-26: P34 W6 D12 L16 31:57 30 pts. The relegation play-off is not a league match."
++MLS,2024,goals,,2928,23,https://en.wikipedia.org/wiki/2024_Major_League_Soccer_season,"C. Benteke (DC United), Major League Soccer 2024: 23 league goals."
++MLS,2024,points,Eastern Conference,9568,74,https://en.wikipedia.org/wiki/2024_Major_League_Soccer_season,"Inter Miami, Major League Soccer 2024, Eastern Conference: 74 points."
++MLS,2024,points,Western Conference,1616,64,https://en.wikipedia.org/wiki/2024_Major_League_Soccer_season,"Los Angeles FC, Major League Soccer 2024, Western Conference: 64 points."
++MLS,2024,table_first,Eastern Conference,9568,,https://en.wikipedia.org/wiki/2024_Major_League_Soccer_season,"Inter Miami, Major League Soccer 2024, Eastern Conference: first in the final table."
++MLS,2024,table_first,Western Conference,1616,,https://en.wikipedia.org/wiki/2024_Major_League_Soccer_season,"Los Angeles FC, Major League Soccer 2024, Western Conference: first in the final table."
++MLS,2024,table_last,Eastern Conference,1607,,https://en.wikipedia.org/wiki/2024_Major_League_Soccer_season,"Chicago Fire, Major League Soccer 2024, Eastern Conference: last in the final table."
++MLS,2024,table_last,Western Conference,1596,,https://en.wikipedia.org/wiki/2024_Major_League_Soccer_season,"San Jose Earthquakes, Major League Soccer 2024, Western Conference: last in the final table."
++MLS,2024,top_scorer,,2928,,https://en.wikipedia.org/wiki/2024_Major_League_Soccer_season,"C. Benteke (DC United), Major League Soccer 2024: top scorer."
++MLS,2025,goals,,154,29,https://en.wikipedia.org/wiki/2025_Major_League_Soccer_season,"L. Messi (Inter Miami), Major League Soccer 2025: 29 league goals. MLS Cup play-off goals are not season goals."
++MLS,2025,points,Eastern Conference,1599,66,https://en.wikipedia.org/wiki/2025_Major_League_Soccer_season,"Philadelphia Union, Major League Soccer 2025, Eastern Conference: 66 points."
++MLS,2025,points,Western Conference,25484,63,https://en.wikipedia.org/wiki/2025_Major_League_Soccer_season,"San Diego, Major League Soccer 2025, Western Conference: 63 points."
++MLS,2025,table_first,Eastern Conference,1599,,https://en.wikipedia.org/wiki/2025_Major_League_Soccer_season,"Philadelphia Union, Major League Soccer 2025, Eastern Conference: first in the final table."
++MLS,2025,table_first,Western Conference,25484,,https://en.wikipedia.org/wiki/2025_Major_League_Soccer_season,"San Diego, Major League Soccer 2025, Western Conference: first in the final table."
++MLS,2025,table_last,Eastern Conference,1615,,https://en.wikipedia.org/wiki/2025_Major_League_Soccer_season,"DC United, Major League Soccer 2025, Eastern Conference: last in the final table."
++MLS,2025,table_last,Western Conference,1611,,https://en.wikipedia.org/wiki/2025_Major_League_Soccer_season,"Sporting Kansas City, Major League Soccer 2025, Western Conference: last in the final table."
++MLS,2025,title,,9568,,https://en.wikipedia.org/wiki/2025_Major_League_Soccer_season,"Inter Miami, MLS Cup 2025: won the title."
++MLS,2025,top_scorer,,154,,https://en.wikipedia.org/wiki/2025_Major_League_Soccer_season,"L. Messi (Inter Miami), Major League Soccer 2025: top scorer."
++PD,2024,goals,,278,31,https://en.wikipedia.org/wiki/2024%E2%80%9325_La_Liga,"Kylian Mbappé (Real Madrid), La Liga 2024-25: 31 league goals."
++PD,2024,points,LaLiga,529,88,https://en.wikipedia.org/wiki/2024%E2%80%9325_La_Liga,"FC Barcelona, La Liga 2024-25: 88 points."
++PD,2024,table_first,LaLiga,529,,https://en.wikipedia.org/wiki/2024%E2%80%9325_La_Liga,"FC Barcelona, La Liga 2024-25: first in the final table."
++PD,2024,table_last,LaLiga,720,,https://en.wikipedia.org/wiki/2024%E2%80%9325_La_Liga,"Valladolid, La Liga 2024-25: last in the final table."
++PD,2024,top_scorer,,278,,https://en.wikipedia.org/wiki/2024%E2%80%9325_La_Liga,"Kylian Mbappé (Real Madrid), La Liga 2024-25: top scorer."
++PD,2025,goals,,278,25,https://en.wikipedia.org/wiki/2025%E2%80%9326_La_Liga,"Kylian Mbappé (Real Madrid), La Liga 2025-26: 25 league goals."
++PD,2025,points,Primera División,529,94,https://en.wikipedia.org/wiki/2025%E2%80%9326_La_Liga,"FC Barcelona, La Liga 2025-26: 94 points."
++PD,2025,table_first,Primera División,529,,https://en.wikipedia.org/wiki/2025%E2%80%9326_La_Liga,"FC Barcelona, La Liga 2025-26: first in the final table."
++PD,2025,table_last,Primera División,718,,https://en.wikipedia.org/wiki/2025%E2%80%9326_La_Liga,"Real Oviedo, La Liga 2025-26: last in the final table."
++PD,2025,top_scorer,,278,,https://en.wikipedia.org/wiki/2025%E2%80%9326_La_Liga,"Kylian Mbappé (Real Madrid), La Liga 2025-26: top scorer."
++PL,2023,draws,Premier League,45,9,https://en.wikipedia.org/wiki/2023%E2%80%9324_Premier_League,"Everton, Premier League 2023-24: P38 W13 D9 L16 40:51 40 pts. 8 points deducted."
++PL,2023,draws,Premier League,65,9,https://en.wikipedia.org/wiki/2023%E2%80%9324_Premier_League,"Nottingham Forest, Premier League 2023-24: P38 W9 D9 L20 49:67 32 pts. 4 points deducted."
++PL,2023,goals_against,Premier League,45,51,https://en.wikipedia.org/wiki/2023%E2%80%9324_Premier_League,"Everton, Premier League 2023-24: P38 W13 D9 L16 40:51 40 pts. 8 points deducted."
++PL,2023,goals_against,Premier League,65,67,https://en.wikipedia.org/wiki/2023%E2%80%9324_Premier_League,"Nottingham Forest, Premier League 2023-24: P38 W9 D9 L20 49:67 32 pts. 4 points deducted."
++PL,2023,goals_for,Premier League,45,40,https://en.wikipedia.org/wiki/2023%E2%80%9324_Premier_League,"Everton, Premier League 2023-24: P38 W13 D9 L16 40:51 40 pts. 8 points deducted."
++PL,2023,goals_for,Premier League,65,49,https://en.wikipedia.org/wiki/2023%E2%80%9324_Premier_League,"Nottingham Forest, Premier League 2023-24: P38 W9 D9 L20 49:67 32 pts. 4 points deducted."
++PL,2023,losses,Premier League,45,16,https://en.wikipedia.org/wiki/2023%E2%80%9324_Premier_League,"Everton, Premier League 2023-24: P38 W13 D9 L16 40:51 40 pts. 8 points deducted."
++PL,2023,losses,Premier League,65,20,https://en.wikipedia.org/wiki/2023%E2%80%9324_Premier_League,"Nottingham Forest, Premier League 2023-24: P38 W9 D9 L20 49:67 32 pts. 4 points deducted."
++PL,2023,played,Premier League,45,38,https://en.wikipedia.org/wiki/2023%E2%80%9324_Premier_League,"Everton, Premier League 2023-24: P38 W13 D9 L16 40:51 40 pts. 8 points deducted."
++PL,2023,played,Premier League,65,38,https://en.wikipedia.org/wiki/2023%E2%80%9324_Premier_League,"Nottingham Forest, Premier League 2023-24: P38 W9 D9 L20 49:67 32 pts. 4 points deducted."
++PL,2023,points,Premier League,45,40,https://en.wikipedia.org/wiki/2023%E2%80%9324_Premier_League,"Everton, Premier League 2023-24: P38 W13 D9 L16 40:51 40 pts. 8 points deducted."
++PL,2023,points,Premier League,65,32,https://en.wikipedia.org/wiki/2023%E2%80%9324_Premier_League,"Nottingham Forest, Premier League 2023-24: P38 W9 D9 L20 49:67 32 pts. 4 points deducted."
++PL,2023,wins,Premier League,45,13,https://en.wikipedia.org/wiki/2023%E2%80%9324_Premier_League,"Everton, Premier League 2023-24: P38 W13 D9 L16 40:51 40 pts. 8 points deducted."
++PL,2023,wins,Premier League,65,9,https://en.wikipedia.org/wiki/2023%E2%80%9324_Premier_League,"Nottingham Forest, Premier League 2023-24: P38 W9 D9 L20 49:67 32 pts. 4 points deducted."
++PL,2024,goals,,306,29,https://en.wikipedia.org/wiki/2024%E2%80%9325_Premier_League,"Mohamed Salah (Liverpool FC), Premier League 2024-25: 29 league goals."
++PL,2024,points,Premier League,40,84,https://en.wikipedia.org/wiki/2024%E2%80%9325_Premier_League,"Liverpool FC, Premier League 2024-25: 84 points."
++PL,2024,table_first,Premier League,40,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Premier_League,"Liverpool FC, Premier League 2024-25: first in the final table."
++PL,2024,table_last,Premier League,41,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Premier_League,"Southampton, Premier League 2024-25: last in the final table."
++PL,2024,top_scorer,,306,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Premier_League,"Mohamed Salah (Liverpool FC), Premier League 2024-25: top scorer."
++PL,2025,goals,,1100,27,https://en.wikipedia.org/wiki/2025%E2%80%9326_Premier_League,"E. Haaland (Manchester City FC), Premier League 2025-26: 27 league goals."
++PL,2025,points,Premier League,42,85,https://en.wikipedia.org/wiki/2025%E2%80%9326_Premier_League,"Arsenal FC, Premier League 2025-26: 85 points."
++PL,2025,table_first,Premier League,42,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Premier_League,"Arsenal FC, Premier League 2025-26: first in the final table."
++PL,2025,table_last,Premier League,39,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Premier_League,"Wolverhampton Wanderers FC, Premier League 2025-26: last in the final table."
++PL,2025,top_scorer,,1100,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Premier_League,"E. Haaland (Manchester City FC), Premier League 2025-26: top scorer."
++SA,2022,draws,Serie A,496,6,https://en.wikipedia.org/wiki/2022%E2%80%9323_Serie_A,"Juventus, Serie A 2022-23: P38 W22 D6 L10 56:33 62 pts. 10 points deducted."
++SA,2022,goals_against,Serie A,496,33,https://en.wikipedia.org/wiki/2022%E2%80%9323_Serie_A,"Juventus, Serie A 2022-23: P38 W22 D6 L10 56:33 62 pts. 10 points deducted."
++SA,2022,goals_for,Serie A,496,56,https://en.wikipedia.org/wiki/2022%E2%80%9323_Serie_A,"Juventus, Serie A 2022-23: P38 W22 D6 L10 56:33 62 pts. 10 points deducted."
++SA,2022,losses,Serie A,496,10,https://en.wikipedia.org/wiki/2022%E2%80%9323_Serie_A,"Juventus, Serie A 2022-23: P38 W22 D6 L10 56:33 62 pts. 10 points deducted."
++SA,2022,played,Serie A,496,38,https://en.wikipedia.org/wiki/2022%E2%80%9323_Serie_A,"Juventus, Serie A 2022-23: P38 W22 D6 L10 56:33 62 pts. 10 points deducted."
++SA,2022,points,Serie A,496,62,https://en.wikipedia.org/wiki/2022%E2%80%9323_Serie_A,"Juventus, Serie A 2022-23: P38 W22 D6 L10 56:33 62 pts. 10 points deducted."
++SA,2022,wins,Serie A,496,22,https://en.wikipedia.org/wiki/2022%E2%80%9323_Serie_A,"Juventus, Serie A 2022-23: P38 W22 D6 L10 56:33 62 pts. 10 points deducted."
++SA,2024,goals,,6420,25,https://en.wikipedia.org/wiki/2024%E2%80%9325_Serie_A,"M. Retegui (Atalanta BC), Serie A 2024-25: 25 league goals."
++SA,2024,points,Serie A,492,82,https://en.wikipedia.org/wiki/2024%E2%80%9325_Serie_A,"SSC Napoli, Serie A 2024-25: 82 points."
++SA,2024,table_first,Serie A,492,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Serie_A,"SSC Napoli, Serie A 2024-25: first in the final table."
++SA,2024,table_last,Serie A,1579,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Serie_A,"Monza, Serie A 2024-25: last in the final table."
++SA,2024,top_scorer,,6420,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Serie_A,"M. Retegui (Atalanta BC), Serie A 2024-25: top scorer."
++SA,2025,goals,,217,17,https://en.wikipedia.org/wiki/2025%E2%80%9326_Serie_A,"Lautaro Martínez (Inter Milan), Serie A 2025-26: 17 league goals."
++SA,2025,points,Serie A,505,87,https://en.wikipedia.org/wiki/2025%E2%80%9326_Serie_A,"Inter Milan, Serie A 2025-26: 87 points."
++SA,2025,table_first,Serie A,505,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Serie_A,"Inter Milan, Serie A 2025-26: first in the final table."
++SA,2025,table_last,Serie A,801,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Serie_A,"Pisa SC, Serie A 2025-26: last in the final table."
++SA,2025,top_scorer,,217,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Serie_A,"Lautaro Martínez (Inter Milan), Serie A 2025-26: top scorer."
++SPL,2024,goals,,874,25,https://en.wikipedia.org/wiki/2024%E2%80%9325_Saudi_Pro_League,"Cristiano Ronaldo (Al-Nassr), Saudi Pro League 2024-25: 25 league goals."
++SPL,2024,points,Saudi League,2938,83,https://en.wikipedia.org/wiki/2024%E2%80%9325_Saudi_Pro_League,"Al-Ittihad FC, Saudi Pro League 2024-25: 83 points."
++SPL,2024,table_first,Saudi League,2938,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Saudi_Pro_League,"Al-Ittihad FC, Saudi Pro League 2024-25: first in the final table."
++SPL,2024,table_last,Saudi League,2935,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Saudi_Pro_League,"Al-Raed, Saudi Pro League 2024-25: last in the final table."
++SPL,2024,top_scorer,,874,,https://en.wikipedia.org/wiki/2024%E2%80%9325_Saudi_Pro_League,"Cristiano Ronaldo (Al-Nassr), Saudi Pro League 2024-25: top scorer."
++SPL,2025,goals,,35532,33,https://en.wikipedia.org/wiki/2025%E2%80%9326_Saudi_Pro_League,"J. Quiñones (Al-Qadisiyah FC), Saudi Pro League 2025-26: 33 league goals."
++SPL,2025,points,Saudi League,2939,86,https://en.wikipedia.org/wiki/2025%E2%80%9326_Saudi_Pro_League,"Al-Nassr, Saudi Pro League 2025-26: 86 points."
++SPL,2025,table_first,Saudi League,2939,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Saudi_Pro_League,"Al-Nassr, Saudi Pro League 2025-26: first in the final table."
++SPL,2025,table_last,Saudi League,2992,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Saudi_Pro_League,"Al Najma, Saudi Pro League 2025-26: last in the final table."
++SPL,2025,top_scorer,,35532,,https://en.wikipedia.org/wiki/2025%E2%80%9326_Saudi_Pro_League,"J. Quiñones (Al-Qadisiyah FC), Saudi Pro League 2025-26: top scorer."
++TSL,2024,draws,Süper Lig,3563,5,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"Adana Demirspor, Süper Lig 2024-25: P36 W3 D5 L28 34:92 2 pts. 12 points deducted."
++TSL,2024,draws,Süper Lig,3583,10,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"Bodrum FK, Süper Lig 2024-25: P36 W9 D10 L17 26:43 37 pts."
++TSL,2024,goals,,2780,26,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"V. Osimhen (Galatasaray), Süper Lig 2024-25: 26 league goals."
++TSL,2024,goals_against,Süper Lig,3563,92,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"Adana Demirspor, Süper Lig 2024-25: P36 W3 D5 L28 34:92 2 pts. 12 points deducted."
++TSL,2024,goals_against,Süper Lig,3583,43,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"Bodrum FK, Süper Lig 2024-25: P36 W9 D10 L17 26:43 37 pts."
++TSL,2024,goals_for,Süper Lig,3563,34,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"Adana Demirspor, Süper Lig 2024-25: P36 W3 D5 L28 34:92 2 pts. 12 points deducted."
++TSL,2024,goals_for,Süper Lig,3583,26,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"Bodrum FK, Süper Lig 2024-25: P36 W9 D10 L17 26:43 37 pts."
++TSL,2024,losses,Süper Lig,3563,28,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"Adana Demirspor, Süper Lig 2024-25: P36 W3 D5 L28 34:92 2 pts. 12 points deducted."
++TSL,2024,losses,Süper Lig,3583,17,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"Bodrum FK, Süper Lig 2024-25: P36 W9 D10 L17 26:43 37 pts."
++TSL,2024,played,Süper Lig,3563,36,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"Adana Demirspor, Süper Lig 2024-25: P36 W3 D5 L28 34:92 2 pts. 12 points deducted."
++TSL,2024,played,Süper Lig,3583,36,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"Bodrum FK, Süper Lig 2024-25: P36 W9 D10 L17 26:43 37 pts."
++TSL,2024,points,Süper Lig,645,95,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"Galatasaray, Süper Lig 2024-25: 95 points."
++TSL,2024,points,Süper Lig,3563,2,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"Adana Demirspor, Süper Lig 2024-25: P36 W3 D5 L28 34:92 2 pts. 12 points deducted."
++TSL,2024,points,Süper Lig,3583,37,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"Bodrum FK, Süper Lig 2024-25: P36 W9 D10 L17 26:43 37 pts."
++TSL,2024,table_first,Süper Lig,645,,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"Galatasaray, Süper Lig 2024-25: first in the final table."
++TSL,2024,table_last,Süper Lig,3563,,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"Adana Demirspor, Süper Lig 2024-25: last in the final table."
++TSL,2024,top_scorer,,2780,,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"V. Osimhen (Galatasaray), Süper Lig 2024-25: top scorer."
++TSL,2024,wins,Süper Lig,3563,3,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"Adana Demirspor, Süper Lig 2024-25: P36 W3 D5 L28 34:92 2 pts. 12 points deducted."
++TSL,2024,wins,Süper Lig,3583,9,https://en.wikipedia.org/wiki/2024%E2%80%9325_S%C3%BCper_Lig,"Bodrum FK, Süper Lig 2024-25: P36 W9 D10 L17 26:43 37 pts."
++TSL,2025,goals,,15812,22,https://en.wikipedia.org/wiki/2025%E2%80%9326_S%C3%BCper_Lig,"P. Onuachu (Trabzonspor), Süper Lig 2025-26: 22 league goals."
++TSL,2025,goals,,53535,22,https://en.wikipedia.org/wiki/2025%E2%80%9326_S%C3%BCper_Lig,"E. Shomurodov (Başakşehir), Süper Lig 2025-26: 22 league goals."
++TSL,2025,points,Super Lig,645,77,https://en.wikipedia.org/wiki/2025%E2%80%9326_S%C3%BCper_Lig,"Galatasaray, Süper Lig 2025-26: 77 points."
++TSL,2025,table_first,Super Lig,645,,https://en.wikipedia.org/wiki/2025%E2%80%9326_S%C3%BCper_Lig,"Galatasaray, Süper Lig 2025-26: first in the final table."
++TSL,2025,table_last,Super Lig,3589,,https://en.wikipedia.org/wiki/2025%E2%80%9326_S%C3%BCper_Lig,"Fatih Karagümrük, Süper Lig 2025-26: last in the final table."
++TSL,2025,top_scorer,,15812,,https://en.wikipedia.org/wiki/2025%E2%80%9326_S%C3%BCper_Lig,"P. Onuachu (Trabzonspor), Süper Lig 2025-26: top scorer."
++TSL,2025,top_scorer,,53535,,https://en.wikipedia.org/wiki/2025%E2%80%9326_S%C3%BCper_Lig,"E. Shomurodov (Başakşehir), Süper Lig 2025-26: top scorer."
++UCL,2024,title,,85,,https://en.wikipedia.org/wiki/2025_UEFA_Champions_League_final,"Paris Saint-Germain, Champions League 2024-25: won the title."
++UCL,2025,title,,85,,https://en.wikipedia.org/wiki/2026_UEFA_Champions_League_final,"Paris Saint-Germain, Champions League 2025-26: won the title."
++UECL,2024,title,,49,,https://en.wikipedia.org/wiki/2025_UEFA_Conference_League_final,"Chelsea, Conference League 2024-25: won the title."
++UECL,2025,title,,52,,https://en.wikipedia.org/wiki/2026_UEFA_Conference_League_final,"Crystal Palace, Conference League 2025-26: won the title."
++UEL,2024,title,,47,,https://en.wikipedia.org/wiki/2025_UEFA_Europa_League_final,"Tottenham Hotspur, Europa League 2024-25: won the title."
++UEL,2025,title,,66,,https://en.wikipedia.org/wiki/2026_UEFA_Europa_League_final,"Aston Villa, Europa League 2025-26: won the title."
++UESC,2025,title,,85,,https://en.wikipedia.org/wiki/2025_UEFA_Super_Cup,"Paris Saint-Germain, UEFA Super Cup 2025: won the title."
++UESC,2026,title,,85,,https://en.wikipedia.org/wiki/2026_UEFA_Super_Cup,"Paris Saint-Germain, UEFA Super Cup 2026: won the title."
++VL,2025,points,"Veikkausliiga 2025, Championship Round",1165,67,https://en.wikipedia.org/wiki/2025_Veikkausliiga,"KuPS, Veikkausliiga 2025, Veikkausliiga 2025, Championship Round: 67 points."
++VL,2025,table_first,"Veikkausliiga 2025, Championship Round",1165,,https://en.wikipedia.org/wiki/2025_Veikkausliiga,"KuPS, Veikkausliiga 2025, Veikkausliiga 2025, Championship Round: first in the final table."
++VL,2025,table_last,"Veikkausliiga 2025, Relegation Round",2080,,https://en.wikipedia.org/wiki/2025_Veikkausliiga,"Haka, Veikkausliiga 2025, Veikkausliiga 2025, Relegation Round: last in the final table."
++VL,2026,points,Champion Group,1164,61,https://en.wikipedia.org/wiki/2026_Veikkausliiga,"Inter Turku, Veikkausliiga 2026, Champion Group: 61 points."
++VL,2026,table_first,Champion Group,1164,,https://en.wikipedia.org/wiki/2026_Veikkausliiga,"Inter Turku, Veikkausliiga 2026, Champion Group: first in the final table."
++VL,2026,table_last,Relegration Group,587,,https://en.wikipedia.org/wiki/2026_Veikkausliiga,"Mariehamn, Veikkausliiga 2026, Relegration Group: last in the final table."
++WC,2026,title,,9,,https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final,"Spain, FIFA World Cup 2026: won the title."
+diff --git a/dbt_project/seeds/schema.yml b/dbt_project/seeds/schema.yml
+index d9ce3755..87ee0f96 100644
+--- a/dbt_project/seeds/schema.yml
++++ b/dbt_project/seeds/schema.yml
+@@ -676,6 +676,7 @@ seeds:
+         on_pitch_away: int64
+         shootout_home: int64
+         shootout_away: int64
++        status_short: string
+         source_kind: string
+         source: string
+         note: string
+@@ -715,6 +716,11 @@ seeds:
+         description: "The home side's goals in the penalty shoot-out, for a match settled on penalties; NULL otherwise."
+       - name: shootout_away
+         description: "The away side's goals in the penalty shoot-out, for a match settled on penalties; NULL otherwise."
++      - name: status_short
++        description: "The official status of a match played to its end that the provider files under another status: FT, AET or PEN. NULL where the provider's status stands or the result is awarded."
++        tests:
++          - accepted_values:
++              values: ["FT", "AET", "PEN"]
+       - name: source_kind
+         description: "official = the league's or federation's decision or match record; match_reports = two independent match reports."
+         tests:
+@@ -1373,6 +1379,55 @@ seeds:
+       - name: working
+         description: "The team, competition, season and round in words."
+ 
++  - name: reference_facts
++    description: >
++      Real football facts, one per row, each read from its source: a title or cup won, the first
++      and last team of a final table and the first team's points, a team's whole record in a final
++      table, a season's top scorer and the goals scored. assert_marts_match_reference_facts fails when a
++      mart the site reads shows a different value or none.
++    config:
++      column_types:
++        league_code: string
++        season: int64
++        fact: string
++        table_name: string
++        subject_id: int64
++        expected_value: int64
++        source: string
++        working: string
++    tests:
++      - not_null_columns:
++          name: not_null_columns_reference_facts
++          columns:
++            - league_code
++            - season
++            - fact
++            - subject_id
++            - source
++            - working
++      - dbt_utils.unique_combination_of_columns:
++          combination_of_columns: [league_code, season, fact, table_name, subject_id]
++    columns:
++      - name: league_code
++        description: "{{ doc('league_code') }}"
++      - name: season
++        description: "{{ doc('season_api_year') }}"
++      - name: fact
++        description: "title, table_first, table_last, played, wins, draws, losses, goals_for, goals_against, points, top_scorer or goals."
++        tests:
++          - accepted_values:
++              values: ["title", "table_first", "table_last", "played", "wins", "draws", "losses", "goals_for", "goals_against", "points", "top_scorer", "goals"]
++      - name: table_name
++        description: "The final table the fact is about, as the provider names it; NULL for a title or a scorer."
++      - name: subject_id
++        description: "The team's provider id, or the player's for top_scorer and goals."
++      - name: expected_value
++        description: "The real figure; NULL for a title, a table place or a top scorer, where the subject is the fact."
++      - name: source
++        description: "URL of the page that shows the fact."
++      - name: working
++        description: "The fact in words."
++
+   - name: team_season_answer_key
+     description: >
+       Hand-worked season values for real team-seasons across competitions, a World Cup included:
+diff --git a/dbt_project/seeds/team_index_answer_key.csv b/dbt_project/seeds/team_index_answer_key.csv
+index e14927b4..f5cad1ae 100644
+--- a/dbt_project/seeds/team_index_answer_key.csv
++++ b/dbt_project/seeds/team_index_answer_key.csv
+@@ -5,7 +5,8 @@ AFCCL,2022,2932,5,https://www.the-afc.com/en/club/afc_champions_league/news/uraw
+ AFCCL,2023,2932,4,https://www.the-afc.com/en/club/afc_champions_league/news/resilience_powers_al_ain_past_al_hilal.html,"Al Hilal, AFC Champions League 2023-24: sf"
+ AFCCL,2024,2932,4,https://www.the-afc.com/en/club/afc_champions_league_elite.html/news/sensational-al-ahli-beat-al-hilal-to-book-final-spot,"Al Hilal, AFC Champions League Elite 2024-25: sf"
+ AFCCL,2025,2932,2,https://www.the-afc.com/en/club/afc_champions_league_elite.html/news/r16-al-hilal-sfc-ksa-3-2-4-3-al-sadd-sc-qat,"Al Hilal, AFC Champions League Elite 2025-26: r16"
+-AFCON,2025,31,7,https://www.cafonline.com/news/caf-appeal-board-media-statement/;https://www.cafonline.com/afcon2025/news/gueye-extra-time-stunner-hands-senegal-totalenergies-caf-afcon-2025-title/,"Morocco, Africa Cup of Nations 2025: final won"
++AFCON,2025,13,7,https://www.cafonline.com/afcon2025/news/gueye-extra-time-stunner-hands-senegal-totalenergies-caf-afcon-2025-title/;https://www.skysports.com/football/news/13615545,"Senegal, Africa Cup of Nations 2025: final won"
++AFCON,2025,31,6,https://www.cafonline.com/afcon2025/news/gueye-extra-time-stunner-hands-senegal-totalenergies-caf-afcon-2025-title/;https://www.skysports.com/football/news/13615545,"Morocco, Africa Cup of Nations 2025: final"
+ CAFCL,2021,1577,5,https://www.cafonline.com/caf-champions-league/news/totalenergies-caf-champions-league-final-match-facts-al-ahly-wydad-ac/;https://www.cafonline.com/caf-champions-league/news/wydad-al-ahly-face-off-in-repeat-of-last-year-s-totalenergies-caf-cl-final/,"Al Ahly, CAF Champions League 2021-22: final"
+ CAFCL,2022,1577,6,https://www.cafonline.com/total-caf-champions-league/2022/news/koller-delights-as-ahly-reclaim-totalenergies-caf-champions-league-title,"Al Ahly, CAF Champions League 2022-23: final won"
+ CAFCL,2023,1577,6,https://www.cafonline.com/caf-champions-league/news/ahly-crowned-champions-of-africa-for-record-extending-12th-title/,"Al Ahly, CAF Champions League 2023-24: final won"
+diff --git a/dbt_project/tests/assert_marts_match_reference_facts.sql b/dbt_project/tests/assert_marts_match_reference_facts.sql
+new file mode 100644
+index 00000000..4e621615
+--- /dev/null
++++ b/dbt_project/tests/assert_marts_match_reference_facts.sql
+@@ -0,0 +1,454 @@
++{#
++  Real football facts, each with its source in reference_facts, against the marts the site reads.
++  - title: the team carries cup_status winners in mart_team_competitions, and no other team of a
++    league-season in the seed carries it.
++  - table_first, table_last: the team alone holds the lowest or the highest standing_rank of the
++    named table in mart_standings.
++  - played, wins, draws, losses, goals_for, goals_against, points: the team's row of the named
++    table in mart_standings and in mart_team_competitions, and in mart_team_profile where the team
++    stands in that table only. The profile's points are the points won on the pitch, so they are
++    checked as 3 per seeded win and 1 per seeded draw.
++  - top_scorer: the player holds rank 1 of the season goals board in mart_leaderboards, and no
++    other player of a league-season in the seed holds it.
++  - goals: the player's goals on that board.
++  One row per fact a mart shows differently or not at all.
++#}
++{{ config(store_failures = true, severity = 'error') }}
++
++with facts as (
++    select
++        league_code,
++        season,
++        fact,
++        subject_id,
++        expected_value,
++        trim(table_name) as table_name
++    from {{ ref('reference_facts') }}
++),
++
++record_facts as (
++    select * from facts
++    where fact in ('played', 'wins', 'draws', 'losses', 'goals_for', 'goals_against', 'points')
++),
++
++standings as (
++    select
++        league_code,
++        season_api_year,
++        team_sk,
++        standing_rank,
++        played,
++        wins,
++        draws,
++        losses,
++        goals_scored as goals_for,
++        goals_conceded as goals_against,
++        points,
++        trim(group_name) as table_name
++    from {{ ref('mart_standings') }}
++),
++
++team_competitions as (
++    select
++        league_code,
++        season_api_year,
++        team_sk,
++        played,
++        wins,
++        draws,
++        losses,
++        goals_for,
++        goals_against,
++        points,
++        cup_status,
++        trim(standing_group_name) as table_name
++    from {{ ref('mart_team_competitions') }}
++),
++
++profile as (
++    select
++        league_code,
++        season_api_year,
++        team_sk,
++        played,
++        wins,
++        draws,
++        losses,
++        goals_for,
++        goals_against,
++        points
++    from {{ ref('mart_team_profile') }}
++),
++
++goals_board as (
++    select
++        league_code,
++        season_api_year,
++        player_sk,
++        rank,
++        goals_player
++    from {{ ref('mart_leaderboards') }}
++    where window_type = 'season_to_date' and metric_key = 'goals_player'
++),
++
++seeded_seasons as (
++    select distinct
++        league_code,
++        season
++    from facts
++),
++
++winners as (
++    select
++        league_code,
++        season_api_year,
++        team_sk
++    from team_competitions
++    where cup_status = 'winners'
++),
++
++title_mismatches as (
++    select
++        f.league_code,
++        f.season,
++        f.fact,
++        f.table_name,
++        f.subject_id,
++        'mart_team_competitions.cup_status' as served_in,
++        'winners' as expected_value,
++        cast(null as string) as served_value
++    from facts as f
++    left join winners as w
++        on
++            f.league_code = w.league_code
++            and f.season = w.season_api_year
++            and f.subject_id = w.team_sk
++    where f.fact = 'title' and w.team_sk is null
++    union all
++    select
++        w.league_code,
++        w.season_api_year,
++        'title' as fact,
++        cast(null as string) as table_name,
++        w.team_sk,
++        'mart_team_competitions.cup_status' as served_in,
++        cast(null as string) as expected_value,
++        'winners' as served_value
++    from winners as w
++    inner join seeded_seasons as s
++        on w.league_code = s.league_code and w.season_api_year = s.season
++    left join facts as f
++        on
++            w.league_code = f.league_code
++            and w.season_api_year = f.season
++            and w.team_sk = f.subject_id
++            and f.fact = 'title'
++    where f.subject_id is null
++),
++
++table_ends as (
++    select
++        league_code,
++        season_api_year,
++        table_name,
++        min(standing_rank) as first_rank,
++        max(standing_rank) as last_rank
++    from standings
++    group by league_code, season_api_year, table_name
++),
++
++end_teams as (
++    select
++        s.league_code,
++        s.season_api_year,
++        s.table_name,
++        if(s.standing_rank = e.first_rank, 'table_first', 'table_last') as fact,
++        string_agg(cast(s.team_sk as string), ',' order by s.team_sk) as team_ids
++    from standings as s
++    inner join table_ends as e
++        on
++            s.league_code = e.league_code
++            and s.season_api_year = e.season_api_year
++            and s.table_name = e.table_name
++            and s.standing_rank in (e.first_rank, e.last_rank)
++    group by s.league_code, s.season_api_year, s.table_name, fact
++),
++
++place_mismatches as (
++    select
++        f.league_code,
++        f.season,
++        f.fact,
++        f.table_name,
++        f.subject_id,
++        'mart_standings.standing_rank' as served_in,
++        cast(f.subject_id as string) as expected_value,
++        e.team_ids as served_value
++    from facts as f
++    left join end_teams as e
++        on
++            f.league_code = e.league_code
++            and f.season = e.season_api_year
++            and f.table_name = e.table_name
++            and f.fact = e.fact
++    where
++        f.fact in ('table_first', 'table_last')
++        and e.team_ids is distinct from cast(f.subject_id as string)
++),
++
++standing_values as (
++    select
++        s.league_code,
++        s.season_api_year,
++        s.table_name,
++        s.team_sk,
++        v.fact,
++        v.served_value
++    from standings as s
++    cross join
++        unnest([
++            struct('played' as fact, s.played as served_value),
++            struct('wins', s.wins),
++            struct('draws', s.draws),
++            struct('losses', s.losses),
++            struct('goals_for', s.goals_for),
++            struct('goals_against', s.goals_against),
++            struct('points', s.points)
++        ]) as v
++),
++
++competition_values as (
++    select
++        c.league_code,
++        c.season_api_year,
++        c.table_name,
++        c.team_sk,
++        v.fact,
++        v.served_value
++    from team_competitions as c
++    cross join
++        unnest([
++            struct('played' as fact, c.played as served_value),
++            struct('wins', c.wins),
++            struct('draws', c.draws),
++            struct('losses', c.losses),
++            struct('goals_for', c.goals_for),
++            struct('goals_against', c.goals_against),
++            struct('points', c.points)
++        ]) as v
++),
++
++single_table_teams as (
++    select
++        league_code,
++        season_api_year,
++        team_sk,
++        min(table_name) as only_table_name
++    from standings
++    group by league_code, season_api_year, team_sk
++    having count(distinct table_name) = 1
++),
++
++profile_values as (
++    select
++        t.league_code,
++        t.season_api_year,
++        t.only_table_name as table_name,
++        p.team_sk,
++        v.fact,
++        v.served_value
++    from single_table_teams as t
++    inner join profile as p
++        on
++            t.league_code = p.league_code
++            and t.season_api_year = p.season_api_year
++            and t.team_sk = p.team_sk
++    cross join
++        unnest([
++            struct('played' as fact, p.played as served_value),
++            struct('wins', p.wins),
++            struct('draws', p.draws),
++            struct('losses', p.losses),
++            struct('goals_for', p.goals_for),
++            struct('goals_against', p.goals_against),
++            struct('points', p.points)
++        ]) as v
++),
++
++seeded_points_won as (
++    select
++        league_code,
++        season,
++        table_name,
++        subject_id,
++        3 * sum(if(fact = 'wins', expected_value, 0)) + sum(if(fact = 'draws', expected_value, 0)) as points_won
++    from record_facts
++    group by league_code, season, table_name, subject_id
++    having countif(fact = 'wins') = 1 and countif(fact = 'draws') = 1
++),
++
++profile_facts as (
++    select
++        league_code,
++        season,
++        fact,
++        table_name,
++        subject_id,
++        expected_value
++    from record_facts
++    where fact != 'points'
++    union all
++    select
++        league_code,
++        season,
++        'points' as fact,
++        table_name,
++        subject_id,
++        points_won as expected_value
++    from seeded_points_won
++),
++
++record_mismatches as (
++    select
++        f.league_code,
++        f.season,
++        f.fact,
++        f.table_name,
++        f.subject_id,
++        'mart_standings.' || f.fact as served_in,
++        cast(f.expected_value as string) as expected_value,
++        cast(v.served_value as string) as served_value
++    from record_facts as f
++    left join standing_values as v
++        on
++            f.league_code = v.league_code
++            and f.season = v.season_api_year
++            and f.table_name = v.table_name
++            and f.subject_id = v.team_sk
++            and f.fact = v.fact
++    where v.served_value is distinct from f.expected_value
++    union all
++    select
++        f.league_code,
++        f.season,
++        f.fact,
++        f.table_name,
++        f.subject_id,
++        'mart_team_competitions.' || f.fact as served_in,
++        cast(f.expected_value as string) as expected_value,
++        cast(v.served_value as string) as served_value
++    from record_facts as f
++    left join competition_values as v
++        on
++            f.league_code = v.league_code
++            and f.season = v.season_api_year
++            and f.table_name = v.table_name
++            and f.subject_id = v.team_sk
++            and f.fact = v.fact
++    where v.served_value is distinct from f.expected_value
++    union all
++    select
++        f.league_code,
++        f.season,
++        f.fact,
++        f.table_name,
++        f.subject_id,
++        'mart_team_profile.' || f.fact as served_in,
++        cast(f.expected_value as string) as expected_value,
++        cast(v.served_value as string) as served_value
++    from profile_facts as f
++    inner join single_table_teams as t
++        on
++            f.league_code = t.league_code
++            and f.season = t.season_api_year
++            and f.subject_id = t.team_sk
++            and f.table_name = t.only_table_name
++    left join profile_values as v
++        on
++            f.league_code = v.league_code
++            and f.season = v.season_api_year
++            and f.subject_id = v.team_sk
++            and f.fact = v.fact
++    where v.served_value is distinct from f.expected_value
++),
++
++leaders as (
++    select
++        league_code,
++        season_api_year,
++        player_sk
++    from goals_board
++    where rank = 1
++),
++
++scorer_seasons as (
++    select distinct
++        league_code,
++        season
++    from facts
++    where fact = 'top_scorer'
++),
++
++scorer_mismatches as (
++    select
++        f.league_code,
++        f.season,
++        f.fact,
++        f.table_name,
++        f.subject_id,
++        'mart_leaderboards.rank' as served_in,
++        '1' as expected_value,
++        cast(null as string) as served_value
++    from facts as f
++    left join leaders as l
++        on
++            f.league_code = l.league_code
++            and f.season = l.season_api_year
++            and f.subject_id = l.player_sk
++    where f.fact = 'top_scorer' and l.player_sk is null
++    union all
++    select
++        l.league_code,
++        l.season_api_year,
++        'top_scorer' as fact,
++        cast(null as string) as table_name,
++        l.player_sk,
++        'mart_leaderboards.rank' as served_in,
++        cast(null as string) as expected_value,
++        '1' as served_value
++    from leaders as l
++    inner join scorer_seasons as s
++        on l.league_code = s.league_code and l.season_api_year = s.season
++    left join facts as f
++        on
++            l.league_code = f.league_code
++            and l.season_api_year = f.season
++            and l.player_sk = f.subject_id
++            and f.fact = 'top_scorer'
++    where f.subject_id is null
++    union all
++    select
++        f.league_code,
++        f.season,
++        f.fact,
++        f.table_name,
++        f.subject_id,
++        'mart_leaderboards.goals_player' as served_in,
++        cast(f.expected_value as string) as expected_value,
++        cast(b.goals_player as string) as served_value
++    from facts as f
++    left join goals_board as b
++        on
++            f.league_code = b.league_code
++            and f.season = b.season_api_year
++            and f.subject_id = b.player_sk
++    where f.fact = 'goals' and b.goals_player is distinct from f.expected_value
++)
++
++select * from title_mismatches
++union all
++select * from place_mismatches
++union all
++select * from record_mismatches
++union all
++select * from scorer_mismatches
+diff --git a/dbt_project/tests/assert_result_corrections_applied.sql b/dbt_project/tests/assert_result_corrections_applied.sql
+index 6c7d2519..5b541b8e 100644
+--- a/dbt_project/tests/assert_result_corrections_applied.sql
++++ b/dbt_project/tests/assert_result_corrections_applied.sql
+@@ -5,9 +5,10 @@
+ --   - winner_not_valid: a winner is set where the score already decides, or names a team not in
+ --     the match.
+ --   - award_not_valid: an award without its kind or a kind without an award, a played or
+---     abandoned award without the score on the pitch, or a score on the pitch on any other row.
++--     abandoned award without the score on the pitch, a score on the pitch on any other row, or a
++--     status on an award.
+ --   - shootout_not_valid: one shoot-out score without the other, or a shoot-out score that is tied,
+---     on an award, or on a match the provider does not file as settled on penalties.
++--     on an award, or on a match not settled on penalties by its corrected or provider status.
+ --   - not_sourced: a source that is not https URLs separated by a space, an official one with
+ --     none, or match reports with fewer than two sites.
+ --   - does_not_add_up: a match's corrected goals do not add up to its score side by side (the
+@@ -99,7 +100,7 @@ fixture_checks as (
+         case
+             when f.fixture_id is null then 'not_applied'
+             when
+-                f.status_short is distinct from if(c.awarded, 'AWD', f.provider_status_short)
++                f.status_short is distinct from if(c.awarded, 'AWD', coalesce(c.status_short, f.provider_status_short))
+                 or f.awarded_to_team_id is distinct from c.awarded_to_team_id
+                 or (
+                     not f.result_needs_research
+@@ -129,13 +130,14 @@ fixture_checks as (
+                     coalesce(c.award_kind, '') not in ('played', 'abandoned')
+                     and (c.on_pitch_home is not null or c.on_pitch_away is not null)
+                 )
++                or (c.awarded and c.status_short is not null)
+                 then 'award_not_valid'
+             when
+                 (c.shootout_home is null) != (c.shootout_away is null)
+                 or (
+                     c.shootout_home is not null
+                     and (
+-                        f.provider_status_short != 'PEN'
++                        coalesce(c.status_short, f.provider_status_short) != 'PEN'
+                         or c.awarded
+                         or c.shootout_home = c.shootout_away
+                     )

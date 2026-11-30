@@ -5,9 +5,10 @@
 --   - winner_not_valid: a winner is set where the score already decides, or names a team not in
 --     the match.
 --   - award_not_valid: an award without its kind or a kind without an award, a played or
---     abandoned award without the score on the pitch, or a score on the pitch on any other row.
+--     abandoned award without the score on the pitch, a score on the pitch on any other row, or a
+--     status on an award.
 --   - shootout_not_valid: one shoot-out score without the other, or a shoot-out score that is tied,
---     on an award, or on a match the provider does not file as settled on penalties.
+--     on an award, or on a match not settled on penalties by its corrected or provider status.
 --   - not_sourced: a source that is not https URLs separated by a space, an official one with
 --     none, or match reports with fewer than two sites.
 --   - does_not_add_up: a match's corrected goals do not add up to its score side by side (the
@@ -99,7 +100,7 @@ fixture_checks as (
         case
             when f.fixture_id is null then 'not_applied'
             when
-                f.status_short is distinct from if(c.awarded, 'AWD', f.provider_status_short)
+                f.status_short is distinct from if(c.awarded, 'AWD', coalesce(c.status_short, f.provider_status_short))
                 or f.awarded_to_team_id is distinct from c.awarded_to_team_id
                 or (
                     not f.result_needs_research
@@ -129,13 +130,14 @@ fixture_checks as (
                     coalesce(c.award_kind, '') not in ('played', 'abandoned')
                     and (c.on_pitch_home is not null or c.on_pitch_away is not null)
                 )
+                or (c.awarded and c.status_short is not null)
                 then 'award_not_valid'
             when
                 (c.shootout_home is null) != (c.shootout_away is null)
                 or (
                     c.shootout_home is not null
                     and (
-                        f.provider_status_short != 'PEN'
+                        coalesce(c.status_short, f.provider_status_short) != 'PEN'
                         or c.awarded
                         or c.shootout_home = c.shootout_away
                     )
