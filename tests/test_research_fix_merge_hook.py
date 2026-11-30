@@ -12,7 +12,6 @@ HOOKS = os.path.join(ROOT, ".claude", "hooks")
 sys.path.insert(0, HOOKS)
 
 import git_discipline as gd  # noqa: E402
-import task_contract_gate as gate  # noqa: E402
 
 SHA = "a" * 40
 OTHER = "b" * 40
@@ -362,15 +361,6 @@ def agent_may_merge(path):
     return not gd._outside_allowlist([path], ALLOWED, EXCEPT)
 
 
-def _as_sample(entry):
-    return entry + "x/y.py" if entry.endswith("/") else entry
-
-
-def test_no_guard_path_of_the_contract_gate_is_agent_mergeable():
-    for entry in (*gate.PROTECTED_PREFIXES, *gate.PROTECTED_FILES):
-        assert not agent_may_merge(_as_sample(entry)), f"{entry} is a guard path and the agent may merge it"
-
-
 def test_no_core_document_is_agent_mergeable():
     text = open(os.path.join(ROOT, "docs", "working_agreement.md"), encoding="utf-8").read()
     row = next(ln for ln in text.splitlines() if ln.startswith("| Core document text"))
@@ -400,6 +390,8 @@ def test_no_core_document_is_agent_mergeable():
     "dbt_project/seeds/confederations.csv", "dbt_project/seeds/competition_types.csv",
     "dbt_project/seeds/standings_corrections.csv", "dbt_project/seeds/fixture_card_answer_key.csv",
     ".claude/task/TEMPLATE.md", ".claude/task/REVIEW_TEMPLATE.md", ".claude/task/escalations.log",
+    ".claude/commands/x.md", ".cursor/mcp.json", "scripts/check_design_inventory.py",
+    "scripts/check_page_css.py", "tests/test_design_inventory.py", "docs/design/components.yml",
 ])
 def test_the_agent_may_not_merge_these(path):
     assert not agent_may_merge(path)
@@ -423,11 +415,10 @@ def test_the_allowlist_holds_no_tests_and_no_wildcard_seed_or_directory():
 
 def test_the_files_merge_ready_imports_are_not_agent_mergeable():
     src = open(os.path.join(ROOT, "scripts", "merge_ready.py"), encoding="utf-8").read()
-    for module in re.findall(r"^\s*import (ci_local|check_design_inventory|design_inventory|task_contract_gate)\b",
+    for module in re.findall(r"^\s*import (ci_local|check_design_inventory|design_inventory)\b",
                              src, re.M):
         rel = {"ci_local": "scripts/ci_local.py", "check_design_inventory": "scripts/check_design_inventory.py",
-               "design_inventory": "scripts/design_inventory.py",
-               "task_contract_gate": ".claude/hooks/task_contract_gate.py"}[module]
+               "design_inventory": "scripts/design_inventory.py"}[module]
         assert not agent_may_merge(rel), rel
 
 

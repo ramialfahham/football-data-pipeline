@@ -1,14 +1,10 @@
 #!/usr/bin/env python
-"""Stop gate (governance G2) — the turn-end contract AND correctness check.
+"""Stop gate — the turn-end correctness check.
 
-When the agent tries to end its turn this asks two questions:
+When the agent tries to end its turn with a dirty tree, this asks whether the fast
+offline gates still pass.
 
-  1. GOVERNANCE — does `git status` match the task contract? Out-of-scope
-     modifications block the stop with a prescriptive reversion instruction.
-  2. CORRECTNESS — do the fast offline gates still pass?
-
-Question 2 exists because otherwise NOTHING verifies correctness at turn end.
-The governance check answers "is this in scope", never "does it work", so on any
+It exists because otherwise NOTHING verifies correctness at turn end: on any
 turn nobody watched closely, "I made the change" and "the change works" were the
 same claim backed by nothing. That gap matters more under auto mode, whose
 classifier guards INTENT and explicitly not correctness — broken code is not
@@ -24,7 +20,7 @@ superset and names these five explicitly; `test_fast_gates_and_validate_local_ag
 pins the two against each other, because a docstring and a skill can each declare the
 OTHER as the reference while listing different scripts.
 
-Both checks block the stop ONCE — the `stop_hook_active` flag prevents infinite
+It blocks the stop ONCE — the `stop_hook_active` flag prevents infinite
 loops, so an agent that ignores the message ends its turn on the second attempt.
 That makes this a loud net, not an impassable one. Fails OPEN on unexpected errors.
 """
@@ -37,22 +33,10 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from task_contract_gate import (  # noqa: E402
-    _dirty_outside_task_dir,
-    _is_protected,
-    _matches_scope,
-    _read_contract,
-    _repo_root,
-)
 from _command_utils import cwd_root, read_event  # noqa: E402
 
 # Offline, no network, no warehouse. Ordered cheapest-first so an early failure
 # reports fast.
-#
-# `check_task_artifacts.py` is deliberately ABSENT: it needs a fetched `origin/main`
-# and hard-fails on a missing or stale `review.md`, so at turn end it would block
-# every turn during the build phase, before the review cycle has run. It belongs in
-# `validate-local` and in CI, not here.
 FAST_GATES = (
     "scripts/check_layer_contract.py",
     "scripts/check_registry_var_sync.py",
@@ -68,29 +52,21 @@ FAST_GATES = (
 # Generous against a cold filesystem; the measured total is ~2.9s.
 GATE_TIMEOUT_S = 90
 
-def _parked_stashes(root: str) -> list[str]:
-    """Every stash entry, as `stash@{n}: <message>` lines — none should exist at turn end.
+def _repo_root() -> str:
+    return os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
 
-    A stash is not a store: nothing lists it, no gate sees it, and `git stash drop` is one
-    keystroke. Parked work goes on a pushed `parked/<branch>` branch. No label is exempt — the
-    contract stash-dance stashes, edits and pops inside one turn, so the only stash-dance this
-    can see is a forgotten one.
 
-    Runs UNCONDITIONALLY, before the dirty-tree short-circuit in `main`: a forgotten stash leaves
-    the tree clean, so a check placed with `FAST_GATES` would never see the case it exists for.
-    ~10ms. Fails OPEN like everything else here.
-    """
+def _dirty(root: str) -> bool:
+    """True when `git status` lists a change; a clean tree cannot have broken a passing gate."""
     try:
         proc = subprocess.run(
-            ["git", "stash", "list", "--format=%gd: %s"],
+            ["git", "status", "--porcelain"],
             cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace",
             timeout=10,
         )
     except Exception:
-        return []
-    if proc.returncode != 0:
-        return []
-    return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+        return False
+    return proc.returncode == 0 and bool(proc.stdout.strip())
 
 
 def _gate_python(root: str) -> str:
@@ -158,53 +134,9 @@ def main() -> int:
     try:
         root = cwd_root(event, _repo_root())
 
-        # PARKED WORK. First, and regardless of whether the tree is dirty — see `_parked_stashes`.
-        parked = _parked_stashes(root)
-        if parked:
-            print(json.dumps({
-                "decision": "block",
-                "reason": (
-                    "STOP GATE (parked work): the stash holds work that should not be there at "
-                    "turn end: " + " | ".join(parked[:5]) +
-                    ". A stash is not a store — nothing lists it and one keystroke empties it. "
-                    "If it is your contract stash-dance, pop it now (`git stash pop`). If it is "
-                    "parked work, put it on a branch: `git branch parked/<name> stash@{N}`, "
-                    "`git push gitlab parked/<name>:parked/<name>`, then `git stash drop`. "
-                    "If it is another worktree's `TEMP-` dance (the stack is repo-wide), leave "
-                    "it and end the turn again."
-                ),
-            }))
-            return 0
-
-        contract = _read_contract(root)
-        dirty = _dirty_outside_task_dir(root)
-        if contract:
-            violations = [
-                f for f in dirty
-                if not _matches_scope(f, contract["scope"])
-                and not (_is_protected(f) and contract["protected_override"])
-            ]
-        else:
-            violations = dirty
-        if violations:
-            print(json.dumps({
-                "decision": "block",
-                "reason": (
-                    "STOP GATE: the tree does not match the task contract. "
-                    "Out-of-scope modified files: " + ", ".join(violations[:10]) +
-                    ". Before ending the turn: revert each with "
-                    "`git checkout -- <file>` (delete untracked strays), or — if "
-                    "the change is genuinely needed — amend the contract on a "
-                    "clean tree recording the CPO authority, then commit. "
-                    "See docs/working_agreement.md §2."
-                ),
-            }))
-            return 0
-
-        # CORRECTNESS. Only reached when the tree is in scope, and only when the turn
-        # actually touched something — a conversational turn should not pay 2.9s, and a
-        # clean tree cannot have broken a gate that was passing.
-        if not _dirty_outside_task_dir(root):
+        # Only when the turn actually touched something — a conversational turn should not
+        # pay 2.9s, and a clean tree cannot have broken a gate that was passing.
+        if not _dirty(root):
             return 0
         python = _gate_python(root)
         failures = _failing_gates(root, python)
@@ -213,7 +145,7 @@ def main() -> int:
             print(json.dumps({
                 "decision": "block",
                 "reason": (
-                    "STOP GATE (correctness): the tree is in scope, but "
+                    "STOP GATE (correctness): "
                     f"{len(failures)} offline gate(s) FAIL. {detail}. These are the same "
                     "checks CI runs, so ending the turn here ships a known-red branch. "
                     "Fix them, or — if a failure is pre-existing and unrelated — say so "

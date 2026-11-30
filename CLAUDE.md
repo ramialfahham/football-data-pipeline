@@ -14,7 +14,7 @@ Read this at the start of every session before doing anything else.
 
 **Read [`docs/working_agreement.md`](docs/working_agreement.md) before doing anything.** It defines what you are and are not allowed to do, quality standards, branch discipline, layer rules, and communication style. Non-negotiable.
 
-**Every unit of work runs Explore → Plan → Confirm → Implement → Verify** (§1). Four steps are machine-gated; **Confirm is the human checkpoint — WAIT for the user's explicit go before implementing.** Exploring options or thinking out loud is not a go. For any file-touching task, use **plan mode** so the harness enforces that wait (`EnterPlanMode` → plan-back → the user approves `ExitPlanMode`).
+**Every unit of work runs Explore → Plan → Confirm → Implement → Verify** (§1). **Confirm is the human checkpoint — WAIT for the user's explicit go before implementing.** Exploring options or thinking out loud is not a go. For any file-touching task, use **plan mode** so the harness enforces that wait (`EnterPlanMode` → plan-back → the user approves `ExitPlanMode`).
 
 Pay particular attention to **§10 Decision rights** (the CPO-only decision classes — product/UX, metrics, naming, anything permanent, NEW mechanisms, rule extensions), **§11 Blinded escalation** (premise check, two conflicting paths, **and a recommendation with its reasoning**), and **Appendix A Historical anti-patterns** (the failure classes every reviewer hunts for). When a case doesn't clearly match a written rule, §10 Unclear cases says who classifies it.
 
@@ -150,12 +150,8 @@ Base models read directly from the generic staging model. The `league_code` colu
   `dbt_utils` is unresolvable under the jinja templater, so `mart_player_profile` reports
   pre-existing TMP/PRS noise — check against main before believing it. BigQuery rejects a
   FROM-less WHERE.
-- **Commit mechanics.** `git commit` must be the SOLE command in a Bash call — no chaining, no
-  leading `cd`. `--amend`, `--no-verify` and self-staging flags are gate-blocked. Use
-  `git commit -F <file>` and write the message to the scratchpad; an apostrophe can break the form
-  gate. A post-commit hook auto-pushes and opens the **MR**. `review.md` must be COMMITTED, and
-  its reviewer sections must be `## <exact-routing-key>` headers — the gate parses those
-  literally, and a `verdicts:` block alone does NOT satisfy it.
+- **Commit mechanics.** `--amend` and `--no-verify` are gate-blocked. Use
+  `git commit -F <file>` and write the message to the scratchpad. A post-commit hook auto-pushes and opens the **MR**.
 - **Reasoning lives in git, not in files.** A comment or a document says WHY in one line; who
   decided, when, which reviewer, which round, which MR — never. That is in the commit message, the
   MR and the issue, and `git blame` reaches all three from any line
@@ -172,21 +168,10 @@ Base models read directly from the generic staging model. The `league_code` colu
   no hook sees on its way to the issue. Nothing is committed for it. Then run
   `python scripts/snapshot_tracker.py`; the backup stays on this machine, gitignored. It is read only
   when GitLab is down, so a few days' lag is harmless.
-- **The Stop hook runs the offline gates in `FAST_GATES`** (`.claude/hooks/stop_gate.py`, with the
-  repo's `.venv`) when the tree is dirty and in scope, and blocks the turn once if any fails. Do
+- **The Stop hook runs the offline gates in `FAST_GATES`** when the tree is dirty, and blocks the turn once if any fails. Do
   not end a turn on a red gate silently.
-- **The review hash is CONTENT IDENTITY, and `--staged-hash` is correct on any commit.** It hashes
-  `git diff --raw` — mode, blob SHAs, status, path — cumulatively from the base, so it is
-  byte-identical to the CI recompute on every platform and on a branch of any length.
-  `check_task_artifacts.py` still resolves the LIVE remote by default (`origin` is GitLab in CI
-  but the GitHub mirror here, which only ever holds `main` and lags GitLab by a mirror cycle),
-  and a `review.md`-only commit is artifact-exempt, so rebinding is free.
-- **Contract edits need a CLEAN tree.** Stash with EXPLICIT PATHS (never `--staged`, which sweeps
-  the task artifacts too), amend, pop immediately, then check `git stash list` — the stack is
-  LIFO and load-bearing WIP lives in it.
-- **⚠ CWD persists between Bash calls.** **⚠ `fnmatch`'s `*` CROSSES `/`**, and `scope_paths`'
+- **⚠ CWD persists between Bash calls.** **⚠ `fnmatch`'s `*` CROSSES `/`**, and
   `[lang]`/`[team]` are CHARACTER CLASSES — write `site_v2/src/pages/*/teams/*.astro`.
-- **⚠ Heredocs are blocked for file writes** — use Edit/Write, including for scratchpad files.
 - **⚠ A line-based grep misses a phrase straddling a line break**, and Astro splits interpolated
   text with `<!-- -->`. Sweep whitespace-collapsed with comments stripped.
 - **Frontend.** `deploy:site-v2` is manual-only. The Browser pane drives the dev server
@@ -197,10 +182,6 @@ Base models read directly from the generic staging model. The `league_code` colu
   WC a last-5 window instead of cumulative, and every test stays green. `display_group` is also
   kept; its only reader is `build_nav()`, which feeds `nav.json`, an export target with no
   frontend consumer, so whether the column can go is an open question.
-- **A second review-gate plugin hook can shadow the repo one.** If a hash mismatch disagrees with
-  `git_discipline.py --staged-hash`, check `~/.claude/settings.json` for a second hook FIRST —
-  don't re-derive the hash logic from scratch. Also: `acceptance_evidence.md` bullets must be
-  indented 2sp or the gate reads zero criteria.
 
 ## Memory files
 
