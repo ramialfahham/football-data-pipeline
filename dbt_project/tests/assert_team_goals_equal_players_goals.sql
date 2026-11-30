@@ -36,25 +36,30 @@ team_seasons as (
     group by t.team_sk, t.season_sk
 ),
 
--- a player-season kept whole (no counting match he played) holds goals the team-season leaves
--- out, so it is not compared; its counting matches are 0-minute ones and hold none of the team's goals.
-kept_whole_player_seasons as (
-    select distinct
+-- a player's season can hold matches the team-season leaves out; their goals come off the player side.
+player_only_goals as (
+    select
         player_sk,
-        season_sk
+        team_sk,
+        season_sk,
+        sum(goals) as goals
     from {{ ref('int_legs__player_match') }}
     where counts_in_player_season and not counts_in_team_season
+    group by player_sk, team_sk, season_sk
 ),
 
 club_seasons as (
     select
         c.team_sk,
         c.season_sk,
-        if(logical_and(c.goals_player is not null), sum(c.goals_player), null) as players_goals
+        if(
+            logical_and(c.goals_player is not null),
+            sum(c.goals_player - coalesce(o.goals, 0)),
+            null
+        ) as players_goals
     from {{ ref('int_player_club_season__metrics') }} as c
-    left join kept_whole_player_seasons as k
-        on c.player_sk = k.player_sk and c.season_sk = k.season_sk
-    where k.player_sk is null
+    left join player_only_goals as o
+        on c.player_sk = o.player_sk and c.team_sk = o.team_sk and c.season_sk = o.season_sk
     group by c.team_sk, c.season_sk
 )
 

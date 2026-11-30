@@ -212,9 +212,11 @@ team by then.
 
 
 {% docs counts_in_season %}
-True where the match counts in the season totals of its competition. Every match of a cup or a
-tournament counts. A domestic league match counts only in a league-table round. A relegation
-play-off or a placement match is false, and stays in every match list and in the form window.
+True where the match counts in the season totals of its competition: the matches the competition
+counts in its official table. Every match of a cup or a tournament counts. A domestic league match
+counts only in a round whose round_names row declares it counted (counts_in_team_totals). A
+relegation play-off or a placement match is false, and stays in every match list and in the form
+window.
 {% enddocs %}
 
 {% docs counts_in_team_season %}

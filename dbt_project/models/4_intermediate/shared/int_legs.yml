@@ -179,8 +179,11 @@ models:
       - name: counts_in_player_season
         description: >
           True where the match counts in the player's season totals and in the season his page
-          opens on. That is counts_in_team_season, or every match of a player-season that has no
-          played match (minutes above 0, or unknown) with counts_in_team_season. A player who
+          opens on: the matches the competition counts in its official player statistics. That is
+          counts_in_team_season, or a match of a round whose round_names row declares it counted
+          in the official player statistics (counts_in_player_totals), or every match of a
+          player-season that has no played match (minutes above 0, or unknown) with
+          counts_in_team_season. A player who
           played only play-off matches in a league-season keeps that season, also when he sat
           on the bench in league matches.
       - name: fixture_sk
