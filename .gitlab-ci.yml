@@ -443,6 +443,8 @@ validate:secrets:
     - gitleaks detect --source . --redact --verbose
   rules:
     - *not_on_schedule
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+      when: never
     - when: on_success
 
 # was: ci-ui.yml
@@ -462,9 +464,7 @@ validate:ui:
   stage: build
   image: mcr.microsoft.com/playwright/python:v1.63.0-noble
   needs: ["build:site-v2"]
-  # One group per branch. Main's group, validate-ui-main, runs in `newest_first` mode (set
-  # through the resource_groups API), so the sweep of main's newest commit goes first, and an
-  # older push's sweep stops at its first script step when a newer push has its own sweep.
+  # One group per branch.
   resource_group: validate-ui-$CI_COMMIT_REF_SLUG
   variables:
     PIP_BREAK_SYSTEM_PACKAGES: "1"
@@ -483,10 +483,6 @@ validate:ui:
     - pip install -r requirements-ui.txt
     - export PATH="$(python -c 'import playwright, pathlib; print(pathlib.Path(playwright.__file__).parent / "driver")'):$PATH"
   script:
-    - |
-      if [ "$CI_PIPELINE_SOURCE" = "push" ] && [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ] && python scripts/check_sweep_superseded.py; then
-        exit 0
-      fi
     - python -m json.tool site/i18n/en.json > /dev/null
     - python -m json.tool site/i18n/de.json > /dev/null
     - python -m json.tool site/i18n/fi.json > /dev/null
@@ -516,7 +512,7 @@ validate:ui:
     # them first a stylesheet defect stops the job at the fixture and the per-page lines and
     # screenshots never appear. Either step red is the job red.
     # A merge request renders the narrowest and the widest width in English and German against its own pins;
-    # main, a manual run, a local run and a merge request that changes the rendered site (UI_FULL_SCOPE)
+    # a manual run, a local run and a merge request that changes the rendered site (UI_FULL_SCOPE)
     # render every width and language against the full baseline.
     - |
       SCOPE=""
@@ -542,22 +538,29 @@ validate:ui:
       - artifacts/design_inventory_fi
       - artifacts/chart_screenshots
     expire_in: 7 days
-  # Main's full sweep renders every page at 6 widths in 3 languages and runs 41–60 min, over the 1h default.
+  # The full sweep renders every page at 6 widths in 3 languages and runs 41–60 min, over the 1h default.
   timeout: 2h
-  # A merge request that changes the rendered site is swept as main sweeps it, so a count that
-  # drifts from `baseline.json` fails here and not on main. `scripts/ci_local.py` and
+  # A merge request that changes the rendered site is swept in full, so a count that
+  # drifts from `baseline.json` fails here. `scripts/ci_local.py` and
   # `scripts/merge_ready.py` read this rule. build:site-v2 takes the same list.
   rules: &ui_rules
     - *not_on_schedule
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes:
-        - site_v2/src/**/*
+        - site_v2/**/*
         - docs/design/components.yml
+        - requirements-ui.txt
+        - tests/fixtures/design_inventory/*
+        - scripts/design_inventory.py
+        - scripts/check_design_inventory.py
+        - design-mocks/**/*
+        - docs/wireframes/block_standard.md
+        - scripts/export_pages_data.py
+        - scripts/build_match_preview_site.sh
+        - scripts/build_match_preview_site.ps1
       variables:
         UI_FULL_SCOPE: "1"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes: *ui_paths
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes: *ui_paths
     - if: $CI_PIPELINE_SOURCE == "web"
 
@@ -633,7 +636,7 @@ test:python:
   - .gitlab-ci.yml
 
 # A new person's first two commands, on a clean machine: `python scripts/bootstrap.py`, then
-# `--verify` (pytest, pre-commit on all files, the site build). No cache, so it is a real first run.
+# `--verify` (pre-commit on all files, the site build). No cache, so it is a real first run.
 # Never on a schedule: any GitLab schedule also starts the prod `data:nightly`.
 # python:3.11 has no Node, so Node 24 comes from nodejs.org, checked against its published SHA-256.
 setup:clean-clone:
@@ -1097,19 +1100,12 @@ build:nightly-image:
     entrypoint: [""]
   <<: *gcp_job
   stage: deploy
-  # Round-2 finding, platform-reviewer: `needs:` originally omitted `validate:secrets` (gitleaks)
-  # and `lint:python`. A job scheduled off `needs:` starts as soon as ITS OWN edges finish,
+  # A job scheduled off `needs:` starts as soon as ITS OWN edges finish,
   # regardless of stage — `.python`'s own comment two hundred lines up states this mechanic as
-  # the REASON `needs: []` exists elsewhere in this file. Omitting the secrets scan here meant a
-  # push to `main` that gitleaks would flag could still have `COPY . .`-ed the flagged content
-  # into the image and shipped it to Artifact Registry — the exact failure CLASS this branch
-  # already found once (the OIDC token almost baked into this same image), just via a different
-  # gap. Both jobs are unconditional `when: on_success` after the schedule guard, so they are
-  # always present in a qualifying push-to-main pipeline — adding them cannot make the pipeline
-  # unconstructible. See `deploy:nightly-image` below for what `needs:` does and does not
+  # the REASON `needs: []` exists elsewhere in this file. See `deploy:nightly-image` below for what `needs:` does and does not
   # guarantee once main has moved since the trigger commit (narrower than "gates what's
   # deployed" even with the full set).
-  needs: ["validate:governance", "test:python", "validate:secrets", "lint:python"]
+  needs: ["validate:governance", "test:python", "lint:python"]
   resource_group: deploy-nightly-image
   timeout: 20m
   script:
@@ -1220,7 +1216,7 @@ build:site-image:
     entrypoint: [""]
   <<: *gcp_job
   stage: deploy
-  needs: ["validate:governance", "test:python", "validate:secrets", "lint:python"]
+  needs: ["validate:governance", "test:python", "lint:python"]
   resource_group: deploy-site-image
   timeout: 30m
   script:

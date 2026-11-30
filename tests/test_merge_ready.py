@@ -145,7 +145,7 @@ def test_the_full_widths_are_the_baselines():
 @pytest.mark.parametrize("files, full", [
     (["site_v2/src/pages/index.astro"], True),
     (["docs/design/components.yml"], True),
-    (["site_v2/scripts/check-font-coverage.mjs", "scripts/merge_ready.py"], False),
+    (["site_v2/scripts/check-font-coverage.mjs", "scripts/merge_ready.py"], True),
     ([], False),
 ])
 def test_needs_full_sweep_reads_validate_ui_rule(files, full):

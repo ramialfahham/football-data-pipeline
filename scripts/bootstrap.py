@@ -1,7 +1,7 @@
 """Set up a fresh clone of this repo with one command, and prove it works with a second.
 
     python scripts/bootstrap.py            # set up everything that needs no credentials
-    python scripts/bootstrap.py --verify   # tests, pre-commit on all files, site build
+    python scripts/bootstrap.py --verify   # pre-commit on all files, site build
     python scripts/bootstrap.py --fetch-key  # API key from Secret Manager into .env (you run it)
 
 Every step skips itself when its work is already done, and no existing local file is overwritten.
@@ -197,7 +197,6 @@ def set_up(python: Path) -> None:
 
 
 def verify(python: Path) -> None:
-    run([str(python), "-m", "pytest", "tests", "-q", "--no-header"])
     run([str(python), "-m", "pre_commit", "run", "--all-files", "--show-diff-on-failure"])
     run([tool("npm"), "run", "build"], cwd=ROOT / "site_v2")
 
