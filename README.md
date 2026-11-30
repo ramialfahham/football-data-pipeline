@@ -93,7 +93,7 @@ overwritten.
 python scripts/bootstrap.py --verify
 ```
 
-Runs the tests, every pre-commit check on every file, and the site build from the committed sample
+Runs every pre-commit check on every file, and the site build from the committed sample
 data. Preview the site with `npm run dev --prefix site_v2` (http://localhost:4321).
 
 Every commit then runs the pre-commit checks (ruff with CI's rules in `.ruff-ci.toml`, file hygiene,
@@ -160,7 +160,7 @@ untrusted contributor's: [docs/agent_guardrails.md](docs/agent_guardrails.md) an
 
 The repository is public. Never commit `.env`, API keys or tokens, service-account JSON files or
 `dbt_project/.user.yml`. The pre-commit secret scan blocks the obvious ones before a commit, and CI's
-`validate:secrets` job runs gitleaks on every pipeline. If a secret was ever committed: revoke it at
+`validate:secrets` job runs gitleaks on every merge request. If a secret was ever committed: revoke it at
 the provider first, then replace the value with a placeholder and commit.
 
 ## Maintenance & operations

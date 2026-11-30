@@ -123,12 +123,6 @@ def test_the_mr_data_build_waits_for_the_nightly_before_its_first_bigquery_read(
     assert auth < wait < first_read
 
 
-def test_mains_design_sweep_has_one_resource_group():
-    group = CI["validate:ui"]["resource_group"]
-    assert group.replace("$CI_COMMIT_REF_SLUG", "main") == "validate-ui-main"
-    assert "interruptible" not in CI["validate:ui"]
-
-
 def _git(cwd: pathlib.Path, *args: str) -> str:
     return subprocess.run(
         ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],

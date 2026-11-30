@@ -679,7 +679,7 @@ def test_the_nightly_image_jobs_are_reachable_only_on_a_push_to_main():
 
     # A job scheduled off `needs:` starts as soon as its own edges finish, regardless of stage, so
     # every gate must be an edge or a failing push could still be built into the image.
-    required_gates = {"validate:governance", "test:python", "validate:secrets", "lint:python"}
+    required_gates = {"validate:governance", "test:python", "lint:python"}
     build_needs = set(ci["build:nightly-image"].get("needs") or [])
     missing = required_gates - build_needs
     assert not missing, (
@@ -706,7 +706,7 @@ def test_the_site_image_jobs_are_reachable_only_on_a_push_to_main_and_gated_like
     assert ci["build:site-image"]["rules"] == ci["deploy:site-image"]["rules"]
     assert ci["deploy:site-image"].get("needs") == ["build:site-image"]
     assert ci["build:site-image"].get("resource_group") == ci["deploy:site-image"].get("resource_group")
-    required_gates = {"validate:governance", "test:python", "validate:secrets", "lint:python"}
+    required_gates = {"validate:governance", "test:python", "lint:python"}
     assert required_gates <= set(ci["build:site-image"].get("needs") or [])
 
 

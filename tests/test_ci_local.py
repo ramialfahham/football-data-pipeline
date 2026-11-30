@@ -193,10 +193,10 @@ def test_only_the_matching_rule_sets_its_variables(tmp_path):
     (["site_v2/src/pages/index.astro"], True),
     (["site_v2/src/components/chrome/SiteHeader.astro", "scripts/x.py"], True),
     (["docs/design/components.yml"], True),
-    (["site_v2/scripts/check-font-coverage.mjs"], False),
-    (["site_v2/package.json"], False),
-    (["design-mocks/gen_match_page.py"], False),
-    (["tests/fixtures/design_inventory/baseline.json"], False),
+    (["site_v2/scripts/check-font-coverage.mjs"], True),
+    (["site_v2/package.json"], True),
+    (["design-mocks/gen_match_page.py"], True),
+    (["tests/fixtures/design_inventory/baseline.json"], True),
     ([".gitlab-ci.yml"], False),
 ])
 def test_an_mr_that_changes_the_rendered_site_gets_the_full_sweep(doc, changed, full):
