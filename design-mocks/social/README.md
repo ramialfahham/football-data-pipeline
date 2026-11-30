@@ -1,4 +1,4 @@
-# Social images of a match or a player
+# Social images of a match, a player or a team
 
 Run these from the repository root, with the repository's Python environment, a Google Cloud login and Microsoft Edge:
 
@@ -7,12 +7,15 @@ Run these from the repository root, with the repository's Python environment, a 
 | Pre-match | `python design-mocks/social/prematch.py <fixture_slug>` | `design-mocks/social/out/<fixture_slug>/<fixture_slug>_linkedin.png` |
 | Post-match | `python design-mocks/social/postmatch.py <fixture_slug>` | `design-mocks/social/out/<fixture_slug>_spielende/<fixture_slug>_linkedin_spielende.png` |
 | Player | `python design-mocks/social/player.py <player_sk> --lang de` (or `en`) | `design-mocks/social/out/player_<player_sk>_<lang>/player_<player_sk>_linkedin_<lang>.png` |
+| Team | `python design-mocks/social/team.py <team_sk> --lang de` (or `en`) | `design-mocks/social/out/team_<team_sk>_<lang>/team_<team_sk>_linkedin_<lang>.png` |
 
 Each image is 1080x1350. Git ignores `out/`.
 
 The post-match image reads the marts only. It is available once the nightly build has loaded the match. Its rows stand in the metric catalogue's order.
 
 The player image compares a player in the featured season, in the position and pool of the Player page. Its rows are the key player metrics, in the catalogue's order. The crest and the club are the current club. They can differ from the club of that season, so look at them before you post.
+
+The team image shows a team in its featured season. It has the deserved points of the Team page and seven season values against the league. In every row, further right and 1st mean the higher value, goals against and shots on target against included. Its chart draws the line that the served deserved points lie on. The team's name and gap value stand where they cover no other team's dot.
 
 A run stops with `REFUSED:` and a reason when it cannot state every value on the image.
 
@@ -34,5 +37,18 @@ The player run also stops on these:
 - names or lines that do not fit the image
 
 In German, add a nation to `GERMAN_NATIONS` to draw its players. The site has no German nation names.
+
+The team run also stops on these:
+
+- teams of the league with unequal match counts, because one line on season points is then wrong
+- served deserved points that do not lie on one straight line, because the warehouse capped one of them
+- a league without deserved points, for example a cup or a table in several groups
+- team stats that do not cover every match of the team
+- a table that holds other points for the team than its results give, for example after a points deduction
+- a table without a row that counts all the team's matches
+- points that differ from the deserved points by another value than the served difference
+- a team without a ranked value in one of the rows
+- a chart without a place for the name and gap value that leaves every dot visible
+- names or lines that do not fit the image
 
 **Frozen:** `assets/` holds the templates' own copies of the CSS, the Inter font with its licence, and the logo. A site change does not change an image. The designs, the labels and the metric order change only on request.
