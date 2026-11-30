@@ -10,8 +10,9 @@
 
   Cross-competition and cross-type — the shared foundation every team performance metric
   aggregates over (a metric = a filter + aggregate of these rows). counts_in_season is false only
-  for a domestic league match outside its league-table rounds (a play-off, a placement match),
-  which stays a match row and is left out of every season total. counts_in_team_season: a
+  for a domestic league match of a round its round_names row does not count in the official
+  table (counts_in_team_totals false: a play-off, a placement match), which stays a match row and
+  is left out of every season total. counts_in_team_season: a
   team-season with no leg that counts_in_season keeps all its legs. Grain: (fixture_sk, team_sk).
 #}
 
@@ -58,12 +59,12 @@ select
     reg.competition_type,
     reg.entity_type,
     coalesce(reg.competition_type, '') != 'domestic_league'
-    or coalesce(f.round_stage_kind = 'table', false) as counts_in_season,
+    or f.counts_in_team_totals as counts_in_season,
     coalesce(reg.competition_type, '') != 'domestic_league'
-    or coalesce(f.round_stage_kind = 'table', false)
+    or f.counts_in_team_totals
     or not logical_or(
         coalesce(reg.competition_type, '') != 'domestic_league'
-        or coalesce(f.round_stage_kind = 'table', false)
+        or f.counts_in_team_totals
     ) over (partition by t.team_sk, f.season_sk) as counts_in_team_season
 from {{ ref('fct_fixture_team_stats') }} as t
 inner join {{ ref('fct_fixture') }} as f

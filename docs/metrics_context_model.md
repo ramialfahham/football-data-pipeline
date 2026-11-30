@@ -162,9 +162,11 @@ matches. The two are separate, and both live in the **intermediate** layer.
 - **Match window.** It holds one played match, for that match's own page. Its `window_type` is
   `match`, and the same formulas apply to a window of one.
 - **Season record.** It is cumulative within one competition through each match of the season. One
-  model gives the record to date and the full season. For a domestic league, it holds only the
-  matches of the league-table rounds; a play-off match stays a match row and stays in the form
-  window. A team or player with no league-table match in a league-season keeps all its matches of
+  model gives the record to date and the full season. A season record holds exactly the matches
+  the competition itself counts in its official totals: for teams, the matches of its official
+  table; for players, the matches of its official player statistics. Which rounds those are is
+  declared per league and season in the round mapping. A play-off match stays a match row and
+  stays in the form window. A team or player with no league-table match in a league-season keeps all its matches of
   that league-season.
 
 Each form window carries a descriptor for the UI's window meta line: `window_type`,

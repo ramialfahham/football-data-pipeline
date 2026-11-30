@@ -1,7 +1,8 @@
 {#
-  A season total counts only the matches that count in its season: a team's those with
-  counts_in_team_season, a player's those with counts_in_player_season. A domestic league's
-  play-off or placement match stays a match row and counts in no season total, unless its
+  A season total counts only the matches the competition itself counts in its official totals: a
+  team's those with counts_in_team_season (its official table), a player's those with
+  counts_in_player_season (its official player statistics), as round_names declares them per
+  league and season. Any other match stays a match row and counts in no season total, unless its
   team-season or player-season has no other match (docs/metrics_context_model.md section 4).
   Returns every season-record row and biggest win or heaviest defeat of a match that does not
   count, and every shown team-season

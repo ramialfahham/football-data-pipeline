@@ -858,6 +858,10 @@ models:
               values: ["table", "knockout", "final", "placement", "playoff_unsplit"]
       - name: is_table_shootout
         description: "{{ doc('is_table_shootout') }}"
+      - name: counts_in_team_totals
+        description: "True when the competition counts the match in its official table, from the round_names row that names its round; false when no row names it."
+      - name: counts_in_player_totals
+        description: "True when the competition counts the match in its official player statistics, from the round_names row that names its round; false when no row names it."
       - name: goals_home
         description: "Final-time goals scored by home team."
       - name: goals_away

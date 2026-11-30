@@ -340,6 +340,10 @@ models:
         description: True when the matched name shows a group letter.
       - name: is_named_by_competition
         description: True when the round_names row that names the round is the competition's own or its season's, not a general row. A domestic league's final makes a title only when this is true.
+      - name: counts_in_team_totals
+        description: True when the round_names row that names the round says the competition counts its matches in its official table; false when no row names it.
+      - name: counts_in_player_totals
+        description: True when the round_names row that names the round says the competition counts its matches in its official player statistics; false when no row names it.
 
   - name: base_apif__standings
     description: >

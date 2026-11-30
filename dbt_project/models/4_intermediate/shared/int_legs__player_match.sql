@@ -4,8 +4,10 @@
   need. Cross-competition and cross-type — the shared foundation every player performance
   metric aggregates over, and the base_relation of every player formula in metric_catalogue.csv.
   counts_in_season and counts_in_team_season are the team leg's (int_legs__team_match).
-  counts_in_player_season: a player-season with no played leg (minutes > 0 or unknown) that
-  counts_in_team_season keeps all its legs. Grain: (fixture_sk, player_sk).
+  counts_in_player_season: counts_in_team_season, or a leg of a round the competition counts in its
+  official player statistics (counts_in_player_totals); a player-season with no played leg
+  (minutes > 0 or unknown) that counts_in_team_season keeps all its legs. Grain:
+  (fixture_sk, player_sk).
 
   Restricted to finished matches (FT/AET/PEN) with a valid scoreline, matching the team leg.
   Note: player stats have large coverage gaps (many competitions lack statistics_players),
@@ -58,6 +60,7 @@ finished as (
         season_api_year,
         kickoff_datetime,
         round_name,
+        counts_in_player_totals,
         home_team_sk,
         away_team_sk
     from fixtures
@@ -126,6 +129,7 @@ select
     coalesce(tm.counts_in_season, true) as counts_in_season,
     coalesce(tm.counts_in_team_season, true) as counts_in_team_season,
     coalesce(tm.counts_in_team_season, true)
+    or f.counts_in_player_totals
     or not logical_or(
         coalesce(tm.counts_in_team_season, true) and (ps.minutes > 0 or ps.minutes is null)
     ) over (

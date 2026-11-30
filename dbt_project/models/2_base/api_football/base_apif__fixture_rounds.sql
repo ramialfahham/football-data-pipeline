@@ -35,6 +35,8 @@ matched as (
         names.n_regex,
         names.g_regex,
         names.stage_kind,
+        names.counts_in_team_totals,
+        names.counts_in_player_totals,
         names.league_code is not null as is_named_by_competition
     from fixture_rounds as rounds
     inner join import_round_names as names
@@ -58,7 +60,9 @@ select
     upper(regexp_extract(lower(trim(rounds.round_name)), matched.g_regex)) as round_letter,
     matched.n_regex is not null as needs_number,
     matched.g_regex is not null as needs_letter,
-    coalesce(matched.is_named_by_competition, false) as is_named_by_competition
+    coalesce(matched.is_named_by_competition, false) as is_named_by_competition,
+    coalesce(matched.counts_in_team_totals, false) as counts_in_team_totals,
+    coalesce(matched.counts_in_player_totals, false) as counts_in_player_totals
 from fixture_rounds as rounds
 left join matched
     on
