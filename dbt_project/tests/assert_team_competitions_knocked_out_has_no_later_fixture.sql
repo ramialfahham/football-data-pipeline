@@ -39,7 +39,7 @@ fixtures as (
             f.league_code = rk.league_code
             and f.season_api_year = rk.season_api_year
             and f.round_name = rk.round_name
-    where coalesce(rk.round_stage_kind, '') != 'placement'
+    where coalesce(rk.round_stage_kind, '') not in ('placement', 'playoff_unsplit')
 ),
 
 reached_sequence as (

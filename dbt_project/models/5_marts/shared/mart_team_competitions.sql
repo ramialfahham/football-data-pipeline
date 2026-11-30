@@ -8,9 +8,11 @@
   For a round of ties (int_round_names' round_stage_kind knockout or final) cup_status follows the
   tie in that round (int_knockout_ties):
     - knocked_out when the team lost it;
-    - winners when it won a final of one tie (a cup's, or a league's play-off final for its
-      title), outside a qualifying competition, where winning the final is qualifying; a round
-      named final with more ties, as K League's promotion play-offs, is no title;
+    - winners when it won a final of one tie outside a qualifying competition, where winning the
+      final is qualifying. A domestic league's final makes a title only where the league declares
+      it, by naming the round in its own round_names row (MLS Cup, Liga MX); a league's other
+      play-off final, for promotion, relegation or a European place, is no title. A round named
+      final with more ties, as K League's promotion play-offs, is no title either;
     - through when it won any other tie, or when it is drawn into the round's unplayed tie after
       winning its tie in the round before, or after a table round;
     - NULL while the tie is being played or undecided, in a first round not yet played, and in a
@@ -31,7 +33,8 @@ round_kinds as (
         league_code,
         season_api_year,
         round_name,
-        round_stage_kind
+        round_stage_kind,
+        is_named_by_competition
     from {{ ref('int_round_names') }}
 ),
 
@@ -84,7 +87,8 @@ sides as (
 team_fixtures as (
     select
         s.*,
-        rk.round_stage_kind
+        rk.round_stage_kind,
+        rk.is_named_by_competition
     from sides as s
     left join round_kinds as rk
         on
@@ -103,7 +107,7 @@ latest_played as (
     ) = 1
 ),
 
--- each team's rounds in order, a third-place match left out, with the round before each
+-- each team's rounds in order, a third-place match and an unsplit play-off left out, with the round before each
 team_rounds as (
     select
         team_sk,
@@ -126,7 +130,7 @@ team_rounds as (
             round_sequence,
             round_stage_kind
         from team_fixtures
-        where coalesce(round_stage_kind, '') != 'placement'
+        where coalesce(round_stage_kind, '') not in ('placement', 'playoff_unsplit')
     )
 ),
 
@@ -260,6 +264,7 @@ select
             and r.round_stage_kind = 'final'
             and rd.ties_in_round = 1
             and coalesce(reg.competition_type, '') != 'qualifying'
+            and (coalesce(reg.competition_type, '') != 'domestic_league' or r.is_named_by_competition)
             then 'winners'
         when rt.won then 'through'
         when
