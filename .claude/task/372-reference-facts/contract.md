@@ -92,7 +92,7 @@ decisions_taken: >
   Every expected value is the real one: the audit's verified values, the three scorer totals it
   found wrong set to the official figure. Left out: Liga MX 2024-25 and 2025-26 and Argentina
   2025 tables and scorers (a season of two tournaments matches no official table), the facts the
-  audit found absent (the Liga MX and Argentina Apertura titles, MLS Cup 2024, the 2025 UEFA
+  audit found absent (the Liga MX and Argentina Apertura titles, the 2025 UEFA
   Nations League final, the K League 1 2025 and Veikkausliiga 2025 and 2026 scorer boards).
   The team-index answer key stays separate: its values are on the Teams page's own round scale,
   and its window check reads no key and stays either way.
