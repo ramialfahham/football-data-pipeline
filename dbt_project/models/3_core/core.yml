@@ -852,10 +852,10 @@ models:
       - name: round_order
         description: "{{ doc('round_order') }}"
       - name: round_stage_kind
-        description: "table for a round played for a table, final, placement for a third-place match, or knockout for every other round of ties, from the round_names row that names the round; NULL when no row covers the text."
+        description: "table for a round played for a table, final, placement for a third-place match, playoff_unsplit for a play-off filed under one round name for all its stages, or knockout for every other round of ties, from the round_names row that names the round; NULL when no row covers the text."
         tests:
           - accepted_values:
-              values: ["table", "knockout", "final", "placement"]
+              values: ["table", "knockout", "final", "placement", "playoff_unsplit"]
       - name: is_table_shootout
         description: "{{ doc('is_table_shootout') }}"
       - name: goals_home

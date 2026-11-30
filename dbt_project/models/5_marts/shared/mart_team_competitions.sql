@@ -3,14 +3,17 @@
   fixture in. Each row carries the team's standing in that competition's table, the round of its
   latest played match (a league's "Matchday N"), and the round it has reached: its latest round,
   played or scheduled, leaving out a third-place match, so a semi-final loser has reached the
-  semi-final.
+  semi-final, and leaving out a play-off filed under one round name for all its stages unless the
+  team played nothing else, so a club in a league only for its play-off keeps its row.
 
   For a round of ties (int_round_names' round_stage_kind knockout or final) cup_status follows the
   tie in that round (int_knockout_ties):
     - knocked_out when the team lost it;
-    - winners when it won a final of one tie (a cup's, or a league's play-off final for its
-      title), outside a qualifying competition, where winning the final is qualifying; a round
-      named final with more ties, as K League's promotion play-offs, is no title;
+    - winners when it won a final of one tie outside a qualifying competition, where winning the
+      final is qualifying. A domestic league's final makes a title only where the league declares
+      it, by naming the round in its own round_names row (MLS Cup, Liga MX); a league's other
+      play-off final, for promotion, relegation or a European place, is no title. A round named
+      final with more ties, as K League's promotion play-offs, is no title either;
     - through when it won any other tie, or when it is drawn into the round's unplayed tie after
       winning its tie in the round before, or after a table round;
     - NULL while the tie is being played or undecided, in a first round not yet played, and in a
@@ -31,7 +34,8 @@ round_kinds as (
         league_code,
         season_api_year,
         round_name,
-        round_stage_kind
+        round_stage_kind,
+        is_named_by_competition
     from {{ ref('int_round_names') }}
 ),
 
@@ -84,7 +88,8 @@ sides as (
 team_fixtures as (
     select
         s.*,
-        rk.round_stage_kind
+        rk.round_stage_kind,
+        rk.is_named_by_competition
     from sides as s
     left join round_kinds as rk
         on
@@ -103,7 +108,8 @@ latest_played as (
     ) = 1
 ),
 
--- each team's rounds in order, a third-place match left out, with the round before each
+-- each team's rounds in order, a third-place match left out, and an unsplit play-off left out
+-- unless it is the only round the team played, with the round before each
 team_rounds as (
     select
         team_sk,
@@ -127,6 +133,11 @@ team_rounds as (
             round_stage_kind
         from team_fixtures
         where coalesce(round_stage_kind, '') != 'placement'
+        qualify
+            coalesce(round_stage_kind, '') != 'playoff_unsplit'
+            or countif(coalesce(round_stage_kind, '') != 'playoff_unsplit') over (
+                partition by team_sk, league_code, season_api_year
+            ) = 0
     )
 ),
 
@@ -251,7 +262,7 @@ select
     r.round_label_i18n_key as reached_round_label_i18n_key,
     r.round_number as reached_round_number,
     r.round_letter as reached_round_letter,
-    r.round_stage_kind as reached_round_stage_kind,
+    nullif(r.round_stage_kind, 'playoff_unsplit') as reached_round_stage_kind,
     case
         when coalesce(r.round_stage_kind, '') not in ('knockout', 'final') then null
         when rt.won = false then 'knocked_out'
@@ -260,6 +271,7 @@ select
             and r.round_stage_kind = 'final'
             and rd.ties_in_round = 1
             and coalesce(reg.competition_type, '') != 'qualifying'
+            and (coalesce(reg.competition_type, '') != 'domestic_league' or r.is_named_by_competition)
             then 'winners'
         when rt.won then 'through'
         when

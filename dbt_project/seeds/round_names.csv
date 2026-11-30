@@ -106,3 +106,18 @@ CDF,2026,144,^1/128-finals$,roundSeventhRound,Seventh round,,,knockout
 CDF,2026,145,^round of 128$,roundEighthRound,Eighth round,,,knockout
 ,,150,^(1st|2nd) phase - (\d+)$,,,,,table
 ,,151,^(championship|relegation|conference league play-off|conference league) (round|group) - (\d+)$,,,,,table
+,,152,^(1st|2nd) phase - (8th finals|quarter-finals|semi-finals)$,,,,,knockout
+,,153,^(1st|2nd) phase - final$,,,,,final
+,,154,^relegation (round|decider)$,,,,,knockout
+,,155,^relegation round - (quarter-finals|semi-finals)$,,,,,knockout
+,,156,^conference league play-offs - (1st round|2nd round|semi-finals|final)$,,,,,knockout
+,,157,^mls cup - (play-in round|conference semi-finals|conference finals)$,,,,,knockout
+,,158,^(apertura|clausura) - (play-in final|play-in semi-finals|play-offs|reclasificaci.n)$,,,,,knockout
+,,159,^\d+(st|nd|rd|th) place$,,,,,placement
+ED,,160,^relegation round$,,,,,playoff_unsplit
+MLS,,161,^final$,roundFinal,Final,,,final
+MLS,,162,^mls cup - final$,,,,,final
+LMX,,163,^((apertura|clausura) - )?finals?$,roundFinal,Final,,,final
+APD,,164,^((apertura|clausura) - )?finals?$,roundFinal,Final,,,final
+APD,2025,165,^1st phase - final$,,,,,final
+J1,2026,166,^finals?$,roundFinal,Final,,,final

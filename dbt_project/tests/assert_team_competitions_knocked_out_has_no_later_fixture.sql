@@ -1,6 +1,6 @@
 -- A team knocked out of a competition has no fixture in a later round of it that season, and a
--- winner neither; a third-place match is not a later round, as the mart leaves it out of the
--- round reached. Returns each such team with the later fixture.
+-- winner neither; a third-place match and an unsplit play-off are not later rounds, as the mart
+-- leaves them out of the round reached. Returns each such team with the later fixture.
 
 {{ config(store_failures = true) }}
 
@@ -39,7 +39,7 @@ fixtures as (
             f.league_code = rk.league_code
             and f.season_api_year = rk.season_api_year
             and f.round_name = rk.round_name
-    where coalesce(rk.round_stage_kind, '') != 'placement'
+    where coalesce(rk.round_stage_kind, '') not in ('placement', 'playoff_unsplit')
 ),
 
 reached_sequence as (

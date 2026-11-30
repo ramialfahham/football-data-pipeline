@@ -18,5 +18,6 @@ select
     round_letter,
     needs_number,
     needs_letter,
+    is_named_by_competition,
     season_api_year = max(season_api_year) over (partition by league_code) as is_latest_season
 from {{ ref('base_apif__fixture_rounds') }}
