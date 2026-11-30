@@ -1,6 +1,6 @@
 {#
   A season midfield_role is assumed only for a player no counted match gives a role, in any season.
-  A match counts when its team sheet is confirmed or researched, or for a starter whose sheet failed
+  A match counts when it counts in the player's season (counts_in_player_season) and its team sheet is confirmed or researched, or for a starter whose sheet failed
   only the substitutions or squad_lists checks. Returns the assumed player-seasons that have one.
 #}
 
@@ -13,7 +13,8 @@ with evidence as (
             and legs.team_sk = lineups.team_sk
             and legs.player_sk = lineups.player_sk
     where
-        lineups.midfield_role is not null
+        legs.counts_in_player_season
+        and lineups.midfield_role is not null
         and (
             lineups.lineup_state in ('confirmed', 'researched')
             or (

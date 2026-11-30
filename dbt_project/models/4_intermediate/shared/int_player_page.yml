@@ -165,6 +165,7 @@ models:
     description: >
       One row per player: the choices the Player page opens on. The featured season, the position,
       the current club, the club of the featured season, the nation and which tabs the player has.
+      A player who only played matches that count in no season keeps his page and opens on them.
       Grain: (player_sk).
     config:
       tags: ["intermediate", "football", "player"]
@@ -291,8 +292,9 @@ models:
   - name: int_player_window__metrics
     description: >
       A player's metrics over each window of the page, at any club, each by its metric_catalogue
-      formula over the window's matches. A window holding a team match with no player data has
-      blank metrics. Grain: (player_sk, window_type).
+      formula over the window's matches that count in the player-season (counts_in_player_season).
+      A window holding a team match with no player data has blank metrics. Grain:
+      (player_sk, window_type).
     config:
       tags: ["intermediate", "football", "player"]
     tests:
@@ -413,7 +415,8 @@ models:
   - name: int_player_squad_window__metrics
     description: >
       Every player of each squad a Player page compares against, with their metrics for that team
-      over the window, each by its metric_catalogue formula. A squad is a club over the club
+      over the window's matches that count (counts_in_player_season, and counts_in_team_season for
+      the team's matches), each by its metric_catalogue formula. A squad is a club over the club
       competitions of a featured season, or a nation over its current competitions. Grain:
       (squad_sk, player_sk).
     config:

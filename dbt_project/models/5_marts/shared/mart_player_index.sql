@@ -71,6 +71,7 @@ club_minutes as (
         on
             p.player_sk = l.player_sk
             and w.season_sk = l.season_sk
+            and l.counts_in_player_season
     group by p.player_sk
 ),
 

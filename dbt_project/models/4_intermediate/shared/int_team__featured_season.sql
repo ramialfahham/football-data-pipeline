@@ -23,6 +23,7 @@ latest_matches as (
         season_sk,
         max(kickoff_datetime) as latest_match_at
     from {{ ref('int_legs__team_match') }}
+    where counts_in_team_season
     group by team_sk, season_sk
 ),
 

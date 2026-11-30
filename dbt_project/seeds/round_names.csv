@@ -104,3 +104,5 @@ KL1,,146,^championship group - (\d+)$,roundVlChampionshipMatchday,Championship g
 KL1,,147,^relegation group - (\d+)$,roundVlRelegationMatchday,Relegation group · Matchday {n},(\d+)$,,table
 CDF,2026,144,^1/128-finals$,roundSeventhRound,Seventh round,,,knockout
 CDF,2026,145,^round of 128$,roundEighthRound,Eighth round,,,knockout
+,,150,^(1st|2nd) phase - (\d+)$,,,,,table
+,,151,^(championship|relegation|conference league play-off|conference league) (round|group) - (\d+)$,,,,,table

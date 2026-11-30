@@ -208,7 +208,7 @@ seeds:
       - name: pattern
         description: A BigQuery regular expression matched against the whole lower-cased, trimmed round text.
       - name: label_i18n_key
-        description: "The copy key the round is named by on a page. Empty on a competition row for a cup round whose name follows each season's format: such a round shows no name until its season's row is added, and assert_every_round_text_resolves reports it."
+        description: "The copy key the round is named by on a page. Empty on a competition row for a cup round whose name follows each season's format: such a round shows no name until its season's row is added, and assert_every_round_text_resolves reports it. Empty also on a general row that sets only a round's stage kind."
       - name: label_en
         description: The name in English, for a reader of the seed; the site's copy is in strings.ts.
       - name: n_regex

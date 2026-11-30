@@ -19,9 +19,18 @@ models:
             - result
             - is_awarded_result
             - is_table_shootout_win
+            - is_table_shootout
+            - counts_in_season
+            - counts_in_team_season
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [fixture_sk, team_sk]
     columns:
+      - name: counts_in_season
+        description: "{{ doc('counts_in_season') }}"
+      - name: counts_in_team_season
+        description: "{{ doc('counts_in_team_season') }}"
+      - name: is_table_shootout
+        description: "{{ doc('is_table_shootout') }}"
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
         tests:
@@ -155,11 +164,25 @@ models:
             - team_sk
             - league_code
             - entity_type
+            - counts_in_season
+            - counts_in_team_season
+            - counts_in_player_season
             - league_sk
             - season_sk
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [fixture_sk, player_sk]
     columns:
+      - name: counts_in_season
+        description: "{{ doc('counts_in_season') }}"
+      - name: counts_in_team_season
+        description: "{{ doc('counts_in_team_season') }} Here it is the player's team's leg's."
+      - name: counts_in_player_season
+        description: >
+          True where the match counts in the player's season totals and in the season his page
+          opens on. That is counts_in_team_season, or every match of a player-season that has no
+          played match (minutes above 0, or unknown) with counts_in_team_season. A player who
+          played only play-off matches in a league-season keeps that season, also when he sat
+          on the bench in league matches.
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
         tests:

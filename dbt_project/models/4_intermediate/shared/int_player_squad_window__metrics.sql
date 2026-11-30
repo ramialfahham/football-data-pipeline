@@ -69,7 +69,7 @@ squad_totals as (
         logical_and(u.team_sk is null) as window_is_complete
     from squad_seasons as s
     left join {{ ref('int_legs__team_match') }} as tm
-        on s.team_sk = tm.team_sk and s.season_sk = tm.season_sk
+        on s.team_sk = tm.team_sk and s.season_sk = tm.season_sk and tm.counts_in_team_season
     left join without_player_data as u
         on s.team_sk = u.team_sk and s.season_sk = u.season_sk
     group by s.squad_sk
@@ -91,7 +91,7 @@ window_rows as (
         t.window_is_complete
     from squad_seasons as s
     inner join {{ ref('int_legs__player_match') }} as legs
-        on s.team_sk = legs.team_sk and s.season_sk = legs.season_sk
+        on s.team_sk = legs.team_sk and s.season_sk = legs.season_sk and legs.counts_in_player_season
     inner join squad_totals as t
         on s.squad_sk = t.squad_sk
 ),

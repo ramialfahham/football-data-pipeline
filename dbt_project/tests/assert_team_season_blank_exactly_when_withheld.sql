@@ -195,4 +195,4 @@ left join {{ ref('mart_competition_research_list') }} as l
         g.fixture_sk = l.fixture_sk
         and g.team_sk = l.team_sk
         and l.check_name = 'team_season_off_standings'
-where l.fixture_sk is null
+where g.counts_in_season and l.fixture_sk is null

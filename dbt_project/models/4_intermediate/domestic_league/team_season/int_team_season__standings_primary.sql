@@ -27,6 +27,7 @@ latest_rounds as (
         season_sk,
         round_name
     from {{ ref('int_legs__team_match') }}
+    where counts_in_team_season
     qualify row_number() over (
         partition by team_sk, season_sk
         order by kickoff_datetime desc, fixture_sk desc

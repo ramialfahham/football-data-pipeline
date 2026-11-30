@@ -171,6 +171,7 @@ season_legs as (
             s.team_sk = l.team_sk
             and s.league_code = l.league_code
             and l.season_api_year in (s.season_api_year, s.season_api_year - 1)
+            and l.counts_in_team_season
     left join disagreeing as d
         on l.team_sk = d.team_sk and l.season_sk = d.season_sk
     group by s.upcoming_fixture_sk, s.team_sk

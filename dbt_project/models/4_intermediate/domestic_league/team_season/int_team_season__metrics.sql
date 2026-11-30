@@ -35,21 +35,34 @@ matchdays as (
         season_api_year,
         count(distinct round_name) as season_matchdays_used
     from {{ ref('int_legs__team_match') }}
+    where counts_in_team_season
     group by team_sk, league_code, season_api_year
+),
+
+-- a team-season kept whole because none of its matches counts (counts_in_team_season) is in no
+-- table, so it is not compared with one.
+table_team_seasons as (
+    select distinct
+        team_sk,
+        season_sk
+    from {{ ref('int_legs__team_match') }}
+    where counts_in_season
 ),
 
 season_counts as (
     select
-        team_sk,
-        season_sk,
-        season_games_played,
-        wins_sum_season as wins,
-        draws_sum_season as draws,
-        losses_sum_season as losses,
-        goals,
-        goals_against,
-        points_won
-    from season_final
+        sf.team_sk,
+        sf.season_sk,
+        sf.season_games_played,
+        sf.wins_sum_season as wins,
+        sf.draws_sum_season as draws,
+        sf.losses_sum_season as losses,
+        sf.goals,
+        sf.goals_against,
+        sf.points_won
+    from season_final as sf
+    inner join table_team_seasons as tts
+        on sf.team_sk = tts.team_sk and sf.season_sk = tts.season_sk
 ),
 
 off_standings as (

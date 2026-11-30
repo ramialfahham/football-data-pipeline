@@ -5,7 +5,8 @@
   longest unbeaten and winless runs of the season with the teams that hold them.
 
   Built over the finished legs of int_legs__team_match (the one definition of a finished match,
-  both scores known), so every count here reconciles with the team-season rollups. These are
+  both scores known) that count in the season, so every count here reconciles with the
+  team-season rollups. These are
   tallies of match results at competition grain, not catalogue metrics: no team or player is
   being measured, and a page renders them as facts of the season next to the table.
 
@@ -40,6 +41,7 @@ with legs as (
         competition_type,
         entity_type
     from {{ ref('int_legs__team_match') }}
+    where counts_in_season
 ),
 
 -- One row per finished match, seen from the home side.

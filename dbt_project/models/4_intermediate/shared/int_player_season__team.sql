@@ -1,6 +1,6 @@
 {#
   GAP-16 — the player's team per competition-season: the club of their MOST RECENT finished match
-  that season (chosen because it is deterministic and byte-stable, where the roster
+  that counts in that season (counts_in_player_season) (chosen because it is deterministic and byte-stable, where the roster
   affiliation source has no transfer date so cannot give a stable "latest team that season").
   is_current_team flags the single season-row holding the player's globally most-recent finished
   match (their current club). dbt owns "which team is current"; the consumption layer never re-ranks.
@@ -18,22 +18,26 @@ with legs as (
         league_code,
         season_api_year,
         fixture_sk,
-        kickoff_datetime
+        kickoff_datetime,
+        counts_in_player_season
     from {{ ref('int_legs__player_match') }}
 ),
 
--- Club of the player's most recent finished match in each competition-season.
+-- Club of the player's most recent finished match that counts in each competition-season; the
+-- season's recency is its latest match of any kind.
 season_team as (
     select
         player_sk,
         league_code,
         season_api_year,
         team_sk,
-        kickoff_datetime as last_match_kickoff
+        max(kickoff_datetime) over (
+            partition by player_sk, league_code, season_api_year
+        ) as last_match_kickoff
     from legs
     qualify row_number() over (
         partition by player_sk, league_code, season_api_year
-        order by kickoff_datetime desc, fixture_sk desc
+        order by counts_in_player_season desc, kickoff_datetime desc, fixture_sk desc
     ) = 1
 ),
 

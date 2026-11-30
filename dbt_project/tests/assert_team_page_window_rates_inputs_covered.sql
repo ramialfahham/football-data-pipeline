@@ -96,7 +96,7 @@ with window_games as (
     inner join {{ ref('int_competition_season__club_windows') }} as w
         on f.featured_season_sk = w.anchor_season_sk
     inner join {{ ref('int_legs__team_match') }} as l
-        on f.team_sk = l.team_sk and w.season_sk = l.season_sk
+        on f.team_sk = l.team_sk and w.season_sk = l.season_sk and l.counts_in_team_season
     union all
     select
         'int_team_competition_phase__metrics' as surface,

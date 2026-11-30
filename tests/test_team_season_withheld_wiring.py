@@ -79,39 +79,106 @@ def _names(entries):
 
 def test_the_macro_finds_counts_that_differ_where_the_standings_count_the_same_games():
     body = _macro("team_seasons_off_standings", "team_seasons_off_standings")
-    assert body.lstrip().startswith("(counts, standings, adjustments) -%}")
+    assert body.lstrip().startswith("(counts, standings, adjustments, completed=none, shootouts=none) -%}")
+    assert "{%- set completed = completed or 'off_completed' -%}" in body
+    assert "{%- set shootouts = shootouts or 'off_shootouts' -%}" in body
+    assert (
+        "off_shootouts as ( select team_sk, season_sk, countif(is_table_shootout) as shootouts, "
+        "countif(is_table_shootout_win) as shootout_wins from {{ ref('int_legs__team_match') }} "
+        "where counts_in_season group by team_sk, season_sk )"
+    ) in body
+    assert "with off_completed as ( {{ completed_domestic_league_seasons() }} )" in body
     assert (
         "off_adjusted as ( select league_code, season, team_id, trim(group_name) as group_name, "
         "sum(points_taken) as points_taken from {{ adjustments }} "
         "group by league_code, season, team_id, trim(group_name) )"
     ) in body
     assert (
-        "off_same_games as ( select distinct o.team_sk, o.season_sk, 'counts_differ' as reason "
-        "from {{ counts }} as o inner join {{ standings }} as t on o.team_sk = t.team_sk "
-        "and o.season_sk = t.season_sk and o.season_games_played = t.played "
+        "t.points + coalesce(a.points_taken, 0) as points from {{ standings }} as t "
         "left join off_adjusted as a on t.league_code = a.league_code and t.season_api_year = a.season "
-        "and t.team_api_id = a.team_id and trim(t.group_name) = a.group_name "
-        "where o.wins is distinct from t.wins or o.draws is distinct from t.draws "
-        "or o.losses is distinct from t.losses or o.goals is distinct from t.goals_scored "
-        "or o.goals_against is distinct from t.goals_conceded "
-        "or o.points_won is distinct from t.points + coalesce(a.points_taken, 0) )"
+        "and t.team_api_id = a.team_id and trim(t.group_name) = a.group_name )"
+    ) in body
+    assert (
+        "from {{ counts }} as o inner join off_rows as r on o.team_sk = r.team_sk "
+        "and o.season_sk = r.season_sk and o.season_games_played = r.played union all"
+    ) in body
+    assert (
+        "from {{ counts }} as o inner join off_summed as s on o.team_sk = s.team_sk "
+        "and o.season_sk = s.season_sk and o.season_games_played = s.played "
+        "and o.season_games_played > s.most_played inner join {{ completed }} as c "
+        "on o.season_sk = c.season_sk )"
+    ) in body
+    assert (
+        "off_same_games as ( select distinct x.team_sk, x.season_sk, 'counts_differ' as reason "
+        "from off_compared as x left join {{ shootouts }} as so "
+        "on x.team_sk = so.team_sk and x.season_sk = so.season_sk where ( ( "
+        "x.wins is distinct from x.table_wins or x.draws is distinct from x.table_draws "
+        "or x.losses is distinct from x.table_losses or x.goals is distinct from x.goals_scored "
+        "or x.goals_against is distinct from x.goals_conceded ) and ( "
+        "x.wins + coalesce(so.shootout_wins, 0) is distinct from x.table_wins "
+        "or x.draws - coalesce(so.shootouts, 0) is distinct from x.table_draws "
+        "or x.losses + coalesce(so.shootouts, 0) - coalesce(so.shootout_wins, 0) "
+        "is distinct from x.table_losses "
+        "or x.goals + coalesce(so.shootout_wins, 0) is distinct from x.goals_scored "
+        "or x.goals_against + coalesce(so.shootouts, 0) - coalesce(so.shootout_wins, 0) "
+        "is distinct from x.goals_conceded ) ) or x.points_won is distinct from x.points )"
     ) in body
 
 
-def test_the_macro_finds_games_played_below_the_most_any_standings_row_counts():
+def test_the_macro_finds_games_played_below_or_beyond_every_standings_row():
     body = _macro("team_seasons_off_standings", "team_seasons_off_standings")
+    assert "max(played) as most_played, sum(played) as played," in body
     assert (
-        "off_most_played as ( select team_sk, season_sk, max(played) as played "
-        "from {{ standings }} group by team_sk, season_sk )"
+        "off_short as ( select o.team_sk, o.season_sk, 'games_short' as reason "
+        "from {{ counts }} as o inner join off_summed as s on o.team_sk = s.team_sk "
+        "and o.season_sk = s.season_sk "
+        "where s.most_played is not null and o.season_games_played < s.most_played )"
+    ) in body
+    assert "off_whole_season as ( {{ whole_season_table_seasons(counts, 'off_rows') }} )" in body
+    assert (
+        "inner join {{ completed }} as c on o.season_sk = c.season_sk "
+        "inner join off_whole_season as w on o.season_sk = w.season_sk "
+        "where o.season_games_played > s.most_played and o.season_games_played != s.played )"
     ) in body
     assert (
-        "off_short as ( select distinct o.team_sk, o.season_sk, 'games_short' as reason "
-        "from {{ counts }} as o inner join off_most_played as s on o.team_sk = s.team_sk "
-        "and o.season_sk = s.season_sk where s.played is not null and o.season_games_played < s.played )"
+        "off_missing as ( select o.team_sk, o.season_sk, 'not_in_table' as reason "
+        "from {{ counts }} as o inner join {{ completed }} as c on o.season_sk = c.season_sk "
+        "inner join off_whole_season as w on o.season_sk = w.season_sk "
+        "left join off_summed as s on o.team_sk = s.team_sk and o.season_sk = s.season_sk "
+        "where s.team_sk is null )"
     ) in body
     assert body.rstrip().endswith(
-        "select * from off_same_games union all select * from off_short"
+        "select * from off_same_games union all select * from off_short "
+        "union all select * from off_ahead union all select * from off_missing"
     )
+
+
+def test_a_table_counts_the_whole_season_when_a_row_reaches_the_fewest_games_of_the_season():
+    body = _macro("whole_season_table_seasons", "whole_season_table_seasons")
+    assert (
+        "select t.season_sk from ( select season_sk, max(played) as most_played from {{ standings }} "
+        "group by season_sk ) as t inner join ( select season_sk, min(season_games_played) as fewest_games "
+        "from {{ counts }} group by season_sk ) as o on t.season_sk = o.season_sk "
+        "where t.most_played >= o.fewest_games"
+    ) in body
+    final = _sql(TESTS / "assert_team_season_equals_final_table.sql")
+    assert _stays_at_error(final)
+    assert (
+        "( {{ completed_domestic_league_seasons() }} ) intersect distinct "
+        "( {{ whole_season_table_seasons('leg_counts', ref('fct_standings')) }} )"
+    ) in final
+    listed = _sql(TESTS / "assert_team_season_table_counts_part_of_season.sql")
+    assert "{{ config(store_failures = true, severity = 'warn') }}" in listed
+    assert "where w.season_sk is null and ( r.team_sk is null or" in listed
+
+
+def test_a_finished_season_is_one_whose_every_domestic_league_fixture_is_finished_or_cancelled():
+    body = _macro("completed_domestic_league_seasons", "completed_domestic_league_seasons")
+    assert (
+        "select f.season_sk from {{ ref('fct_fixture') }} as f inner join {{ ref('dim_league') }} as l "
+        "on f.league_code = l.league_code where l.competition_type = 'domestic_league' "
+        "group by f.season_sk having logical_and(f.is_finished or f.status_short = 'CANC')"
+    ) in body
 
 
 def test_the_macro_that_counts_from_the_legs_follows_the_season_rules():
@@ -124,16 +191,21 @@ def test_the_macro_that_counts_from_the_legs_follows_the_season_rules():
         "if(logical_and(goals_against is not null), sum(goals_against), null) as goals_against, "
         "sum(case result when 'W' then 3 when 'D' then 1 else 0 end) "
         "+ if(logical_and(is_table_shootout_win is not null), countif(is_table_shootout_win), null) as points_won "
-        "from {{ legs }} group by team_sk, season_sk"
+        "from {{ legs }} where counts_in_season group by team_sk, season_sk"
     ) in body
 
 
 def test_the_model_flags_the_disagreeing_team_seasons_and_blanks_every_value():
     text = _sql(SEASON / "int_team_season__metrics.sql")
     assert (
-        "season_counts as ( select team_sk, season_sk, season_games_played, wins_sum_season as wins, "
-        "draws_sum_season as draws, losses_sum_season as losses, goals, goals_against, points_won "
-        "from season_final )"
+        "table_team_seasons as ( select distinct team_sk, season_sk "
+        "from {{ ref('int_legs__team_match') }} where counts_in_season )"
+    ) in text
+    assert (
+        "season_counts as ( select sf.team_sk, sf.season_sk, sf.season_games_played, "
+        "sf.wins_sum_season as wins, sf.draws_sum_season as draws, sf.losses_sum_season as losses, "
+        "sf.goals, sf.goals_against, sf.points_won from season_final as sf "
+        "inner join table_team_seasons as tts on sf.team_sk = tts.team_sk and sf.season_sk = tts.season_sk )"
     ) in text
     assert (
         "off_standings as ( {{ team_seasons_off_standings('season_counts', ref('fct_standings'), "
@@ -206,7 +278,7 @@ def test_a_withheld_team_season_stays_in_the_field_of_teams_that_played():
     assert "where season_games_played >= 1 or counts_withheld group by league_code, season_api_year" in coverage
 
 
-def test_the_research_list_carries_every_finished_match_of_a_withheld_team_season():
+def test_the_research_list_carries_every_counted_match_of_a_withheld_team_season():
     text = _sql(MART / "mart_competition_research_list.sql")
     assert (
         "off_standings_items as ( select 'team_season_off_standings' as check_name, 'none' as seed, "
@@ -224,8 +296,8 @@ def test_the_research_list_carries_every_finished_match_of_a_withheld_team_seaso
 
 def test_the_two_disagreement_tests_derive_the_disagreement_from_the_legs_and_stay_at_error():
     for name, reason in (
-        ("assert_team_season_equals_league_table", "counts_differ"),
-        ("assert_team_season_games_not_short_of_standings", "games_short"),
+        ("assert_team_season_equals_league_table", "in ('counts_differ', 'games_ahead', 'not_in_table')"),
+        ("assert_team_season_games_not_short_of_standings", "= 'games_short'"),
     ):
         text = _sql(TESTS / f"{name}.sql")
         assert _stays_at_error(text), name
@@ -237,7 +309,7 @@ def test_the_two_disagreement_tests_derive_the_disagreement_from_the_legs_and_st
         assert (
             "from disagreeing as d left join {{ ref('int_team_season__metrics') }} as m "
             "on d.team_sk = m.team_sk and d.season_sk = m.season_sk "
-            f"where d.reason = '{reason}' and ( m.team_sk is null or not coalesce(m.counts_withheld, false) "
+            f"where d.reason {reason} and ( m.team_sk is null or not coalesce(m.counts_withheld, false) "
             "or m.season_games_played is not null or m.wins_sum_season is not null "
             "or m.draws_sum_season is not null or m.losses_sum_season is not null "
             "or m.goals is not null or m.goals_against is not null or m.points_won is not null )"
@@ -265,7 +337,7 @@ def test_the_reverse_test_holds_the_flag_the_values_the_marts_and_the_listing_to
     for model in ("mart_team_season", "mart_team_season_insights", "mart_team_season_record"):
         assert f"'{model}' as model" in text, model
     assert "where l.check_name = 'team_season_off_standings' and d.team_sk is null" in text
-    assert "and l.check_name = 'team_season_off_standings' where l.fixture_sk is null" in text
+    assert "and l.check_name = 'team_season_off_standings' where g.counts_in_season and l.fixture_sk is null" in text
     assert "raise_compiler_error" in text
     assert "{% if values | length == 0 %} {{ exceptions.raise_compiler_error(" in text
     assert (
@@ -374,17 +446,21 @@ def test_the_flag_is_no_metric_of_the_catalogue():
     assert "'games_expecting_team_stats', 'entity_type', 'counts_withheld'," in text
 
 
-def test_the_answer_key_of_the_macro_runs_both_reasons_and_the_cases_beside_them():
+def test_the_answer_key_of_the_macro_runs_every_reason_and_the_cases_beside_them():
     text = _sql(TESTS / "assert_team_season_off_standings_answer_key.sql")
     assert _stays_at_error(text)
-    assert "{{ team_seasons_off_standings('counts', 'standings', 'adjustments') }}" in text
+    assert "{{ team_seasons_off_standings('counts', 'standings', 'adjustments', 'completed', 'shootouts') }}" in text
+    assert "(35, 'S1', 'XX', 2025, 35, 'Main', 10, 7, 1, 2, 16, 9, 18)," in text
+    assert "completed as ( select 'S3' as season_sk union all select 'S4' )" in text
+    assert "(32, 'S4', 'XX', 2027, 32, 'Clausura', 5, 3, 1, 1, 8, 4, 10) ])" in text
     assert (
         "expected as ( select * from unnest([ struct(2 as team_sk, 'S1' as season_sk, 'counts_differ' as reason), "
         "(3, 'S1', 'counts_differ'), (4, 'S1', 'counts_differ'), (5, 'S1', 'counts_differ'), "
         "(6, 'S1', 'counts_differ'), (7, 'S1', 'counts_differ'), (9, 'S1', 'counts_differ'), "
         "(10, 'S1', 'counts_differ'), (14, 'S1', 'games_short'), (16, 'S1', 'games_short'), "
         "(17, 'S1', 'counts_differ'), (18, 'S1', 'counts_differ'), (20, 'S1', 'counts_differ'), "
-        "(20, 'S1', 'games_short') ]) )"
+        "(20, 'S1', 'games_short'), (25, 'S3', 'games_ahead'), (27, 'S3', 'counts_differ'), "
+        "(28, 'S3', 'not_in_table'), (29, 'S3', 'games_short'), (35, 'S1', 'counts_differ'), (36, 'S1', 'counts_differ') ]) )"
     ) in text
     assert (
         "from found as f full outer join expected as e on f.team_sk = e.team_sk and f.season_sk = e.season_sk "
@@ -392,8 +468,9 @@ def test_the_answer_key_of_the_macro_runs_both_reasons_and_the_cases_beside_them
     ) in text
     assert "('XX', 2025, 11, 'Main ', 3)," in text
     assert "(18, 'S1', 10, 5, 3, 2, cast(null as int64), 9, 18)," in text
-    assert "('XX', 2025, 23, 'Main', 3), ('XX', 2025, 23, 'Main ', 3) ])" in text
-    assert "(23, 'S1', 'XX', 2025, 23, 'Main', 10, 5, 3, 2, 16, 9, 12) ])" in text
+    assert "('XX', 2025, 23, 'Main', 3), ('XX', 2025, 23, 'Main ', 3), ('XX', 2026, 31, 'Clausura', 3) ])" in text
+    assert "(23, 'S1', 'XX', 2025, 23, 'Main', 10, 5, 3, 2, 16, 9, 12), " in text
+    assert "(31, 'S3', 'XX', 2026, 31, 'Clausura', 6, 3, 2, 1, 10, 5, 8)," in text
 
 
 def test_the_published_table_test_leaves_out_only_the_withheld_team_seasons():

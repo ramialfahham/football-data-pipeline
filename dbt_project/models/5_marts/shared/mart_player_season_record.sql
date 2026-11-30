@@ -173,6 +173,7 @@ team_matches as (
         season_api_year,
         count(distinct if(not is_awarded_result, fixture_sk, null)) as team_matches
     from {{ ref('int_legs__team_match') }}
+    where counts_in_team_season
     group by team_sk, league_code, season_api_year
 ),
 

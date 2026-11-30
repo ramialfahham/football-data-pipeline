@@ -22,6 +22,22 @@
   21 the standings row is of another season               -> nothing
   22 a table row that differs in a count but counts other games than ours -> nothing
   23 two adjustments of 3 whose group names differ by a space, table points 12 -> nothing
+  Cases 24 to 31 are in season S3, which is finished; S1 is still running.
+  24 agrees                                               -> nothing
+  25 the table counts 8 games, ours 10                    -> games_ahead
+  26 two tables of 4 and 6 games whose sums agree         -> nothing
+  27 two tables of 4 and 6 games, their sum has 6 wins    -> counts_differ
+  28 no standings row, other teams of S3 have one         -> not_in_table
+  29 rows of 8 and 12 games                               -> games_short
+  30 a row of 10 games that agrees and a play-off row of 6 games -> nothing (the sum is not used)
+  31 two tables of 4 and 6 games, 3 points taken on one, their adjusted sum agrees -> nothing
+  Cases 32 and 33 are in season S4, finished, whose only table counts 5 games of our 10.
+  32 the table counts 5 games, ours 10                    -> nothing (the table counts part of the season)
+  33 no standings row                                     -> nothing
+  Cases 34 to 36 have 2 league-round shoot-outs, 1 won, in S1.
+  34 the table counts each as won by one goal: 6 wins, 1 draw, 3 losses, 17 goals, 10 against -> nothing
+  35 the table has 7 wins, 1 draw, 2 losses, 16 goals, 9 against -> counts_differ
+  36 as 34, table points 20                               -> counts_differ (points agree in both forms)
   Returns every case where the macro's rows differ from the expected rows.
 #}
 {{ config(store_failures = true, severity = 'error') }}
@@ -50,7 +66,34 @@ with counts as (
         (20, 'S1', 10, 5, 3, 2, 16, 9, 18),
         (21, 'S2', 10, 5, 3, 2, 16, 9, 18),
         (22, 'S1', 10, 5, 3, 2, 16, 9, 18),
-        (23, 'S1', 10, 5, 3, 2, 16, 9, 18)
+        (23, 'S1', 10, 5, 3, 2, 16, 9, 18),
+        (24, 'S3', 10, 5, 3, 2, 16, 9, 18),
+        (25, 'S3', 10, 5, 3, 2, 16, 9, 18),
+        (26, 'S3', 10, 5, 3, 2, 16, 9, 18),
+        (27, 'S3', 10, 5, 3, 2, 16, 9, 18),
+        (28, 'S3', 10, 5, 3, 2, 16, 9, 18),
+        (29, 'S3', 10, 5, 3, 2, 16, 9, 18),
+        (30, 'S3', 10, 5, 3, 2, 16, 9, 18),
+        (31, 'S3', 10, 5, 3, 2, 16, 9, 18),
+        (32, 'S4', 10, 5, 3, 2, 16, 9, 18),
+        (33, 'S4', 10, 5, 3, 2, 16, 9, 18),
+        (34, 'S1', 10, 5, 3, 2, 16, 9, 18),
+        (35, 'S1', 10, 5, 3, 2, 16, 9, 18),
+        (36, 'S1', 10, 5, 3, 2, 16, 9, 18)
+    ])
+),
+
+completed as (
+    select 'S3' as season_sk
+    union all
+    select 'S4'
+),
+
+shootouts as (
+    select * from unnest([
+        struct(34 as team_sk, 'S1' as season_sk, 2 as shootouts, 1 as shootout_wins),
+        (35, 'S1', 2, 1),
+        (36, 'S1', 2, 1)
     ])
 ),
 
@@ -81,7 +124,23 @@ standings as (
         (20, 'S1', 'XX', 2025, 20, 'Play-off', 11, 1, 1, 1, 1, 1, 1),
         (21, 'S1', 'XX', 2025, 21, 'Main', 99, 9, 9, 9, 9, 9, 9),
         (22, 'S1', 'XX', 2025, 22, 'Main', 7, 1, 1, 1, 1, 1, 1),
-        (23, 'S1', 'XX', 2025, 23, 'Main', 10, 5, 3, 2, 16, 9, 12)
+        (23, 'S1', 'XX', 2025, 23, 'Main', 10, 5, 3, 2, 16, 9, 12),
+        (34, 'S1', 'XX', 2025, 34, 'Main', 10, 6, 1, 3, 17, 10, 18),
+        (35, 'S1', 'XX', 2025, 35, 'Main', 10, 7, 1, 2, 16, 9, 18),
+        (36, 'S1', 'XX', 2025, 36, 'Main', 10, 6, 1, 3, 17, 10, 20),
+        (24, 'S3', 'XX', 2026, 24, 'Main', 10, 5, 3, 2, 16, 9, 18),
+        (25, 'S3', 'XX', 2026, 25, 'Main', 8, 4, 2, 2, 12, 8, 14),
+        (26, 'S3', 'XX', 2026, 26, 'Apertura', 4, 2, 1, 1, 6, 4, 7),
+        (26, 'S3', 'XX', 2026, 26, 'Clausura', 6, 3, 2, 1, 10, 5, 11),
+        (27, 'S3', 'XX', 2026, 27, 'Apertura', 4, 3, 1, 0, 6, 4, 10),
+        (27, 'S3', 'XX', 2026, 27, 'Clausura', 6, 3, 2, 1, 10, 5, 11),
+        (29, 'S3', 'XX', 2026, 29, 'Main', 8, 4, 2, 2, 12, 8, 14),
+        (29, 'S3', 'XX', 2026, 29, 'Play-off', 12, 6, 3, 3, 20, 10, 21),
+        (30, 'S3', 'XX', 2026, 30, 'Main', 10, 5, 3, 2, 16, 9, 18),
+        (30, 'S3', 'XX', 2026, 30, 'Play-off', 6, 1, 1, 4, 3, 8, 4),
+        (31, 'S3', 'XX', 2026, 31, 'Apertura', 4, 2, 1, 1, 6, 4, 7),
+        (31, 'S3', 'XX', 2026, 31, 'Clausura', 6, 3, 2, 1, 10, 5, 8),
+        (32, 'S4', 'XX', 2027, 32, 'Clausura', 5, 3, 1, 1, 8, 4, 10)
     ])
 ),
 
@@ -94,7 +153,8 @@ adjustments as (
         ('XX', 2025, 12, 'Main', 3),
         ('XX', 2025, 12, 'Main', 3),
         ('XX', 2025, 23, 'Main', 3),
-        ('XX', 2025, 23, 'Main ', 3)
+        ('XX', 2025, 23, 'Main ', 3),
+        ('XX', 2026, 31, 'Clausura', 3)
     ])
 ),
 
@@ -113,12 +173,18 @@ expected as (
         (17, 'S1', 'counts_differ'),
         (18, 'S1', 'counts_differ'),
         (20, 'S1', 'counts_differ'),
-        (20, 'S1', 'games_short')
+        (20, 'S1', 'games_short'),
+        (25, 'S3', 'games_ahead'),
+        (27, 'S3', 'counts_differ'),
+        (28, 'S3', 'not_in_table'),
+        (29, 'S3', 'games_short'),
+        (35, 'S1', 'counts_differ'),
+        (36, 'S1', 'counts_differ')
     ])
 ),
 
 found as (
-    {{ team_seasons_off_standings('counts', 'standings', 'adjustments') }}
+    {{ team_seasons_off_standings('counts', 'standings', 'adjustments', 'completed', 'shootouts') }}
 )
 
 select

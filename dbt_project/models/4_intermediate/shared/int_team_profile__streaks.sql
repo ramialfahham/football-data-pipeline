@@ -25,6 +25,7 @@ with legs as (
         goals,
         goals_against
     from {{ ref('int_legs__team_match') }}
+    where counts_in_team_season
 ),
 
 ranked as (

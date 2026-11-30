@@ -211,6 +211,24 @@ team by then.
 {% enddocs %}
 
 
+{% docs counts_in_season %}
+True where the match counts in the season totals of its competition. Every match of a cup or a
+tournament counts. A domestic league match counts only in a league-table round. A relegation
+play-off or a placement match is false, and stays in every match list and in the form window.
+{% enddocs %}
+
+{% docs counts_in_team_season %}
+True where the match counts in its team-season's totals. That is counts_in_season, or every match
+of a team-season that has no match with counts_in_season. A club that played only play-off matches
+in a league-season keeps that season.
+{% enddocs %}
+
+{% docs is_table_shootout %}
+True where a shoot-out decided a match in a round played for a table. The shoot-out winner then gets
+2 points instead of 1. A shoot-out in a cup or play-off round is false. The match stays a draw in
+our counts; some providers' tables count it as won by one goal by the shoot-out winner.
+{% enddocs %}
+
 {% docs is_table_shootout_win %}
 True where the team won a shoot-out after a drawn match in a league table round. Such a win gives
 the team 2 points instead of 1. A shoot-out in a cup or play-off round is false.

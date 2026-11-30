@@ -1,7 +1,9 @@
 {#
   Every player metric a surface computes equals its metric_catalogue formula, recomputed here from
   int_legs__player_match over the surface's own window, under the rules in
-  models/docs/metric_rules.md. The formula is read from the seed at run time, so a surface that
+  models/docs/metric_rules.md; a season or page-window surface counts the matches that count in
+  the player's season (counts_in_player_season), and a team match without player data blanks it
+  only when it counts in its team-season (counts_in_team_season). The formula is read from the seed at run time, so a surface that
   drifts from the catalogue, or a catalogue change the surfaces did not follow, fails here. Floats
   compare at a relative 1e-9.
 
@@ -29,7 +31,7 @@
 {% set surfaces = [
     {'model': 'int_player_club_season__metrics', 'rows': 'club_season_rows',
      'grain': ['player_sk', 'team_sk', 'season_sk'], 'windowed': false},
-    {'model': 'int_player_season__metrics', 'rows': 'season_rows',
+    {'model': 'int_player_season__metrics', 'rows': 'player_season_rows',
      'grain': ['player_sk', 'season_sk'], 'windowed': false},
     {'model': 'int_player_season_position__metrics', 'rows': 'position_rows',
      'grain': ['player_sk', 'season_sk', 'position_group'], 'windowed': false},
@@ -103,21 +105,32 @@ team_matches_without_player_data as (
         tm.season_sk,
         tm.league_code,
         tm.season_api_year,
-        tm.kickoff_datetime
+        tm.kickoff_datetime,
+        tm.counts_in_team_season
     from {{ ref('int_legs__team_match') }} as tm
     left join {{ ref('int_legs__player_match') }} as tp
         on tm.fixture_sk = tp.fixture_sk and tm.team_sk = tp.team_sk
     where not tm.is_awarded_result and tp.fixture_sk is null
 ),
 
+season_legs as (
+    select * from legs
+    where counts_in_player_season
+),
+
+season_matches_without_player_data as (
+    select * from team_matches_without_player_data
+    where counts_in_team_season
+),
+
 club_season_rows as (
     select
-        legs.*,
+        season_legs.*,
         not exists (
-            select 1 from team_matches_without_player_data as u
-            where u.team_sk = legs.team_sk and u.season_sk = legs.season_sk
+            select 1 from season_matches_without_player_data as u
+            where u.team_sk = season_legs.team_sk and u.season_sk = season_legs.season_sk
         ) as window_is_complete
-    from legs
+    from season_legs
 ),
 
 season_rows as (
@@ -125,6 +138,22 @@ season_rows as (
         * except (window_is_complete),
         logical_and(window_is_complete) over (partition by player_sk, season_sk) as window_is_complete
     from club_season_rows
+),
+
+player_season_rows as (
+    select
+        * except (window_is_complete),
+        logical_and(window_is_complete) over (partition by player_sk, season_sk) as window_is_complete
+    from (
+        select
+            legs.*,
+            not exists (
+                select 1 from season_matches_without_player_data as u
+                where u.team_sk = legs.team_sk and u.season_sk = legs.season_sk
+            ) as window_is_complete
+        from legs
+        where legs.counts_in_player_season
+    )
 ),
 
 -- A midfielder's matches sit in his season role's pool, MID without one.
@@ -163,28 +192,29 @@ momentum_rows as (
 
 record_rows as (
     select
-        legs.*,
+        season_legs.*,
         not exists (
-            select 1 from team_matches_without_player_data as u
+            select 1 from season_matches_without_player_data as u
             where
-                u.team_sk = legs.team_sk and u.league_code = legs.league_code
-                and u.season_api_year = legs.season_api_year and u.kickoff_datetime <= legs.kickoff_datetime
+                u.team_sk = season_legs.team_sk and u.league_code = season_legs.league_code
+                and u.season_api_year = season_legs.season_api_year
+                and u.kickoff_datetime <= season_legs.kickoff_datetime
         ) as window_is_complete
-    from legs
-    where legs.minutes > 0 or legs.minutes is null
+    from season_legs
+    where season_legs.minutes > 0 or season_legs.minutes is null
 ),
 
 contribution_rows as (
     select
-        legs.* except (season_sk),
+        season_legs.* except (season_sk),
         tm.season_sk,
         not exists (
-            select 1 from team_matches_without_player_data as u
-            where u.team_sk = legs.team_sk and u.season_sk = tm.season_sk
+            select 1 from season_matches_without_player_data as u
+            where u.team_sk = season_legs.team_sk and u.season_sk = tm.season_sk
         ) as window_is_complete
-    from legs
+    from season_legs
     inner join {{ ref('int_legs__team_match') }} as tm
-        on legs.fixture_sk = tm.fixture_sk and legs.team_sk = tm.team_sk
+        on season_legs.fixture_sk = tm.fixture_sk and season_legs.team_sk = tm.team_sk
 ),
 
 match_rows as (
@@ -208,6 +238,7 @@ page_window_legs as (
             w.player_sk = legs.player_sk
             and w.season_sk = legs.season_sk
             and (w.team_sk is null or w.team_sk = legs.team_sk)
+            and legs.counts_in_player_season
 ),
 
 page_window_gaps as (
@@ -217,7 +248,7 @@ page_window_gaps as (
     from page_window_legs as l
     inner join page_window_seasons as w
         on l.player_sk = w.player_sk and l.window_type = w.window_type
-    inner join team_matches_without_player_data as u
+    inner join season_matches_without_player_data as u
         on l.team_sk = u.team_sk and w.season_sk = u.season_sk
 ),
 
@@ -262,7 +293,7 @@ squad_seasons as (
 squad_gaps as (
     select distinct s.squad_sk
     from squad_seasons as s
-    inner join team_matches_without_player_data as u
+    inner join season_matches_without_player_data as u
         on s.team_sk = u.team_sk and s.season_sk = u.season_sk
 ),
 
@@ -273,7 +304,7 @@ squad_window_rows as (
         g.squad_sk is null as window_is_complete
     from squad_seasons as s
     inner join legs
-        on s.team_sk = legs.team_sk and s.season_sk = legs.season_sk
+        on s.team_sk = legs.team_sk and s.season_sk = legs.season_sk and legs.counts_in_player_season
     left join squad_gaps as g
         on s.squad_sk = g.squad_sk
 ),

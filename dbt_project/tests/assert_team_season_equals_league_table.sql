@@ -3,8 +3,11 @@
   section counts the same games as our season (its played equals our games played), our wins,
   draws, losses, goals and goals against must equal the section's, and our points must equal the
   section's points plus the points the league took, declared with its source in
-  seeds/standings_points_adjustments.csv. A table row with a different played count (a snapshot
-  older than our last match, a section that counts other games) is not compared. Where they differ
+  seeds/standings_points_adjustments.csv. In a season still running, a table row with a different
+  played count (a snapshot older than our last match, a section that counts other games) is not
+  compared. In a finished domestic league season whose table counts the whole season
+  (whole_season_table_seasons), our games must equal a table row or the sum of the team-season's
+  rows, and a team-season must have a table row. Where they differ
   the results or the table are wrong and nothing says which, so int_team_season__metrics holds the
   team-season withheld: counts_withheld true and every season value blank.
 
@@ -40,7 +43,7 @@ from disagreeing as d
 left join {{ ref('int_team_season__metrics') }} as m
     on d.team_sk = m.team_sk and d.season_sk = m.season_sk
 where
-    d.reason = 'counts_differ'
+    d.reason in ('counts_differ', 'games_ahead', 'not_in_table')
     and (
         m.team_sk is null
         or not coalesce(m.counts_withheld, false)

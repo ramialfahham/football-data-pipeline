@@ -55,7 +55,8 @@ models:
   - name: int_team__featured_season
     description: >
       The season a team's page opens on: its most recent domestic league season, or, for a team
-      with no league season, its most recent season of any type. Grain: (team_sk).
+      with no league season, its most recent season of any type. A season's recency is its latest
+      match that counts in the team-season (counts_in_team_season). Grain: (team_sk).
     config:
       tags: ["intermediate", "football", "team"]
     tests:
@@ -88,8 +89,9 @@ models:
     description: >
       A team's metrics over each season window of its page, each by its metric_catalogue formula
       over the window's matches. this_season is every club competition of the featured season,
-      last_season every one of the season before, by the Player page's season rule. A national team
-      has no club window and no row. Grain: (team_sk, window_type).
+      last_season every one of the season before, by the Player page's season rule. Only matches
+      that count in the team-season (counts_in_team_season). A national team has no club window and
+      no row. Grain: (team_sk, window_type).
     config:
       tags: ["intermediate", "football", "team"]
     tests:

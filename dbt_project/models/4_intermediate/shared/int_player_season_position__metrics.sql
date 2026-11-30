@@ -19,6 +19,7 @@
 
 with legs as (
     select * from {{ ref('int_legs__player_match') }}
+    where counts_in_player_season
 ),
 
 -- A team match with no player data at all: nobody knows who played or what they did, so every player
@@ -30,7 +31,7 @@ team_seasons_without_player_data as (
     from {{ ref('int_legs__team_match') }} as tm
     left join {{ ref('int_legs__player_match') }} as tp
         on tm.fixture_sk = tp.fixture_sk and tm.team_sk = tp.team_sk
-    where not tm.is_awarded_result and tp.fixture_sk is null
+    where tm.counts_in_team_season and not tm.is_awarded_result and tp.fixture_sk is null
 ),
 
 season_rows as (

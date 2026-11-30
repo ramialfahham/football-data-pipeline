@@ -30,20 +30,16 @@ players as (
     from {{ ref('dim_player') }}
 ),
 
--- Most-frequent position that season (role badge); nulls excluded. On a tie, the position of
--- the most recent match, then the code.
+-- Most-frequent position over the season's matches that count (role badge); nulls excluded. On a
+-- tie, the position of the most recent match, then the code.
 positions as (
     select
-        s.player_sk,
-        f.season_sk,
-        s.position_code,
-        f.kickoff_datetime
-    from {{ ref('fct_fixture_player_stats') }} as s
-    inner join {{ ref('fct_fixture') }} as f
-        on s.fixture_sk = f.fixture_sk
-    where
-        f.status_short in ('FT', 'AET', 'PEN')
-        and s.position_code is not null
+        player_sk,
+        season_sk,
+        position_code,
+        kickoff_datetime
+    from {{ ref('int_legs__player_match') }}
+    where counts_in_player_season and position_code is not null
 ),
 
 modal_position as (

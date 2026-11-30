@@ -28,6 +28,7 @@ with player_legs as (
         goals,
         assists
     from {{ ref('int_legs__player_match') }}
+    where counts_in_player_season
 ),
 
 team_legs as (
@@ -40,6 +41,7 @@ team_legs as (
         goals,
         is_awarded_result
     from {{ ref('int_legs__team_match') }}
+    where counts_in_team_season
 ),
 
 -- A team match with no player data at all: nobody knows who played or what they did, so every player
