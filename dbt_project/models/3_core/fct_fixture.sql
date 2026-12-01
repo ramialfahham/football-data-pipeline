@@ -73,8 +73,8 @@ fixture_clock as (
         on fixture_offsets.kickoff_time_zone = import_dim_timezone.time_zone
 ),
 
-import_base_apif__fixture_rounds as (
-    select * from {{ ref('base_apif__fixture_rounds') }}
+import_dim_round as (
+    select * from {{ ref('dim_round') }}
 ),
 
 fixtures as (
@@ -83,17 +83,17 @@ fixtures as (
         fixture_clock.kickoff_time_zone,
         fixture_clock.kickoff_local,
         fixture_clock.kickoff_zone_label,
-        import_base_apif__fixture_rounds.round_stage_kind,
-        import_base_apif__fixture_rounds.counts_in_team_totals,
-        import_base_apif__fixture_rounds.counts_in_player_totals
+        import_dim_round.round_stage_kind,
+        import_dim_round.counts_in_team_totals,
+        import_dim_round.counts_in_player_totals
     from import_base_apif__fixtures_next
     left join fixture_clock
         on import_base_apif__fixtures_next.fixture_id = fixture_clock.fixture_id
-    left join import_base_apif__fixture_rounds
+    left join import_dim_round
         on
-            import_base_apif__fixtures_next.league_code = import_base_apif__fixture_rounds.league_code
-            and import_base_apif__fixtures_next.season = import_base_apif__fixture_rounds.season_api_year
-            and import_base_apif__fixtures_next.round_name = import_base_apif__fixture_rounds.round_name
+            import_base_apif__fixtures_next.league_code = import_dim_round.league_code
+            and import_base_apif__fixtures_next.season = import_dim_round.season_api_year
+            and import_base_apif__fixtures_next.round_name = import_dim_round.round_name
 )
 
 select

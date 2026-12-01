@@ -16,7 +16,7 @@ description: |
 Under Path B all competitions share unified raw tables (`RAW_APIF_{entity}`),
 discriminated by a `league_code STRING` column. Adding a competition requires
 **zero SQL file edits** — no staging files, no source YAML, no base model
-changes. The registry entry is the entire change.
+changes. The registry entry and the round and phase declarations are the entire change.
 
 ## When to use
 
@@ -225,7 +225,11 @@ This rewrites `active_competition_league_codes` in `dbt_project/dbt_project.yml`
 Do NOT edit `dbt_project.yml` by hand — `check_registry_var_sync.py` in CI
 enforces that the two files match exactly.
 
-### Step 4 — i18n competition labels
+### Step 4 — Declare rounds and phases
+
+Declare every round of the competition in `dbt_project/seeds/round_names.csv` and its phases in `dbt_project/seeds/competition_phases.csv`; the build fails on a round left undeclared.
+
+### Step 5 — i18n competition labels
 
 In each of `site/i18n/en.json`, `site/i18n/de.json`, `site/i18n/fi.json`,
 add a new key to the `competitions` block:
@@ -238,7 +242,7 @@ Place it before the `"WC": ...` line (which is by convention the last entry).
 Translate the name appropriately for each locale (most domestic-league names
 are the same in all three languages).
 
-### Step 5 — Local validation
+### Step 6 — Local validation
 
 ```bash
 python scripts/check_registry_var_sync.py
@@ -253,10 +257,10 @@ PYTHONUTF8=1 python scripts/diagnostics/discover_competition.py --audit {LEAGUE_
   `!!!` collision flags. A `---` NAME REVIEW line is acceptable if it is a
   known abbreviation difference; any `!!!` line is a hard stop.
 
-### Step 6 — Commit and MR
+### Step 7 — Commit and MR
 
 ```bash
-git add docs/competition_registry.yml dbt_project/dbt_project.yml site/i18n/
+git add docs/competition_registry.yml dbt_project/dbt_project.yml site/i18n/ dbt_project/seeds/round_names.csv dbt_project/seeds/competition_phases.csv
 git commit -m "feat: onboard {LEAGUE_CODE} ({NAME})"
 git push gitlab feat/onboard-{lc_lower} -u
 glab mr create --target-branch main --source-branch feat/onboard-{lc_lower} --title "feat: onboard {LEAGUE_CODE} ({NAME})" --description "..."

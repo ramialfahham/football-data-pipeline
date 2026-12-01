@@ -1,12 +1,14 @@
 {#
   Every knockout tie seen from each of its two teams: the fixtures of one round of ties (a
   knockout round, a final or a third-place match by int_round_names' round_stage_kind) between
-  the same two teams, one leg or two. Once every leg
+  the same two teams, one leg or two, or the games of a series. Once every leg
   is played, the tie goes to the team with more goals over its legs; a level tie goes to the
   winner of its last leg when that leg was decided by a shoot-out or awarded. A level tie without
   one stays undecided (won NULL): an FA Cup draw is decided by its replay, which is a round of its
   own. A tie with a leg still to play is undecided too, and so is one with a leg whose result is
-  withheld: a leg is played only with both its goals.
+  withheld: a leg is played only with both its goals. A best-of-three series (round_stage_kind
+  series) goes instead to the first team to win two of its games, a drawn game going to its
+  shoot-out winner; a game left unplayed once the series is won does not hold it open.
   Grain: (league_code, season_api_year, round_name, team_sk, opponent_team_sk).
 #}
 
@@ -14,9 +16,10 @@ with rounds as (
     select
         league_code,
         season_api_year,
-        round_name
+        round_name,
+        round_stage_kind
     from {{ ref('int_round_names') }}
-    where round_stage_kind in ('knockout', 'final', 'placement')
+    where round_stage_kind in ('knockout', 'final', 'placement', 'series')
 ),
 
 fixtures as (
@@ -25,6 +28,7 @@ fixtures as (
         f.league_code,
         f.season_api_year,
         f.round_name,
+        r.round_stage_kind,
         f.home_team_sk,
         f.away_team_sk,
         f.goals_home,
@@ -50,6 +54,7 @@ sides as (
         league_code,
         season_api_year,
         round_name,
+        round_stage_kind,
         home_team_sk as team_sk,
         away_team_sk as opponent_team_sk,
         if(is_played, goals_home, null) as goals_for,
@@ -65,6 +70,7 @@ sides as (
         league_code,
         season_api_year,
         round_name,
+        round_stage_kind,
         away_team_sk as team_sk,
         home_team_sk as opponent_team_sk,
         if(is_played, goals_away, null) as goals_for,
@@ -87,6 +93,9 @@ ties as (
         countif(is_played) as legs_played,
         sum(goals_for) as goals_for,
         sum(goals_against) as goals_against,
+        countif(is_played and winner_team_sk = team_sk) as games_won,
+        countif(is_played and winner_team_sk = opponent_team_sk) as games_lost,
+        max(round_stage_kind) as round_stage_kind,
         array_agg(
             if(is_played, struct(fixture_sk, status_short, winner_team_sk, kickoff_datetime), null)
             ignore nulls order by kickoff_datetime desc, fixture_sk desc limit 1
@@ -109,6 +118,7 @@ select
     last_played_leg.fixture_sk as last_played_fixture_sk,
     last_kickoff_datetime,
     case
+        when round_stage_kind = 'series' then if(greatest(games_won, games_lost) >= 2, 'games', null)
         when legs_played < legs then null
         when goals_for != goals_against then 'goals'
         when
@@ -117,6 +127,8 @@ select
             then if(last_played_leg.status_short = 'PEN', 'shootout', 'award')
     end as decided_by,
     case
+        when round_stage_kind = 'series'
+            then if(greatest(games_won, games_lost) >= 2, games_won >= 2, null)
         when legs_played < legs then null
         when goals_for != goals_against then goals_for > goals_against
         when
