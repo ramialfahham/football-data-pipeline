@@ -18,5 +18,6 @@ select
     needs_number,
     needs_letter,
     decides_title,
+    away_goals_rule,
     season_api_year = max(season_api_year) over (partition by league_code) as is_latest_season
 from {{ ref('dim_round') }}

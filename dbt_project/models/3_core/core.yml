@@ -286,6 +286,8 @@ models:
         description: True when the phase gives a place in a continental club competition, next season or by a drop into another one in the same season.
       - name: decides_tournament_qualification
         description: True when the phase gives a place in a national-team tournament, or in a qualifying play-off for one.
+      - name: away_goals_rule
+        description: True when a two-legged tie of the phase that is level on aggregate goes to the team with more goals in its away leg, in the round's season.
 
   - name: dim_league
     description: "Canonical competition dimension, for leagues, cups and tournaments alike. Grain: league_api_id, one row per league_code. Provider fields come from base_apif__league_entity (latest season row per league_api_id); our own classification comes from the competition_registry and competition_types seeds. This is the only model that reads the competition_registry seed: every other model reads competition facts here. Surrogate key is the API integer directly."

@@ -232,7 +232,8 @@ seeds:
       counts_in_player_totals say whether the phase's matches count in a team's and in a player's
       season totals: for a domestic league, the phases the league counts in its official table and
       in its official player statistics; for every other competition, every phase. The decides_
-      columns say what the phase decides; source names where its format is stated. Hand-authored;
+      columns say what the phase decides, away_goals_rule how its level two-legged ties are
+      settled (away_goals_rule_source names where that is stated); source names where its format is stated. Hand-authored;
       dim_round applies it.
     config:
       column_types:
@@ -247,6 +248,7 @@ seeds:
         decides_promotion: boolean
         decides_continental_place: boolean
         decides_tournament_qualification: boolean
+        away_goals_rule: boolean
     tests:
       - not_null_columns:
           name: not_null_columns_competition_phases
@@ -263,6 +265,7 @@ seeds:
             - decides_promotion
             - decides_continental_place
             - decides_tournament_qualification
+            - away_goals_rule
             - source
     columns:
       - name: league_code
@@ -291,6 +294,10 @@ seeds:
         description: "true where the phase gives a place in a continental club competition: next season's (a league place, a cup winner's place, a play-off leading to one), or a drop into another one in the same season. A super cup and the Club World Cup are not ones."
       - name: decides_tournament_qualification
         description: "true where the phase gives a place in a national-team tournament, or in a qualifying play-off for one, earned by a qualifier or a Nations League phase. A later phase of the same competition is advancement."
+      - name: away_goals_rule
+        description: "true where a two-legged tie of the phase that is level on aggregate goes to the team with more goals in its away leg, in the seasons the row holds for."
+      - name: away_goals_rule_source
+        description: "The page that states how a level two-legged tie of the phase was settled in the seasons the row holds for; empty where none was found."
       - name: source
         description: "The page that states the phase's format for the seasons the row holds for: a regulation, a federation page or a season article."
 

@@ -3,7 +3,8 @@
     the round's name and stage kind (base_apif__fixture_rounds), the phase it belongs to, and what
     that phase decides in the round's season (competition_phases: the season's own row, else the
     phase's row for every season): whether its matches count in a team's and in a player's season
-    totals, whether it decides the title, and the other decisions it makes. A round no row of its
+    totals, whether it decides the title, the other decisions it makes, and whether its two-legged
+    ties use away goals. A round no row of its
     competition names has no phase and no decisions; assert_every_round_is_declared fails on it.
 
     Grain: (league_code, season_api_year, round_name).
@@ -67,7 +68,11 @@ select
     coalesce(
         season_phase.decides_tournament_qualification,
         every_season_phase.decides_tournament_qualification
-    ) as decides_tournament_qualification
+    ) as decides_tournament_qualification,
+    coalesce(
+        season_phase.away_goals_rule,
+        every_season_phase.away_goals_rule
+    ) as away_goals_rule
 from import_base_apif__fixture_rounds as rounds
 left join import_competition_phases as season_phase
     on
