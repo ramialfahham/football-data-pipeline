@@ -1,4 +1,4 @@
-"""Tests for scripts/check_chart_screenshots.py: pin comparison, mark colours and label placement."""
+"""Tests for scripts/check_chart_marks.py: mark colours, chart reach and label placement."""
 
 import re
 import subprocess
@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-import check_chart_screenshots as ccs  # noqa: E402
+import check_chart_marks as ccs  # noqa: E402
 
 DIST = ccs.DIST
 
@@ -28,19 +28,6 @@ needs_site = pytest.mark.skipif(not (DIST / "en").is_dir() or not _chromium_avai
                                 reason="needs the built site and Playwright's Chromium")
 
 
-def test_compare_names_every_changed_new_and_gone_pin():
-    pinned = {"platform": "linux", "shots": {"a.png": "1", "b.png": "2", "c.png": "3"}}
-    now = {"platform": "linux", "shots": {"a.png": "1", "b.png": "9", "d.png": "4"}}
-    assert ccs.compare(pinned, now) == ["b.png · changed", "d.png · new", "c.png · gone"]
-    assert ccs.compare(pinned, pinned) == []
-
-
-def test_the_manifest_holds_the_platform_and_each_hash():
-    m = ccs.manifest_of({"b.png": b"x", "a.png": b"y"}, "linux")
-    assert m["platform"] == "linux" and list(m["shots"]) == ["a.png", "b.png"]
-    assert len(m["shots"]["a.png"]) == 64
-
-
 def _ci():
     yaml = pytest.importorskip("yaml")
     return yaml.safe_load((ccs.REPO / ".gitlab-ci.yml").read_text(encoding="utf-8"))
@@ -49,110 +36,30 @@ def _ci():
 def test_validate_ui_runs_both_chart_checks_and_their_tests_after_the_design_check():
     job = _ci()["validate:ui"]
     script = " ".join(job["script"])
-    steps = ["scripts/check_chart_components.py", "scripts/check_chart_screenshots.py --dist site_v2/dist",
-             "tests/test_check_chart_components.py tests/test_check_chart_screenshots.py"]
+    steps = ["scripts/check_chart_components.py", "scripts/check_chart_marks.py --dist site_v2/dist",
+             "tests/test_check_chart_components.py tests/test_check_chart_marks.py"]
     for step in steps:
         assert step in script, step
     assert script.index("tests/test_design_inventory.py") < script.index(steps[0])
-    folder = script.split("check_chart_screenshots.py", 1)[1].split("--artifacts", 1)[1].split()[0]
-    assert folder in job["artifacts"]["paths"]
 
 
-def test_the_ui_paths_trigger_validate_ui_on_the_chart_checks_and_their_pins():
+def test_the_ui_paths_trigger_validate_ui_on_the_chart_checks():
     paths = _ci()[".ui_paths"]
-    for p in ("scripts/check_chart_components.py", "scripts/check_chart_screenshots.py",
-              "tests/test_check_chart_components.py", "tests/test_check_chart_screenshots.py",
-              "tests/fixtures/chart_screenshots/*"):
+    for p in ("scripts/check_chart_components.py", "scripts/check_chart_marks.py",
+              "tests/test_check_chart_components.py", "tests/test_check_chart_marks.py"):
         assert p in paths, p
 
 
-def _measured(monkeypatch, shots, labels=(), measured=1224):
-    monkeypatch.setattr(ccs, "measure", lambda dist: ([], shots, [], list(labels), measured))
+def test_a_run_that_measures_no_scatter_plot_fails(monkeypatch):
+    monkeypatch.setattr(ccs, "measure", lambda dist: ([], [], [], 0))
+    assert ccs.main([]) == 1
 
 
-def _pin(folder: Path, shots: dict, platform: str = "linux") -> None:
-    ccs.write(folder, shots, ccs.manifest_of(shots, platform))
-
-
-def test_a_changed_chart_fails_on_linux_and_writes_the_new_screenshots(tmp_path, monkeypatch):
-    pins, out = tmp_path / "pins", tmp_path / "out"
-    _pin(pins, {"scatter-en-dark-375.png": b"old"})
-    _measured(monkeypatch, {"scatter-en-dark-375.png": b"new"})
-    monkeypatch.setattr(ccs, "PLATFORM", "linux")
-    assert ccs.main(["--pins", str(pins), "--artifacts", str(out)]) == 1
-    assert (out / "scatter-en-dark-375.png").read_bytes() == b"new"
-    assert '"platform": "linux"' in (out / "manifest.json").read_text(encoding="utf-8")
-
-
-def test_unchanged_charts_pass_on_linux(tmp_path, monkeypatch):
-    _pin(tmp_path, {"a.png": b"same"})
-    _measured(monkeypatch, {"a.png": b"same"})
-    monkeypatch.setattr(ccs, "PLATFORM", "linux")
-    assert ccs.main(["--pins", str(tmp_path)]) == 0
-
-
-def test_missing_pins_fail_on_linux(tmp_path, monkeypatch):
-    _measured(monkeypatch, {"a.png": b"x"})
-    monkeypatch.setattr(ccs, "PLATFORM", "linux")
-    assert ccs.main(["--pins", str(tmp_path)]) == 1
-
-
-@pytest.mark.parametrize("running", ["linux", "win32", "darwin"])
-def test_pins_from_another_platform_fail_everywhere(tmp_path, monkeypatch, running):
-    _pin(tmp_path, {"a.png": b"same"}, platform="win32")
-    _measured(monkeypatch, {"a.png": b"same"})
-    monkeypatch.setattr(ccs, "PLATFORM", running)
-    assert ccs.main(["--pins", str(tmp_path)]) == 1
-
-
-def test_off_linux_the_screenshots_are_not_compared_and_no_artifact_is_written(tmp_path, monkeypatch):
-    pins, out = tmp_path / "pins", tmp_path / "out"
-    _pin(pins, {"a.png": b"old"})
-    _measured(monkeypatch, {"a.png": b"new"})
-    monkeypatch.setattr(ccs, "PLATFORM", "win32")
-    assert ccs.main(["--pins", str(pins), "--artifacts", str(out)]) == 0
-    assert not out.exists()
-
-
-@pytest.mark.parametrize("running", ["linux", "win32"])
-def test_a_manifest_whose_images_differ_from_its_hashes_fails(tmp_path, monkeypatch, running):
-    _pin(tmp_path, {"a.png": b"old"})
-    (tmp_path / "a.png").write_bytes(b"stale image beside a new hash")
-    _measured(monkeypatch, {"a.png": b"old"})
-    monkeypatch.setattr(ccs, "PLATFORM", running)
-    assert ccs.main(["--pins", str(tmp_path)]) == 1
-
-
-@pytest.mark.parametrize("running", ["linux", "win32"])
-def test_a_pinned_image_missing_or_unnamed_fails(tmp_path, monkeypatch, running):
-    _pin(tmp_path, {"a.png": b"x", "b.png": b"y"})
-    (tmp_path / "b.png").unlink()
-    (tmp_path / "c.png").write_bytes(b"z")
-    _measured(monkeypatch, {"a.png": b"x", "b.png": b"y"})
-    monkeypatch.setattr(ccs, "PLATFORM", running)
-    assert ccs.main(["--pins", str(tmp_path)]) == 1
-    assert ccs.pin_findings(tmp_path, ccs.manifest_of({"a.png": b"x", "b.png": b"y"}, "linux")) == [
-        "b.png · in the manifest, not in the pins", "c.png · in the pins, not in the manifest"]
-
-
-def test_writing_the_pins_removes_an_image_no_longer_taken(tmp_path):
-    _pin(tmp_path, {"a.png": b"x", "gone.png": b"y"})
-    ccs.write(tmp_path, {"a.png": b"x"}, ccs.manifest_of({"a.png": b"x"}, "linux"))
-    assert sorted(p.name for p in tmp_path.glob("*.png")) == ["a.png"]
-
-
-def test_a_run_that_measures_no_scatter_plot_fails(tmp_path, monkeypatch):
-    _pin(tmp_path, {"a.png": b"same"})
-    _measured(monkeypatch, {"a.png": b"same"}, measured=0)
-    monkeypatch.setattr(ccs, "PLATFORM", "linux")
-    assert ccs.main(["--pins", str(tmp_path)]) == 1
-
-
-@pytest.mark.parametrize("running", ["win32", "darwin"])
-def test_pins_are_never_written_off_linux(tmp_path, monkeypatch, running):
-    monkeypatch.setattr(ccs, "PLATFORM", running)
-    assert ccs.main(["--update", "--pins", str(tmp_path)]) == 2
-    assert not any(tmp_path.iterdir())
+def test_a_clean_run_passes_and_a_chart_no_tab_shows_fails(monkeypatch):
+    monkeypatch.setattr(ccs, "measure", lambda dist: ([], [], [], 1224))
+    assert ccs.main([]) == 0
+    monkeypatch.setattr(ccs, "measure", lambda dist: ([], ["en/teams/x/ · strip · no tab shows it"], [], 1224))
+    assert ccs.main([]) == 1
 
 
 def _on_built_site(run, html=None, css=None, init=None):
