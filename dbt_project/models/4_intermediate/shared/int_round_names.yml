@@ -5,7 +5,8 @@ models:
     description: >
       Every distinct round text of a competition-season in base_apif__fixtures_next, as its
       competition declares it in dim_round (a copy key from the round_names seed with the number
-      and group letter the name shows, its stage kind, and whether its phase decides the title),
+      and group letter the name shows, its stage kind, whether its phase decides the title and
+      whether its two-legged ties use away goals),
       with the competition's latest season marked.
       Grain: (league_code, season_api_year, round_name).
     tests:
@@ -42,5 +43,7 @@ models:
         description: True when the matched name shows a group letter.
       - name: decides_title
         description: True when the round's phase decides the competition's title (dim_round); the winner of a final makes a title only when this is true.
+      - name: away_goals_rule
+        description: True when a two-legged tie of the round's phase that is level on aggregate goes to the team with more goals in its away leg (dim_round).
       - name: is_latest_season
         description: True for the competition's latest season, the season the competition pages show.

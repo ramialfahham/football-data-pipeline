@@ -3,9 +3,11 @@
   knockout round, a final or a third-place match by int_round_names' round_stage_kind) between
   the same two teams, one leg or two, or the games of a series. Once every leg
   is played, the tie goes to the team with more goals over its legs; a level tie goes to the
-  winner of its last leg when that leg was decided by a shoot-out or awarded. A level tie without
-  one stays undecided (won NULL): an FA Cup draw is decided by its replay, which is a round of its
-  own. A tie with a leg still to play is undecided too, and so is one with a leg whose result is
+  winner of its last leg when that leg was decided by a shoot-out or awarded, else, for a tie of
+  two legs, one at each team's ground, in a phase whose competition used away goals that season
+  (int_round_names' away_goals_rule), to the team with more goals in its away leg. A level tie
+  without either stays undecided (won NULL): an FA Cup draw is decided by its replay, which is a
+  round of its own. A tie with a leg still to play is undecided too, and so is one with a leg whose result is
   withheld: a leg is played only with both its goals. A best-of-three series (round_stage_kind
   series) goes instead to the first team to win two of its games, a drawn game going to its
   shoot-out winner; a game left unplayed once the series is won does not hold it open.
@@ -17,7 +19,8 @@ with rounds as (
         league_code,
         season_api_year,
         round_name,
-        round_stage_kind
+        round_stage_kind,
+        away_goals_rule
     from {{ ref('int_round_names') }}
     where round_stage_kind in ('knockout', 'final', 'placement', 'series')
 ),
@@ -29,6 +32,7 @@ fixtures as (
         f.season_api_year,
         f.round_name,
         r.round_stage_kind,
+        r.away_goals_rule,
         f.home_team_sk,
         f.away_team_sk,
         f.goals_home,
@@ -59,6 +63,10 @@ sides as (
         away_team_sk as opponent_team_sk,
         if(is_played, goals_home, null) as goals_for,
         if(is_played, goals_away, null) as goals_against,
+        if(is_played, 0, null) as away_goals_for,
+        if(is_played, goals_away, null) as away_goals_against,
+        true as is_home,
+        away_goals_rule,
         status_short,
         winner_team_sk,
         kickoff_datetime,
@@ -75,6 +83,10 @@ sides as (
         home_team_sk as opponent_team_sk,
         if(is_played, goals_away, null) as goals_for,
         if(is_played, goals_home, null) as goals_against,
+        if(is_played, goals_away, null) as away_goals_for,
+        if(is_played, 0, null) as away_goals_against,
+        false as is_home,
+        away_goals_rule,
         status_short,
         winner_team_sk,
         kickoff_datetime,
@@ -93,6 +105,10 @@ ties as (
         countif(is_played) as legs_played,
         sum(goals_for) as goals_for,
         sum(goals_against) as goals_against,
+        sum(away_goals_for) as away_goals_for,
+        sum(away_goals_against) as away_goals_against,
+        countif(is_home) as home_legs,
+        logical_or(away_goals_rule) as away_goals_rule,
         countif(is_played and winner_team_sk = team_sk) as games_won,
         countif(is_played and winner_team_sk = opponent_team_sk) as games_lost,
         max(round_stage_kind) as round_stage_kind,
@@ -125,6 +141,10 @@ select
             last_played_leg.status_short in ('PEN', 'AWD', 'WO')
             and last_played_leg.winner_team_sk is not null
             then if(last_played_leg.status_short = 'PEN', 'shootout', 'award')
+        when
+            away_goals_rule and legs = 2 and home_legs = 1
+            and away_goals_for != away_goals_against
+            then 'away_goals'
     end as decided_by,
     case
         when round_stage_kind = 'series'
@@ -135,5 +155,9 @@ select
             last_played_leg.status_short in ('PEN', 'AWD', 'WO')
             and last_played_leg.winner_team_sk is not null
             then last_played_leg.winner_team_sk = team_sk
+        when
+            away_goals_rule and legs = 2 and home_legs = 1
+            and away_goals_for != away_goals_against
+            then away_goals_for > away_goals_against
     end as won
 from ties
