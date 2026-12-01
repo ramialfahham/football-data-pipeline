@@ -93,14 +93,12 @@ CCCU,,910,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout,Knockou
 CCCU,,920,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds
 CCCU,,930,^round of 32$,roundOf32,Round of 32,,,knockout,Knockout rounds
 CCCU,,940,^semi-finals$,roundSemifinalsAm,Semifinals,,,knockout,Knockout rounds
-CDF,2025,950,^1/128-finals$,roundSeventhRound,Seventh round,,,knockout,Knockout rounds
-CDF,2026,960,^1/128-finals$,roundSeventhRound,Seventh round,,,knockout,Knockout rounds
+CDF,,950,^1/128-finals$,roundSeventhRound,Seventh round,,,knockout,Knockout rounds
 CDF,,970,^7th round$,,,,,knockout,Knockout rounds
 CDF,,980,^8th round$,,,,,knockout,Knockout rounds
 CDF,,990,^final$,roundFinal,Final,,,final,Final
 CDF,,1000,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
-CDF,2025,1010,^round of 128$,roundEighthRound,Eighth round,,,knockout,Knockout rounds
-CDF,2026,1020,^round of 128$,roundEighthRound,Eighth round,,,knockout,Knockout rounds
+CDF,,1010,^round of 128$,roundEighthRound,Eighth round,,,knockout,Knockout rounds
 CDF,,1030,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds
 CDF,,1040,^round of 32$,roundOf32,Round of 32,,,knockout,Knockout rounds
 CDF,,1050,^round of 64$,roundOf,Round of {n},(\d+)$,,knockout,Knockout rounds
@@ -124,10 +122,10 @@ CIT,,1220,^3rd round$,,,,,knockout,Knockout rounds
 CIT,,1230,^final$,roundFinal,Final,,,final,Final
 CIT,,1240,^preliminary round$,,,,,knockout,Knockout rounds
 CIT,,1250,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
-CIT,2026,1260,^round of 128$,roundPreliminaryRound,Preliminary round,,,knockout,Knockout rounds
+CIT,,1260,^round of 128$,roundPreliminaryRound,Preliminary round,,,knockout,Knockout rounds
 CIT,,1270,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds
-CIT,2026,1280,^round of 32$,roundSecondRound,Second round,,,knockout,Knockout rounds
-CIT,2026,1290,^round of 64$,roundFirstRound,First round,,,knockout,Knockout rounds
+CIT,,1280,^round of 32$,roundSecondRound,Second round,,,knockout,Knockout rounds
+CIT,,1290,^round of 64$,roundFirstRound,First round,,,knockout,Knockout rounds
 CIT,,1300,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
 CNL,,1310,^3rd place final$,roundThirdPlace,Third-place play-off,,,placement,Placement matches
 CNL,,1320,^final$,roundFinal,Final,,,final,Final
@@ -332,6 +330,11 @@ UNL,,3300,^league ([abcd]) - (\d+)$,roundNationsLeagueMatchday,League {g} · Mat
 UNL,,3310,^play-offs a/b$,,,,,knockout,Promotion and relegation play-offs
 UNL,,3320,^play-offs b/c$,,,,,knockout,Promotion and relegation play-offs
 UNL,,3330,^quarter-finals - league a$,,,,,knockout,Knockout rounds
+UNL,,3332,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
+UNL,,3334,^3rd place final$,roundThirdPlace,Third-place play-off,,,placement,Placement matches
+UNL,,3336,^final$,roundFinal,Final,,,final,Final
+UNL,,3338,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
+UNL,,3339,^play-offs c/d$,,,,,knockout,Promotion and relegation play-offs
 VL,,3340,^championship group - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table,Championship round
 VL,,3350,^championship round - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table,Championship round
 VL,,3360,^conference league play-offs - 1st round$,,,,,knockout,Conference League play-offs
