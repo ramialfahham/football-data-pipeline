@@ -1,6 +1,6 @@
 # Review — claude/375-phase-mapping — 2026-12-01
 
-rounds: 1
+rounds: 2
 
 ## analytics-engineer-reviewer
 VERDICT: PASS
@@ -18,11 +18,20 @@ risks_checked:
 - No competition identifier in any model, test or macro; assert_every_round_is_declared is severity error over all rounds.
 - Series logic: winner_team_sk is NULL on a draw, an unplayed game 3 does not hold a decided series open; mart cup_status handles 'series'.
 
+## analytics-engineer-reviewer (round 2, fix diff)
+VERDICT: PASS
+findings:
+- [nit] unverified-evidence: `dbt_project/seeds/fixture_team_id_overrides.csv:32-33` - the reviewer could not open the cited pages; the builder's fetch of both maxifoot pages confirmed the two scores.
+risks_checked:
+- `reattribute_in_fixture` is the right mode: 10684 and 10167 are real clubs with another match that day; only fixtures 811682 and 969963 change.
+- The override reaches fixtures, events, statistics, player lines, line-up fetches and dim_team keys.
+- Seed tests hold: unique (wrong id, fixture), fixture_id only in fixture mode, not_null, correct ids in dim_team.
+
 ## closed
 (none)
 
 ## fixes
-(none)
+- the MR build failed int_knockout_ties_one_tie_per_team_per_round: Coupe de France 2021 7th Round and 2022 8th Round, now declared knockout, held one team in two matches on one day, because the provider filed La Roche VF under ESO La Roche-sur-Yon (fixture 811682) and Etoile de Morne-à-l'Eau under Évreux 27 (fixture 969963) | sweep: the same test over every round of every competition on the MR build; these were its only 2 rows | test: int_knockout_ties_one_tie_per_team_per_round (failed on the MR build before the fix)
 
 ## escalations
 (none)
