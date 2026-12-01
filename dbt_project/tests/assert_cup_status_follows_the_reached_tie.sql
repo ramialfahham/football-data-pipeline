@@ -71,7 +71,7 @@ reached_fixtures as (
             and c.league_code = s.league_code
             and c.season_api_year = s.season_api_year
             and c.reached_round_name = s.round_name
-    where c.reached_round_stage_kind in ('knockout', 'final')
+    where c.reached_round_stage_kind in ('knockout', 'final', 'series')
     qualify row_number() over (
         partition by c.team_sk, c.league_code, c.season_api_year
         order by s.round_sequence desc, s.kickoff_datetime desc, s.fixture_sk desc

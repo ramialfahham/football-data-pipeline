@@ -301,10 +301,10 @@ models:
 
   - name: base_apif__fixture_rounds
     description: >
-      Every distinct round text of a competition-season in base_apif__fixtures_next, named the way
-      the competition names it: a copy key from the round_names seed (the competition-season's own
-      row, then the competition's, then the general one) with the number and group letter the name
-      shows, and the stage kind the row gives. Grain: (league_code, season_api_year, round_name).
+      Every distinct round text of a competition-season in base_apif__fixtures_next, named by its
+      own competition: a copy key from the round_names seed (the competition-season's own row, then
+      the competition's row for every season) with the number and group letter the name shows, and
+      the stage kind and phase the row gives. Grain: (league_code, season_api_year, round_name).
     config:
       tags: ["base", "api_football", "fixture_context"]
     tests:
@@ -326,10 +326,10 @@ models:
       - name: round_label_i18n_key
         description: The copy key a page names the round by. NULL when no round_names pattern covers the text.
       - name: round_stage_kind
-        description: "table for a round played for a table, final, placement for a third-place match, playoff_unsplit for a play-off filed under one round name for all its stages, or knockout for every other round of ties, from the round_names row that names it; NULL when no row covers the text."
+        description: "table for a round played for a table, final, placement for a placement match, series for a best-of-three series, playoff_unsplit for a play-off filed under one round name for all its stages, or knockout for every other round of ties, from the round_names row that names it; NULL when no row covers the text."
         tests:
           - accepted_values:
-              values: ["table", "knockout", "final", "placement", "playoff_unsplit"]
+              values: ["table", "knockout", "final", "placement", "series", "playoff_unsplit"]
       - name: round_number
         description: The number the round's name shows (the matchday, or the round in a cup's sequence); NULL when the name shows none.
       - name: round_letter
@@ -338,12 +338,8 @@ models:
         description: True when the matched name shows a number.
       - name: needs_letter
         description: True when the matched name shows a group letter.
-      - name: is_named_by_competition
-        description: True when the round_names row that names the round is the competition's own or its season's, not a general row. A domestic league's final makes a title only when this is true.
-      - name: counts_in_team_totals
-        description: True when the round_names row that names the round says the competition counts its matches in its official table; false when no row names it.
-      - name: counts_in_player_totals
-        description: True when the round_names row that names the round says the competition counts its matches in its official player statistics; false when no row names it.
+      - name: phase
+        description: The phase of the competition the round belongs to, from the round_names row that names it; its decisions are in competition_phases. NULL when no row of the competition covers the text.
 
   - name: base_apif__standings
     description: >

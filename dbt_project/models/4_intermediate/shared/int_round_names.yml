@@ -3,9 +3,10 @@ version: 2
 models:
   - name: int_round_names
     description: >
-      Every distinct round text of a competition-season in base_apif__fixtures_next, named the way the
-      competition names it by base_apif__fixture_rounds (a copy key from the round_names seed with
-      the number and group letter the name shows), with the competition's latest season marked.
+      Every distinct round text of a competition-season in base_apif__fixtures_next, as its
+      competition declares it in dim_round (a copy key from the round_names seed with the number
+      and group letter the name shows, its stage kind, and whether its phase decides the title),
+      with the competition's latest season marked.
       Grain: (league_code, season_api_year, round_name).
     tests:
       - not_null_columns:
@@ -25,12 +26,12 @@ models:
       - name: round_name
         description: "{{ doc('round_name') }}"
       - name: round_label_i18n_key
-        description: The copy key a page names the round by. NULL when no round_names pattern covers the text.
+        description: The copy key a page names the round by. NULL when the round's row gives none.
       - name: round_stage_kind
-        description: "table for a round played for a table, final, placement for a third-place match, playoff_unsplit for a play-off filed under one round name for all its stages, or knockout for every other round of ties, from the round_names row that names it; NULL when no row covers the text."
+        description: "The round's stage kind from dim_round: table, knockout, final, placement, series or playoff_unsplit; NULL when the round's row gives none."
         tests:
           - accepted_values:
-              values: ["table", "knockout", "final", "placement", "playoff_unsplit"]
+              values: ["table", "knockout", "final", "placement", "series", "playoff_unsplit"]
       - name: round_number
         description: The number the round's name shows (the matchday, or the round in a cup's sequence); NULL when the name shows none.
       - name: round_letter
@@ -39,7 +40,7 @@ models:
         description: True when the matched name shows a number.
       - name: needs_letter
         description: True when the matched name shows a group letter.
-      - name: is_named_by_competition
-        description: True when the round_names row that names the round is the competition's own or its season's, not a general row. A domestic league's final makes a title only when this is true.
+      - name: decides_title
+        description: True when the round's phase decides the competition's title (dim_round); the winner of a final makes a title only when this is true.
       - name: is_latest_season
         description: True for the competition's latest season, the season the competition pages show.

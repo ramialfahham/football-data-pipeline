@@ -7,7 +7,8 @@ models:
       knockout round, a final or a third-place match) between the same two teams, one leg or two. Once every leg is played the tie goes to the
       team with more goals over its legs, and a level tie to the winner of its last leg when that
       leg was decided by a shoot-out or awarded; otherwise it is undecided, as an FA Cup draw
-      before its replay, which is a round of its own.
+      before its replay, which is a round of its own. A best-of-three series goes to the first team
+      to win two of its games.
       Grain: (league_code, season_api_year, round_name, team_sk, opponent_team_sk).
     config:
       tags: ["intermediate", "football", "knockout"]
@@ -69,9 +70,9 @@ models:
       - name: last_kickoff_datetime
         description: "The kickoff of the tie's latest leg, played or not, UTC."
       - name: decided_by
-        description: "goals, shootout or award once the tie is decided; NULL while it is not."
+        description: "goals, shootout or award once the tie is decided, games once a best-of-three series is; NULL while it is not."
         tests:
           - accepted_values:
-              values: ["goals", "shootout", "award"]
+              values: ["goals", "shootout", "award", "games"]
       - name: won
         description: "True when the team won the tie, false when it lost; NULL while the tie is undecided."

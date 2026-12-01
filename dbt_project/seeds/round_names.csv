@@ -1,125 +1,374 @@
-league_code,season_api_year,priority,pattern,label_i18n_key,label_en,n_regex,g_regex,stage_kind,counts_in_team_totals,counts_in_player_totals
-,,10,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,true,true
-PL,,11,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table,true,true
-J1,,12,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table,true,true
-SPL,,13,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table,true,true
-TSL,,14,^regular season - (\d+)$,roundWeek,Week {n},(\d+)$,,table,true,true
-,,15,^round - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,true,true
-,,20,^apertura - (\d+)$,roundAperturaMatchday,Apertura · Matchday {n},(\d+)$,,table,true,true
-,,21,^clausura - (\d+)$,roundClausuraMatchday,Clausura · Matchday {n},(\d+)$,,table,true,true
-,,30,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,true,true
-WC,,31,^group stage - (\d+)$,roundWcGroupMatchday,Group stage · Matchday {n},(\d+)$,,table,true,true
-WCQAF,,32,^group stage - (\d+)$,roundQualGroupMatchday,Group stage · Matchday {n},(\d+)$,,table,true,true
-WCQEU,,33,^group stage - (\d+)$,roundQualGroupMatchday,Group stage · Matchday {n},(\d+)$,,table,true,true
-WCQOC,,34,^group stage - (\d+)$,roundOcSecondRoundMatchday,Second round · Matchday {n},(\d+)$,,table,true,true
-WCQSA,,35,^group stage - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,true,true
-,,36,^group ([a-l]) - (\d+)$,roundGroupMatchday,Group {g} · Matchday {n},(\d+)$,^group ([a-l]),table,true,true
-,,37,^league (stage|phase) - (\d+)$,roundLeaguePhaseMatchday,League phase · Matchday {n},(\d+)$,,table,true,true
-AFCCL,,38,^league (stage|phase) - (\d+)$,roundLeagueStageMatchday,League Stage · Matchday {n},(\d+)$,,table,true,true
-,,39,^league ([a-d]) - (\d+)$,roundNationsLeagueMatchday,League {g} · Matchday {n},(\d+)$,^league ([a-d]),table,true,true
-,,40,^(round of 32|16th finals|1/16-finals)$,roundOf32,Round of 32,,,knockout,false,false
-WC,,41,^round of 32$,roundWcOf32,Round of 32,,,knockout,false,false
-,,42,^((apertura|clausura) - )?(round of 16|8th finals|1/8-finals)$,roundOf16,Round of 16,,,knockout,false,false
-,,43,^round of (\d+)$,roundOf,Round of {n},(\d+)$,,knockout,false,false
-,,44,^((apertura|clausura) - )?quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,false,false
-CCCU,,45,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout,false,false
-CNL,,46,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout,false,false
-COAM,,47,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout,false,false
-GCUP,,48,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout,false,false
-,,50,^((apertura|clausura) - )?semi-finals$,roundSemiFinals,Semi-finals,,,knockout,false,false
-CCCU,,51,^semi-finals$,roundSemifinalsAm,Semifinals,,,knockout,false,false
-COAM,,52,^semi-finals$,roundSemifinalsAm,Semifinals,,,knockout,false,false
-GCUP,,53,^semi-finals$,roundSemifinalsAm,Semifinals,,,knockout,false,false
-WCQAF,,54,^semi-finals$,roundPlayoffSemiFinals,Play-off semi-finals,,,knockout,false,false
-WCQEU,,55,^semi-finals$,roundPlayoffSemiFinals,Play-off semi-finals,,,knockout,false,false
-WCQIP,,56,^semi-finals$,roundIpSemiFinal,Play-off Tournament semi-final,,,knockout,false,false
-WCQOC,,57,^semi-finals$,roundOcThirdRoundSemiFinals,Third round semi-finals,,,knockout,false,false
-,,60,^((apertura|clausura) - )?finals?$,roundFinal,Final,,,final,false,false
-WCQAF,,61,^final$,roundPlayoffFinal,Play-off final,,,final,false,false
-WCQEU,,62,^final$,roundPlayoffFinal,Play-off final,,,final,false,false
-WCQIP,,63,^final$,roundIpFinal,Play-off Tournament final,,,final,false,false
-WCQAS,,64,^final$,roundAsFifthRound,Play-offs knockout stage,,,final,false,false
-WCQOC,,65,^final$,roundOcThirdRoundFinal,Third round final,,,final,false,false
-VL,,66,^final$,roundVlEuroFinal,European play-off final,,,knockout,false,false
-,,70,^3rd place( final)?$,roundThirdPlace,Third-place play-off,,,placement,false,false
-WC,,71,^3rd place final$,roundWcBronzeFinal,Bronze final,,,placement,false,false
-COAM,,72,^3rd place final$,roundThirdPlaceMatch,Third Place Match,,,placement,false,false
-,,80,^1st qualifying round$,roundQualifyingRound1,First qualifying round,,,knockout,false,false
-,,81,^2nd qualifying round$,roundQualifyingRound2,Second qualifying round,,,knockout,false,false
-,,82,^3rd qualifying round$,roundQualifyingRound3,Third qualifying round,,,knockout,false,false
-WCQOC,,83,^1st qualifying round$,roundOcFirstRound,First round,,,knockout,false,false
-WCQOC,,84,^2nd qualifying round$,roundOcFirstRoundFinal,First round final,,,knockout,false,false
-,,85,^(play-offs|playoff round)$,roundPlayoffRound,Play-off round,,,knockout,false,false
-UCL,,86,^knockout round play-offs$,roundKnockoutPlayoffs,Knockout phase play-offs,,,knockout,false,false
-UCL,,87,^preliminary round$,roundPreliminaryRound,Preliminary round,,,knockout,false,false
-UCL,,88,^preliminary round - semi-finals$,roundPreliminarySemiFinals,Preliminary round · Semi-finals,,,knockout,false,false
-UCL,,89,^preliminary round - final$,roundPreliminaryFinal,Preliminary round · Final,,,knockout,false,false
-AFCCL,,90,^1st preliminary round$,roundAfcPreliminaryStage,Preliminary Stage,,,knockout,false,false
-CAFCL,,91,^1st preliminary round$,roundPreliminaryRound1,First preliminary round,,,knockout,false,false
-CAFCL,,92,^2nd preliminary round$,roundPreliminaryRound2,Second preliminary round,,,knockout,false,false
-LIBER,,93,^qualification round 1$,roundLiberStage1,First stage,,,knockout,false,false
-LIBER,,94,^qualification round 2$,roundLiberStage2,Second stage,,,knockout,false,false
-LIBER,,95,^qualification round 3$,roundLiberStage3,Third stage,,,knockout,false,false
-AFCCL,,96,^preliminary round$,roundPreliminaryRound,Preliminary round,,,knockout,false,false
-AFCCL,,97,^2nd preliminary round$,roundPreliminaryRound2,Second preliminary round,,,knockout,false,false
-AFCCL,,98,^league phase (east|west) - (\d+)$,roundLeagueStageMatchday,League Stage · Matchday {n},(\d+)$,,table,true,true
-AFCCL,,99,^ranking of second-placed teams - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,true,true
-LIBER,,133,^1st round$,roundLiberStage1,First stage,,,knockout,false,false
-LIBER,,134,^2nd round$,roundLiberStage2,Second stage,,,knockout,false,false
-LIBER,,135,^3rd round$,roundLiberStage3,Third stage,,,knockout,false,false
-CCCU,,136,^1st round$,roundOf32,Round of 32,,,knockout,false,false
-DFBP,,100,^round of 64$,roundFirstRound,First round,,,knockout,false,false
-DFBP,,101,^round of 32$,roundSecondRound,Second round,,,knockout,false,false
-CDR,2026,102,^1/128-finals$,roundPreliminaryRound,Preliminary round,,,knockout,false,false
-CDR,2026,103,^round of 128$,roundFirstRound,First round,,,knockout,false,false
-CIT,2026,104,^round of 128$,roundPreliminaryRound,Preliminary round,,,knockout,false,false
-CIT,2026,105,^round of 64$,roundFirstRound,First round,,,knockout,false,false
-CIT,2026,106,^round of 32$,roundSecondRound,Second round,,,knockout,false,false
-CDF,2025,107,^1/128-finals$,roundSeventhRound,Seventh round,,,knockout,false,false
-CDF,2025,108,^round of 128$,roundEighthRound,Eighth round,,,knockout,false,false
-CDR,,140,^(1/128-finals|round of 128)$,,,,,knockout,false,false
-CIT,,141,^round of (128|64|32)$,,,,,knockout,false,false
-CDF,,142,^(1/128-finals|round of 128)$,,,,,knockout,false,false
-FAC,,143,^1/\d+-finals$,,,,,knockout,false,false
-FAC,,110,^1st round qualifying$,roundFaQualifying1,First Round Qualifying,,,knockout,false,false
-FAC,,111,^2nd round qualifying$,roundFaQualifying2,Second Round Qualifying,,,knockout,false,false
-FAC,,112,^3rd round qualifying$,roundFaQualifying3,Third Round Qualifying,,,knockout,false,false
-FAC,,113,^4th round qualifying$,roundFaQualifying4,Fourth Round Qualifying,,,knockout,false,false
-FAC,,114,^1st round qualifying replays$,roundFaQualifying1Replay,First Round Qualifying Replay,,,knockout,false,false
-FAC,,115,^2nd round qualifying replays$,roundFaQualifying2Replay,Second Round Qualifying Replay,,,knockout,false,false
-FAC,,116,^3rd round qualifying replays$,roundFaQualifying3Replay,Third Round Qualifying Replay,,,knockout,false,false
-FAC,,117,^4th round qualifying replays$,roundFaQualifying4Replay,Fourth Round Qualifying Replay,,,knockout,false,false
-FAC,2026,118,^1/128-finals$,roundFaFirstRoundProper,First Round Proper,,,knockout,false,false
-WCQAS,,120,^1st round$,roundQualFirstRound,First round,,,knockout,false,false
-WCQAS,,121,^2nd round - group ([a-i]) - (\d+)$,roundAsSecondRoundGroupMatchday,Second round · Group {g} · Matchday {n},(\d+)$,group ([a-i]),table,true,true
-WCQAS,,122,^3rd round - (\d+)$,roundAsThirdRoundMatchday,Third round · Matchday {n},(\d+)$,,table,true,true
-WCQAS,,123,^round 4 - (\d+)$,roundAsPlayoffsMatchday,Play-offs · Matchday {n},(\d+)$,,table,true,true
-WCQCA,,124,^1st round$,roundCaFirstRound,First Round,,,knockout,false,false
-WCQCA,,125,^2nd round - (\d+)$,roundCaSecondRoundMatchday,Second Round · Matchday {n},(\d+)$,,table,true,true
-WCQCA,,126,^final round - (\d+)$,roundCaFinalRoundMatchday,Final Round · Matchday {n},(\d+)$,,table,true,true
-VL,,130,^championship (group|round) - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table,true,true
-VL,,131,^relegation (group|round) - (\d+)$,roundVlRelegationMatchday,Relegation group · Matchday {n},(\d+)$,,table,true,true
-VL,,132,^relegation$,roundVlRelegationPlayoff,Relegation play-off,,,knockout,false,false
-KL1,,146,^championship group - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table,true,true
-KL1,,147,^relegation group - (\d+)$,roundVlRelegationMatchday,Relegation group · Matchday {n},(\d+)$,,table,true,true
-CDF,2026,144,^1/128-finals$,roundSeventhRound,Seventh round,,,knockout,false,false
-CDF,2026,145,^round of 128$,roundEighthRound,Eighth round,,,knockout,false,false
-,,150,^(1st|2nd) phase - (\d+)$,,,,,table,true,true
-,,151,^(championship|relegation|conference league play-off|conference league) (round|group) - (\d+)$,,,,,table,true,true
-,,152,^(1st|2nd) phase - (8th finals|quarter-finals|semi-finals)$,,,,,knockout,false,false
-,,153,^(1st|2nd) phase - final$,,,,,final,false,false
-,,154,^relegation (round|decider)$,,,,,knockout,false,false
-,,155,^relegation round - (quarter-finals|semi-finals)$,,,,,knockout,false,false
-,,156,^conference league play-offs - (1st round|2nd round|semi-finals|final)$,,,,,knockout,false,false
-,,157,^mls cup - (play-in round|conference semi-finals|conference finals)$,,,,,knockout,false,false
-,,158,^(apertura|clausura) - (play-in final|play-in semi-finals|play-offs|reclasificaci.n)$,,,,,knockout,false,false
-,,159,^\d+(st|nd|rd|th) place$,,,,,placement,false,false
-ED,,160,^relegation round$,,,,,playoff_unsplit,false,false
-MLS,,161,^final$,roundFinal,Final,,,final,false,false
-MLS,,162,^mls cup - final$,,,,,final,false,false
-LMX,,163,^((apertura|clausura) - )?finals?$,roundFinal,Final,,,final,false,false
-APD,,164,^((apertura|clausura) - )?finals?$,roundFinal,Final,,,final,false,false
-APD,2025,165,^1st phase - final$,,,,,final,false,false
-J1,2026,166,^finals?$,roundFinal,Final,,,final,false,true
-J1,2026,167,^3rd place$,roundThirdPlace,Third-place play-off,,,placement,false,true
-J1,2026,168,^\d+(st|nd|rd|th) place$,,,,,placement,false,true
+league_code,season_api_year,priority,pattern,label_i18n_key,label_en,n_regex,g_regex,stage_kind,phase
+ACN,,10,^final$,roundFinal,Final,,,final,Final
+ACN,,20,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage
+ACN,,30,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
+ACN,,40,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds
+ACN,,50,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
+AFCCL,,60,^1st preliminary round$,roundAfcPreliminaryStage,Preliminary Stage,,,knockout,Qualifying rounds
+AFCCL,,70,^1st qualifying round$,roundQualifyingRound1,First qualifying round,,,knockout,Qualifying rounds
+AFCCL,,80,^2nd preliminary round$,roundPreliminaryRound2,Second preliminary round,,,knockout,Qualifying rounds
+AFCCL,,90,^2nd qualifying round$,roundQualifyingRound2,Second qualifying round,,,knockout,Qualifying rounds
+AFCCL,,100,^3rd qualifying round$,roundQualifyingRound3,Third qualifying round,,,knockout,Qualifying rounds
+AFCCL,,110,^8th finals$,roundOf16,Round of 16,,,knockout,Knockout rounds
+AFCCL,,120,^final$,roundFinal,Final,,,final,Final
+AFCCL,,130,^finals$,roundFinal,Final,,,final,Final
+AFCCL,,140,^group ([abcdefghij]) - (\d+)$,roundGroupMatchday,Group {g} · Matchday {n},(\d+)$,^group ([a-l]),table,Group stage
+AFCCL,,150,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage
+AFCCL,,160,^league phase - (\d+)$,roundLeagueStageMatchday,League Stage · Matchday {n},(\d+)$,,table,League phase
+AFCCL,,170,^league phase east - (\d+)$,roundLeagueStageMatchday,League Stage · Matchday {n},(\d+)$,,table,League phase
+AFCCL,,180,^league phase west - (\d+)$,roundLeagueStageMatchday,League Stage · Matchday {n},(\d+)$,,table,League phase
+AFCCL,,190,^league stage - (\d+)$,roundLeagueStageMatchday,League Stage · Matchday {n},(\d+)$,,table,League phase
+AFCCL,,200,^play-offs$,roundPlayoffRound,Play-off round,,,knockout,Qualifying rounds
+AFCCL,,210,^preliminary round$,roundPreliminaryRound,Preliminary round,,,knockout,Qualifying rounds
+AFCCL,,220,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
+AFCCL,,230,^ranking of second-placed teams - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage
+AFCCL,,240,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds
+AFCCL,,250,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
+AFCON,,260,^3rd place$,roundThirdPlace,Third-place play-off,,,placement,Placement matches
+AFCON,,270,^final$,roundFinal,Final,,,final,Final
+AFCON,,280,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage
+AFCON,,290,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
+AFCON,,300,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds
+AFCON,,310,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
+APD,,320,^1st phase - 8th finals$,,,,,knockout,Apertura play-offs
+APD,,330,^1st phase - (\d+)$,,,,,table,Copa de la Liga group stage
+APD,2025,340,^1st phase - (\d+)$,,,,,table,Apertura
+APD,,350,^1st phase - final$,,,,,final,Copa de la Liga play-offs
+APD,2025,360,^1st phase - final$,,,,,final,Apertura play-offs
+APD,,370,^1st phase - quarter-finals$,,,,,knockout,Copa de la Liga play-offs
+APD,2025,380,^1st phase - quarter-finals$,,,,,knockout,Apertura play-offs
+APD,,390,^1st phase - semi-finals$,,,,,knockout,Copa de la Liga play-offs
+APD,2025,400,^1st phase - semi-finals$,,,,,knockout,Apertura play-offs
+APD,,410,^2nd phase - (\d+)$,,,,,table,Regular season
+APD,2025,420,^2nd phase - (\d+)$,,,,,table,Clausura
+APD,,430,^apertura - (\d+)$,roundAperturaMatchday,Apertura · Matchday {n},(\d+)$,,table,Apertura
+APD,,440,^apertura - final$,roundFinal,Final,,,final,Apertura play-offs
+APD,,450,^apertura - quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Apertura play-offs
+APD,,460,^apertura - round of 16$,roundOf16,Round of 16,,,knockout,Apertura play-offs
+APD,,470,^apertura - semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Apertura play-offs
+APD,,480,^clausura - (\d+)$,roundClausuraMatchday,Clausura · Matchday {n},(\d+)$,,table,Clausura
+APD,,490,^clausura - quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Clausura play-offs
+APD,,500,^clausura - round of 16$,roundOf16,Round of 16,,,knockout,Clausura play-offs
+APD,,510,^final$,roundFinal,Final,,,final,Clausura play-offs
+APD,,520,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Clausura play-offs
+APD,,530,^round - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season
+APD,,540,^round of 16$,roundOf16,Round of 16,,,knockout,Clausura play-offs
+APD,,550,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Clausura play-offs
+BL1,,560,^final$,roundFinal,Final,,,final,Promotion and relegation play-offs
+BL1,,570,^finals$,roundFinal,Final,,,final,Promotion and relegation play-offs
+BL1,,580,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season
+BL1,,590,^relegation round$,,,,,knockout,Promotion and relegation play-offs
+BL2,,600,^final$,roundFinal,Final,,,final,Promotion and relegation play-offs
+BL2,,610,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season
+BL2,,620,^relegation round$,,,,,knockout,Promotion and relegation play-offs
+BPL,,630,^championship group - (\d+)$,,,,,table,Championship round
+BPL,,640,^championship round - (\d+)$,,,,,table,Championship round
+BPL,,650,^conference league group - (\d+)$,,,,,table,Conference League play-off group
+BPL,,660,^conference league play-off group - (\d+)$,,,,,table,Conference League play-off group
+BPL,,670,^conference league play-offs - final$,,,,,knockout,Conference League play-offs
+BPL,,680,^final$,roundFinal,Final,,,final,Promotion and relegation play-offs
+BPL,,690,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Promotion and relegation play-offs
+BPL,,700,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season
+BPL,,710,^relegation group - (\d+)$,,,,,table,Relegation group
+BPL,,720,^relegation round$,,,,,knockout,Promotion and relegation play-offs
+BPL,,730,^relegation round - (\d+)$,,,,,table,Relegation group
+BPL,,740,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Promotion and relegation play-offs
+BSA,,750,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season
+CAFCL,,760,^1st preliminary round$,roundPreliminaryRound1,First preliminary round,,,knockout,Qualifying rounds
+CAFCL,,770,^1st round$,,,,,knockout,Qualifying rounds
+CAFCL,,780,^2nd preliminary round$,roundPreliminaryRound2,Second preliminary round,,,knockout,Qualifying rounds
+CAFCL,,790,^final$,roundFinal,Final,,,final,Final
+CAFCL,,800,^group ([abcd]) - (\d+)$,roundGroupMatchday,Group {g} · Matchday {n},(\d+)$,^group ([a-l]),table,Group stage
+CAFCL,,810,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage
+CAFCL,,820,^preliminary round$,,,,,knockout,Qualifying rounds
+CAFCL,,830,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
+CAFCL,,840,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Group stage
+CAFCL,,850,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
+CCCU,,860,^1st round$,roundOf32,Round of 32,,,knockout,Knockout rounds
+CCCU,,870,^8th finals$,roundOf16,Round of 16,,,knockout,Knockout rounds
+CCCU,,880,^final$,roundFinal,Final,,,final,Final
+CCCU,,890,^finals$,roundFinal,Final,,,final,Final
+CCCU,,900,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage
+CCCU,,910,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout,Knockout rounds
+CCCU,,920,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds
+CCCU,,930,^round of 32$,roundOf32,Round of 32,,,knockout,Knockout rounds
+CCCU,,940,^semi-finals$,roundSemifinalsAm,Semifinals,,,knockout,Knockout rounds
+CDF,2025,950,^1/128-finals$,roundSeventhRound,Seventh round,,,knockout,Knockout rounds
+CDF,2026,960,^1/128-finals$,roundSeventhRound,Seventh round,,,knockout,Knockout rounds
+CDF,,970,^7th round$,,,,,knockout,Knockout rounds
+CDF,,980,^8th round$,,,,,knockout,Knockout rounds
+CDF,,990,^final$,roundFinal,Final,,,final,Final
+CDF,,1000,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
+CDF,2025,1010,^round of 128$,roundEighthRound,Eighth round,,,knockout,Knockout rounds
+CDF,2026,1020,^round of 128$,roundEighthRound,Eighth round,,,knockout,Knockout rounds
+CDF,,1030,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds
+CDF,,1040,^round of 32$,roundOf32,Round of 32,,,knockout,Knockout rounds
+CDF,,1050,^round of 64$,roundOf,Round of {n},(\d+)$,,knockout,Knockout rounds
+CDF,,1060,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
+CDR,,1070,^1/128-finals$,,,,,knockout,Knockout rounds
+CDR,2026,1080,^1/128-finals$,roundPreliminaryRound,Preliminary round,,,knockout,Knockout rounds
+CDR,,1090,^1st round$,,,,,knockout,Knockout rounds
+CDR,,1100,^2nd round$,,,,,knockout,Knockout rounds
+CDR,,1110,^final$,roundFinal,Final,,,final,Final
+CDR,,1120,^preliminary round$,,,,,knockout,Knockout rounds
+CDR,,1130,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
+CDR,,1140,^round of 128$,,,,,knockout,Knockout rounds
+CDR,2026,1150,^round of 128$,roundFirstRound,First round,,,knockout,Knockout rounds
+CDR,,1160,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds
+CDR,,1170,^round of 32$,roundOf32,Round of 32,,,knockout,Knockout rounds
+CDR,,1180,^round of 64$,roundOf,Round of {n},(\d+)$,,knockout,Knockout rounds
+CDR,,1190,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
+CIT,,1200,^1st round$,,,,,knockout,Knockout rounds
+CIT,,1210,^2nd round$,,,,,knockout,Knockout rounds
+CIT,,1220,^3rd round$,,,,,knockout,Knockout rounds
+CIT,,1230,^final$,roundFinal,Final,,,final,Final
+CIT,,1240,^preliminary round$,,,,,knockout,Knockout rounds
+CIT,,1250,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
+CIT,2026,1260,^round of 128$,roundPreliminaryRound,Preliminary round,,,knockout,Knockout rounds
+CIT,,1270,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds
+CIT,2026,1280,^round of 32$,roundSecondRound,Second round,,,knockout,Knockout rounds
+CIT,2026,1290,^round of 64$,roundFirstRound,First round,,,knockout,Knockout rounds
+CIT,,1300,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
+CNL,,1310,^3rd place final$,roundThirdPlace,Third-place play-off,,,placement,Placement matches
+CNL,,1320,^final$,roundFinal,Final,,,final,Final
+CNL,,1330,^league ([abc]) - (\d+)$,roundNationsLeagueMatchday,League {g} · Matchday {n},(\d+)$,^league ([a-d]),table,League phase
+CNL,,1340,^play-in final$,,,,,knockout,Knockout rounds
+CNL,,1350,^play-in round$,,,,,knockout,Knockout rounds
+CNL,,1360,^play-offs$,roundPlayoffRound,Play-off round,,,knockout,Knockout rounds
+CNL,,1370,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout,Knockout rounds
+CNL,,1380,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
+COAM,,1390,^3rd place final$,roundThirdPlaceMatch,Third Place Match,,,placement,Placement matches
+COAM,,1400,^final$,roundFinal,Final,,,final,Final
+COAM,,1410,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage
+COAM,,1420,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout,Knockout rounds
+COAM,,1430,^semi-finals$,roundSemifinalsAm,Semifinals,,,knockout,Knockout rounds
+CWC,,1440,^1st round$,,,,,knockout,Knockout rounds
+CWC,,1450,^2nd round$,,,,,knockout,Knockout rounds
+CWC,,1460,^3rd place final$,roundThirdPlace,Third-place play-off,,,placement,Placement matches
+CWC,,1470,^5th place final$,,,,,placement,Placement matches
+CWC,,1480,^8th finals$,roundOf16,Round of 16,,,knockout,Knockout rounds
+CWC,,1490,^final$,roundFinal,Final,,,final,Final
+CWC,,1500,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage
+CWC,,1510,^play-offs$,roundPlayoffRound,Play-off round,,,knockout,Knockout rounds
+CWC,,1520,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
+CWC,,1530,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
+DFBP,,1540,^1st round$,,,,,knockout,Knockout rounds
+DFBP,,1550,^2nd round$,,,,,knockout,Knockout rounds
+DFBP,,1560,^final$,roundFinal,Final,,,final,Final
+DFBP,,1570,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
+DFBP,,1580,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds
+DFBP,,1590,^round of 32$,roundSecondRound,Second round,,,knockout,Knockout rounds
+DFBP,,1600,^round of 64$,roundFirstRound,First round,,,knockout,Knockout rounds
+DFBP,,1610,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
+ED,,1620,^conference league play-offs - final$,,,,,knockout,Conference League play-offs
+ED,,1630,^conference league play-offs - semi-finals$,,,,,knockout,Conference League play-offs
+ED,,1640,^final$,roundFinal,Final,,,final,Conference League play-offs
+ED,,1650,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season
+ED,,1660,^relegation round$,,,,,playoff_unsplit,Promotion and relegation play-offs
+ED,,1670,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Conference League play-offs
+EKS,,1680,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season
+EURO,,1690,^final$,roundFinal,Final,,,final,Final
+EURO,,1700,^group ([abcdef]) - (\d+)$,roundGroupMatchday,Group {g} · Matchday {n},(\d+)$,^group ([a-l]),table,Group stage
+EURO,,1710,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
+EURO,,1720,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds
+EURO,,1730,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
+FAC,,1740,^1/128-finals$,,,,,knockout,Knockout rounds
+FAC,2026,1750,^1/128-finals$,roundFaFirstRoundProper,First Round Proper,,,knockout,Knockout rounds
+FAC,,1760,^1st round$,,,,,knockout,Knockout rounds
+FAC,,1770,^1st round qualifying$,roundFaQualifying1,First Round Qualifying,,,knockout,Qualifying rounds
+FAC,,1780,^1st round qualifying replays$,roundFaQualifying1Replay,First Round Qualifying Replay,,,knockout,Qualifying rounds
+FAC,,1790,^1st round replays$,,,,,knockout,Knockout rounds
+FAC,,1800,^2nd round$,,,,,knockout,Knockout rounds
+FAC,,1810,^2nd round qualifying$,roundFaQualifying2,Second Round Qualifying,,,knockout,Qualifying rounds
+FAC,,1820,^2nd round qualifying replays$,roundFaQualifying2Replay,Second Round Qualifying Replay,,,knockout,Qualifying rounds
+FAC,,1830,^2nd round replays$,,,,,knockout,Knockout rounds
+FAC,,1840,^3rd round$,,,,,knockout,Knockout rounds
+FAC,,1850,^3rd round qualifying$,roundFaQualifying3,Third Round Qualifying,,,knockout,Qualifying rounds
+FAC,,1860,^3rd round qualifying replays$,roundFaQualifying3Replay,Third Round Qualifying Replay,,,knockout,Qualifying rounds
+FAC,,1870,^3rd round replays$,,,,,knockout,Knockout rounds
+FAC,,1880,^4th round$,,,,,knockout,Knockout rounds
+FAC,,1890,^4th round qualifying$,roundFaQualifying4,Fourth Round Qualifying,,,knockout,Qualifying rounds
+FAC,,1900,^4th round qualifying replays$,roundFaQualifying4Replay,Fourth Round Qualifying Replay,,,knockout,Qualifying rounds
+FAC,,1910,^4th round replays$,,,,,knockout,Knockout rounds
+FAC,,1920,^5th round$,,,,,knockout,Knockout rounds
+FAC,,1930,^extra preliminary round$,,,,,knockout,Qualifying rounds
+FAC,,1940,^extra preliminary round replays$,,,,,knockout,Qualifying rounds
+FAC,,1950,^final$,roundFinal,Final,,,final,Final
+FAC,,1960,^preliminary round$,,,,,knockout,Qualifying rounds
+FAC,,1970,^preliminary round replays$,,,,,knockout,Qualifying rounds
+FAC,,1980,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
+FAC,,1990,^round of 128$,roundOf,Round of {n},(\d+)$,,knockout,Knockout rounds
+FAC,,2000,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds
+FAC,,2010,^round of 32$,roundOf32,Round of 32,,,knockout,Knockout rounds
+FAC,,2020,^round of 64$,roundOf,Round of {n},(\d+)$,,knockout,Knockout rounds
+FAC,,2030,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
+GCUP,,2040,^final$,roundFinal,Final,,,final,Final
+GCUP,,2050,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage
+GCUP,,2060,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout,Knockout rounds
+GCUP,,2070,^semi-finals$,roundSemifinalsAm,Semifinals,,,knockout,Knockout rounds
+J1,2026,2080,^11th place$,,,,,placement,Play-offs
+J1,2026,2090,^13th place$,,,,,placement,Play-offs
+J1,2026,2100,^15th place$,,,,,placement,Play-offs
+J1,2026,2110,^17th place$,,,,,placement,Play-offs
+J1,2026,2120,^19th place$,,,,,placement,Play-offs
+J1,2026,2130,^3rd place$,roundThirdPlace,Third-place play-off,,,placement,Play-offs
+J1,2026,2140,^5th place$,,,,,placement,Play-offs
+J1,2026,2150,^7th place$,,,,,placement,Play-offs
+J1,2026,2160,^9th place$,,,,,placement,Play-offs
+J1,2026,2170,^final$,roundFinal,Final,,,final,Play-offs
+J1,,2180,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table,Regular season
+J1,2026,2190,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table,Regional league
+KL1,,2200,^championship group - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table,Championship round
+KL1,,2210,^championship round - (\d+)$,,,,,table,Championship round
+KL1,,2220,^final$,roundFinal,Final,,,final,Promotion and relegation play-offs
+KL1,,2230,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season
+KL1,,2240,^relegation group - (\d+)$,roundVlRelegationMatchday,Relegation group · Matchday {n},(\d+)$,,table,Relegation group
+KL1,,2250,^relegation round$,,,,,knockout,Promotion and relegation play-offs
+KL1,,2260,^relegation round - (\d+)$,,,,,table,Relegation group
+L1,,2270,^final$,roundFinal,Final,,,final,Promotion and relegation play-offs
+L1,,2280,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season
+L1,,2290,^relegation round$,,,,,knockout,Promotion and relegation play-offs
+L1,,2300,^relegation round - quarter-finals$,,,,,knockout,Promotion and relegation play-offs
+L1,,2310,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Promotion and relegation play-offs
+LIBER,,2320,^1st round$,roundLiberStage1,First stage,,,knockout,Qualifying rounds
+LIBER,,2330,^2nd round$,roundLiberStage2,Second stage,,,knockout,Qualifying rounds
+LIBER,,2340,^3rd round$,roundLiberStage3,Third stage,,,knockout,Qualifying rounds
+LIBER,,2350,^8th finals$,roundOf16,Round of 16,,,knockout,Knockout rounds
+LIBER,,2360,^final$,roundFinal,Final,,,final,Final
+LIBER,,2370,^finals$,roundFinal,Final,,,final,Final
+LIBER,,2380,^group ([abcdefgh]) - (\d+)$,roundGroupMatchday,Group {g} · Matchday {n},(\d+)$,^group ([a-l]),table,Group stage
+LIBER,,2390,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage
+LIBER,,2400,^qualification round 1$,roundLiberStage1,First stage,,,knockout,Qualifying rounds
+LIBER,,2410,^qualification round 2$,roundLiberStage2,Second stage,,,knockout,Qualifying rounds
+LIBER,,2420,^qualification round 3$,roundLiberStage3,Third stage,,,knockout,Qualifying rounds
+LIBER,,2430,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
+LIBER,,2440,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds
+LIBER,,2450,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
+LMX,,2460,^apertura - (\d+)$,roundAperturaMatchday,Apertura · Matchday {n},(\d+)$,,table,Apertura
+LMX,,2470,^apertura - final$,roundFinal,Final,,,final,Apertura play-offs
+LMX,,2480,^apertura - play-in final$,,,,,knockout,Apertura play-offs
+LMX,,2490,^apertura - play-in semi-finals$,,,,,knockout,Apertura play-offs
+LMX,,2500,^apertura - play-offs$,,,,,knockout,Apertura play-offs
+LMX,,2510,^apertura - quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Apertura play-offs
+LMX,,2520,^apertura - reclasificación$,,,,,knockout,Apertura play-offs
+LMX,,2530,^apertura - semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Apertura play-offs
+LMX,,2540,^clausura - (\d+)$,roundClausuraMatchday,Clausura · Matchday {n},(\d+)$,,table,Clausura
+LMX,,2550,^clausura - final$,roundFinal,Final,,,final,Clausura play-offs
+LMX,,2560,^clausura - play-offs$,,,,,knockout,Clausura play-offs
+LMX,,2570,^clausura - quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Clausura play-offs
+LMX,,2580,^clausura - reclasificacion$,,,,,knockout,Clausura play-offs
+LMX,,2590,^clausura - semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Clausura play-offs
+LP,,2600,^final$,roundFinal,Final,,,final,Promotion and relegation play-offs
+LP,,2610,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season
+LP,,2620,^relegation round$,,,,,knockout,Promotion and relegation play-offs
+MLS,,2630,^final$,roundFinal,Final,,,final,MLS Cup play-offs
+MLS,,2640,^mls cup - conference finals$,,,,,knockout,MLS Cup play-offs
+MLS,,2650,^mls cup - conference semi-finals$,,,,,knockout,MLS Cup play-offs
+MLS,,2660,^mls cup - final$,,,,,final,MLS Cup play-offs
+MLS,,2670,^mls cup - play-in round$,,,,,knockout,MLS Cup play-offs
+MLS,,2680,^mls cup - round 1$,,,,,series,MLS Cup play-offs
+MLS,2022,2690,^mls cup - round 1$,,,,,knockout,MLS Cup play-offs
+MLS,,2700,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,MLS Cup play-offs
+MLS,,2710,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season
+MLS,,2720,^round of 16$,roundOf16,Round of 16,,,series,MLS Cup play-offs
+MLS,,2730,^round of 32$,roundOf32,Round of 32,,,knockout,MLS Cup play-offs
+MLS,,2740,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,MLS Cup play-offs
+PD,,2750,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season
+PL,,2760,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table,Regular season
+SA,,2770,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season
+SA,,2780,^relegation decider$,,,,,knockout,Relegation play-off
+SPL,,2790,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table,Regular season
+TSL,,2800,^regular season - (\d+)$,roundWeek,Week {n},(\d+)$,,table,Regular season
+UCL,,2810,^1st qualifying round$,roundQualifyingRound1,First qualifying round,,,knockout,Qualifying rounds
+UCL,,2820,^2nd qualifying round$,roundQualifyingRound2,Second qualifying round,,,knockout,Qualifying rounds
+UCL,,2830,^3rd qualifying round$,roundQualifyingRound3,Third qualifying round,,,knockout,Qualifying rounds
+UCL,,2840,^8th finals$,roundOf16,Round of 16,,,knockout,Knockout rounds
+UCL,,2850,^final$,roundFinal,Final,,,final,Final
+UCL,,2860,^group ([abcdefgh]) - (\d+)$,roundGroupMatchday,Group {g} · Matchday {n},(\d+)$,^group ([a-l]),table,Group stage
+UCL,,2870,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage
+UCL,,2880,^knockout round play-offs$,roundKnockoutPlayoffs,Knockout phase play-offs,,,knockout,Knockout rounds
+UCL,,2890,^league stage - (\d+)$,roundLeaguePhaseMatchday,League phase · Matchday {n},(\d+)$,,table,League phase
+UCL,,2900,^play-offs$,roundPlayoffRound,Play-off round,,,knockout,Qualifying rounds
+UCL,,2910,^preliminary round - final$,roundPreliminaryFinal,Preliminary round · Final,,,knockout,Qualifying rounds
+UCL,,2920,^preliminary round - semi-finals$,roundPreliminarySemiFinals,Preliminary round · Semi-finals,,,knockout,Qualifying rounds
+UCL,,2930,^preliminary round 1$,,,,,knockout,Qualifying rounds
+UCL,,2940,^preliminary round 2$,,,,,knockout,Qualifying rounds
+UCL,,2950,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
+UCL,,2960,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds
+UCL,,2970,^round of 32$,roundOf32,Round of 32,,,knockout,Knockout rounds
+UCL,,2980,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
+UECL,,2990,^1st qualifying round$,roundQualifyingRound1,First qualifying round,,,knockout,Qualifying rounds
+UECL,,3000,^2nd qualifying round$,roundQualifyingRound2,Second qualifying round,,,knockout,Qualifying rounds
+UECL,,3010,^3rd qualifying round$,roundQualifyingRound3,Third qualifying round,,,knockout,Qualifying rounds
+UECL,,3020,^final$,roundFinal,Final,,,final,Final
+UECL,,3030,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage
+UECL,,3040,^knockout round play-offs$,,,,,knockout,Knockout rounds
+UECL,,3050,^league stage - (\d+)$,roundLeaguePhaseMatchday,League phase · Matchday {n},(\d+)$,,table,League phase
+UECL,,3060,^play-offs$,roundPlayoffRound,Play-off round,,,knockout,Qualifying rounds
+UECL,,3070,^playoff round$,roundPlayoffRound,Play-off round,,,knockout,Qualifying rounds
+UECL,,3080,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
+UECL,,3090,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds
+UECL,,3100,^round of 32$,roundOf32,Round of 32,,,knockout,Knockout rounds
+UECL,,3110,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
+UEL,,3120,^16th finals$,roundOf32,Round of 32,,,knockout,Knockout rounds
+UEL,,3130,^1st qualifying round$,roundQualifyingRound1,First qualifying round,,,knockout,Qualifying rounds
+UEL,,3140,^2nd qualifying round$,roundQualifyingRound2,Second qualifying round,,,knockout,Qualifying rounds
+UEL,,3150,^3rd qualifying round$,roundQualifyingRound3,Third qualifying round,,,knockout,Qualifying rounds
+UEL,,3160,^8th finals$,roundOf16,Round of 16,,,knockout,Knockout rounds
+UEL,,3170,^final$,roundFinal,Final,,,final,Final
+UEL,,3180,^group ([abcdefgh]) - (\d+)$,roundGroupMatchday,Group {g} · Matchday {n},(\d+)$,^group ([a-l]),table,Group stage
+UEL,2020,3190,^group ([ijkl]) - (\d+)$,roundGroupMatchday,Group {g} · Matchday {n},(\d+)$,^group ([a-l]),table,Group stage
+UEL,,3200,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage
+UEL,,3210,^knockout round play-offs$,,,,,knockout,Knockout rounds
+UEL,,3220,^league stage - (\d+)$,roundLeaguePhaseMatchday,League phase · Matchday {n},(\d+)$,,table,League phase
+UEL,,3230,^play-offs$,roundPlayoffRound,Play-off round,,,knockout,Qualifying rounds
+UEL,,3240,^preliminary round$,,,,,knockout,Qualifying rounds
+UEL,,3250,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
+UEL,,3260,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds
+UEL,,3270,^round of 32$,roundOf32,Round of 32,,,knockout,Knockout rounds
+UEL,,3280,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
+UESC,,3290,^final$,roundFinal,Final,,,final,Final
+UNL,,3300,^league ([abcd]) - (\d+)$,roundNationsLeagueMatchday,League {g} · Matchday {n},(\d+)$,^league ([a-d]),table,League phase
+UNL,,3310,^play-offs a/b$,,,,,knockout,Promotion and relegation play-offs
+UNL,,3320,^play-offs b/c$,,,,,knockout,Promotion and relegation play-offs
+UNL,,3330,^quarter-finals - league a$,,,,,knockout,Knockout rounds
+VL,,3340,^championship group - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table,Championship round
+VL,,3350,^championship round - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table,Championship round
+VL,,3360,^conference league play-offs - 1st round$,,,,,knockout,Conference League play-offs
+VL,,3370,^conference league play-offs - 2nd round$,,,,,knockout,Conference League play-offs
+VL,,3380,^conference league play-offs - final$,,,,,knockout,Conference League play-offs
+VL,,3390,^final$,roundVlEuroFinal,European play-off final,,,knockout,Promotion and relegation play-offs
+VL,,3400,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season
+VL,,3410,^relegation$,roundVlRelegationPlayoff,Relegation play-off,,,knockout,Promotion and relegation play-offs
+VL,,3420,^relegation group - (\d+)$,roundVlRelegationMatchday,Relegation group · Matchday {n},(\d+)$,,table,Relegation group
+VL,,3430,^relegation round$,,,,,knockout,Promotion and relegation play-offs
+VL,,3440,^relegation round - (\d+)$,roundVlRelegationMatchday,Relegation group · Matchday {n},(\d+)$,,table,Relegation group
+WC,,3450,^3rd place final$,roundWcBronzeFinal,Bronze final,,,placement,Placement matches
+WC,,3460,^final$,roundFinal,Final,,,final,Final
+WC,,3470,^group stage - (\d+)$,roundWcGroupMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage
+WC,,3480,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds
+WC,,3490,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds
+WC,,3500,^round of 32$,roundWcOf32,Round of 32,,,knockout,Knockout rounds
+WC,,3510,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds
+WCQAF,,3520,^final$,roundPlayoffFinal,Play-off final,,,final,Knockout rounds
+WCQAF,,3530,^group stage - (\d+)$,roundQualGroupMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage
+WCQAF,,3540,^semi-finals$,roundPlayoffSemiFinals,Play-off semi-finals,,,knockout,Knockout rounds
+WCQAS,,3550,^1st round$,roundQualFirstRound,First round,,,knockout,Knockout rounds
+WCQAS,,3560,^2nd round - group ([abcdefghi]) - (\d+)$,roundAsSecondRoundGroupMatchday,Second round · Group {g} · Matchday {n},(\d+)$,group ([a-i]),table,Group stage
+WCQAS,,3570,^3rd round - (\d+)$,roundAsThirdRoundMatchday,Third round · Matchday {n},(\d+)$,,table,Group stage
+WCQAS,,3580,^final$,roundAsFifthRound,Play-offs knockout stage,,,final,Knockout rounds
+WCQAS,,3590,^round 4 - (\d+)$,roundAsPlayoffsMatchday,Play-offs · Matchday {n},(\d+)$,,table,Group stage
+WCQCA,,3600,^1st round$,roundCaFirstRound,First Round,,,knockout,Knockout rounds
+WCQCA,,3610,^2nd round - (\d+)$,roundCaSecondRoundMatchday,Second Round · Matchday {n},(\d+)$,,table,Group stage
+WCQCA,,3620,^final round - (\d+)$,roundCaFinalRoundMatchday,Final Round · Matchday {n},(\d+)$,,table,Group stage
+WCQEU,,3630,^final$,roundPlayoffFinal,Play-off final,,,final,Knockout rounds
+WCQEU,,3640,^group stage - (\d+)$,roundQualGroupMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage
+WCQEU,,3650,^semi-finals$,roundPlayoffSemiFinals,Play-off semi-finals,,,knockout,Knockout rounds
+WCQIP,,3660,^final$,roundIpFinal,Play-off Tournament final,,,final,Knockout rounds
+WCQIP,,3670,^semi-finals$,roundIpSemiFinal,Play-off Tournament semi-final,,,knockout,Knockout rounds
+WCQOC,,3680,^1st qualifying round$,roundOcFirstRound,First round,,,knockout,Knockout rounds
+WCQOC,,3690,^2nd qualifying round$,roundOcFirstRoundFinal,First round final,,,knockout,Knockout rounds
+WCQOC,,3700,^final$,roundOcThirdRoundFinal,Third round final,,,final,Knockout rounds
+WCQOC,,3710,^group stage - (\d+)$,roundOcSecondRoundMatchday,Second round · Matchday {n},(\d+)$,,table,Group stage
+WCQOC,,3720,^semi-finals$,roundOcThirdRoundSemiFinals,Third round semi-finals,,,knockout,Knockout rounds
+WCQSA,,3730,^group stage - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Group stage

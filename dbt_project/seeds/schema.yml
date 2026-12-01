@@ -175,18 +175,14 @@ seeds:
 
   - name: round_names
     description: >
-      Names each provider round text the way its competition does, in EN, DE and FI through one
-      copy key per name. A row matches the lower-cased round text with its pattern; the
-      competition-season's own row wins over the competition's, which wins over the general one,
-      each by lowest priority. Competition rows hold names a competition uses itself (Matchweek,
-      Mestaruussarja); season rows hold a cup's early rounds, whose names follow that season's
-      format, matched to the organiser's rounds by the fixtures' dates. Hand-authored from the
-      researched, approved names; base_apif__fixture_rounds applies it and assert_every_round_text_resolves
-      fails on a latest-season round no row names.
-    config:
-      column_types:
-        counts_in_team_totals: boolean
-        counts_in_player_totals: boolean
+      Declares each provider round text of a competition: the copy key it is named by in EN, DE
+      and FI, its stage kind, and the phase of the competition it belongs to. Every row names its
+      competition and serves no other. A row matches the lower-cased round text with its pattern,
+      which varies at most the matchday number and the group letter; the competition-season's own
+      row wins over the competition's row for every season, each by lowest priority. Season rows
+      hold rounds whose meaning follows that season's format. Hand-authored;
+      base_apif__fixture_rounds applies it, assert_every_round_is_declared fails on a round no row
+      declares, and assert_every_round_text_resolves warns on a latest-season round with no name.
     tests:
       - not_null_columns:
           name: not_null_columns_round_names
@@ -194,13 +190,12 @@ seeds:
             - priority
             - pattern
             - stage_kind
-            - counts_in_team_totals
-            - counts_in_player_totals
+            - phase
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season_api_year, pattern]
     columns:
       - name: league_code
-        description: "The competition whose own name the row gives; empty for the general name."
+        description: "The competition the row declares a round of."
         tests:
           - relationships:
               to: ref('dim_league')
@@ -214,7 +209,7 @@ seeds:
       - name: pattern
         description: A BigQuery regular expression matched against the whole lower-cased, trimmed round text.
       - name: label_i18n_key
-        description: "The copy key the round is named by on a page. Empty on a competition row for a cup round whose name follows each season's format: such a round shows no name until its season's row is added, and assert_every_round_text_resolves reports it. Empty also on a general row that sets only a round's stage kind."
+        description: "The copy key the round is named by on a page. Empty for a round no approved name covers yet: it shows no name, and assert_every_round_text_resolves reports it when it is in a latest season."
       - name: label_en
         description: The name in English, for a reader of the seed; the site's copy is in strings.ts.
       - name: n_regex
@@ -222,14 +217,46 @@ seeds:
       - name: g_regex
         description: A regular expression whose one capture is the group letter the name shows; empty when it shows none.
       - name: stage_kind
-        description: "table for a round played for a table (a league, a league phase, a group stage: the rows named by a matchday), final for a final (a domestic league's final makes a title only from a row of the league's own), placement for a third-place match, knockout for every other round of ties, playoff_unsplit for a play-off the provider files under one round name for all its stages, which counts in no season and builds no ties."
+        description: "table for a round played for a table (a league, a league phase, a group stage: the rows named by a matchday), final for a final, placement for a placement match (third place, fifth place), series for a best-of-three series, knockout for every other round of ties, playoff_unsplit for a play-off the provider files under one round name for all its stages, which builds no ties."
         tests:
           - accepted_values:
-              values: ["table", "knockout", "final", "placement", "playoff_unsplit"]
+              values: ["table", "knockout", "final", "placement", "series", "playoff_unsplit"]
+      - name: phase
+        description: "The phase of the competition the round belongs to, as competition_phases names it."
+
+  - name: competition_phases
+    description: >
+      What each phase of a competition decides, one row per competition and phase, the phase
+      named as round_names names it. counts_in_team_totals and counts_in_player_totals say whether
+      the phase's matches count in a team's and in a player's season totals: for a domestic league,
+      the phases the league counts in its official table and in its official player statistics;
+      for every other competition, every phase. decides_title says whether the phase decides the
+      competition's title. Hand-authored; dim_round applies it.
+    config:
+      column_types:
+        counts_in_team_totals: boolean
+        counts_in_player_totals: boolean
+        decides_title: boolean
+    tests:
+      - not_null_columns:
+          name: not_null_columns_competition_phases
+          columns:
+            - league_code
+            - phase
+            - counts_in_team_totals
+            - counts_in_player_totals
+            - decides_title
+    columns:
+      - name: league_code
+        description: "The competition the phase belongs to."
+      - name: phase
+        description: "The phase's name, as round_names gives it to the phase's rounds."
       - name: counts_in_team_totals
-        description: "true where the competition counts the round's matches in its official table, so they count in a team's season totals; declared on every row."
+        description: "true where the competition counts the phase's matches in its official table, so they count in a team's season totals."
       - name: counts_in_player_totals
-        description: "true where the competition counts the round's matches in its official player statistics, so they count in a player's season totals; declared on every row."
+        description: "true where the competition counts the phase's matches in its official player statistics, so they count in a player's season totals."
+      - name: decides_title
+        description: "true where the phase decides the competition's title: a league's table phase where the table crowns the champion, the play-offs whose final does, a cup's or a tournament's final."
 
   - name: statistics_competitions
     description: >

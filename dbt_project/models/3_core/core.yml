@@ -223,6 +223,55 @@ models:
         description: "i18n key for the translated region label. English resolves from region_name, not through this."
         tests: [unique]
 
+  - name: dim_round
+    description: >
+      Every provider round of every competition-season, declared by its own competition: the
+      copy key, number and group letter its name shows and its stage kind (base_apif__fixture_rounds,
+      from the round_names seed), the phase it belongs to, and what that phase decides (the
+      competition_phases seed). Season totals and the winner of a final read only this
+      declaration. Grain: (league_code, season_api_year, round_name).
+    config:
+      tags: ["core", "dimension"]
+    tests:
+      - not_null_columns:
+          name: not_null_columns_dim_round
+          columns:
+            - league_code
+            - season_api_year
+            - round_name
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [league_code, season_api_year, round_name]
+    columns:
+      - name: league_code
+        description: "{{ doc('league_code') }}"
+      - name: season_api_year
+        description: "{{ doc('season_api_year') }}"
+      - name: round_name
+        description: "{{ doc('round_name') }}"
+      - name: round_label_i18n_key
+        description: The copy key a page names the round by; NULL when the round's row gives none.
+      - name: round_stage_kind
+        description: "table for a round played for a table, final, placement for a placement match, series for a best-of-three series, playoff_unsplit for a play-off filed under one round name for all its stages, or knockout for every other round of ties; NULL when the round's row gives none."
+        tests:
+          - accepted_values:
+              values: ["table", "knockout", "final", "placement", "series", "playoff_unsplit"]
+      - name: round_number
+        description: The number the round's name shows; NULL when it shows none.
+      - name: round_letter
+        description: The group letter the round's name shows; NULL when it shows none.
+      - name: needs_number
+        description: True when the round's name shows a number.
+      - name: needs_letter
+        description: True when the round's name shows a group letter.
+      - name: phase
+        description: The phase of the competition the round belongs to; NULL when no row of its competition names the round.
+      - name: counts_in_team_totals
+        description: True when the competition counts the phase's matches in its official table, so they count in a team's season totals; every phase of a competition that is not a domestic league counts.
+      - name: counts_in_player_totals
+        description: True when the competition counts the phase's matches in its official player statistics, so they count in a player's season totals.
+      - name: decides_title
+        description: True when the phase decides the competition's title, so the winner of its final is the competition's winner.
+
   - name: dim_league
     description: "Canonical competition dimension, for leagues, cups and tournaments alike. Grain: league_api_id, one row per league_code. Provider fields come from base_apif__league_entity (latest season row per league_api_id); our own classification comes from the competition_registry and competition_types seeds. This is the only model that reads the competition_registry seed: every other model reads competition facts here. Surrogate key is the API integer directly."
     meta:
@@ -852,16 +901,16 @@ models:
       - name: round_order
         description: "{{ doc('round_order') }}"
       - name: round_stage_kind
-        description: "table for a round played for a table, final, placement for a third-place match, playoff_unsplit for a play-off filed under one round name for all its stages, or knockout for every other round of ties, from the round_names row that names the round; NULL when no row covers the text."
+        description: "The round's stage kind from dim_round: table, knockout, final, placement, series or playoff_unsplit; NULL when the round's row gives none."
         tests:
           - accepted_values:
-              values: ["table", "knockout", "final", "placement", "playoff_unsplit"]
+              values: ["table", "knockout", "final", "placement", "series", "playoff_unsplit"]
       - name: is_table_shootout
         description: "{{ doc('is_table_shootout') }}"
       - name: counts_in_team_totals
-        description: "True when the competition counts the match in its official table, from the round_names row that names its round; false when no row names it."
+        description: "True when the competition counts the match in its official table, from the round's phase in dim_round; false when the round is not declared."
       - name: counts_in_player_totals
-        description: "True when the competition counts the match in its official player statistics, from the round_names row that names its round; false when no row names it."
+        description: "True when the competition counts the match in its official player statistics, from the round's phase in dim_round; false when the round is not declared."
       - name: goals_home
         description: "Final-time goals scored by home team."
       - name: goals_away
