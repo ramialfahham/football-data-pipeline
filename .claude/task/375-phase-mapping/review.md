@@ -1,6 +1,6 @@
 # Review — claude/375-phase-mapping — 2026-12-01
 
-rounds: 2
+rounds: 3
 
 ## analytics-engineer-reviewer
 VERDICT: PASS
@@ -27,11 +27,23 @@ risks_checked:
 - The override reaches fixtures, events, statistics, player lines, line-up fetches and dim_team keys.
 - Seed tests hold: unique (wrong id, fixture), fixture_id only in fixture mode, not_null, correct ids in dim_team.
 
+## analytics-engineer-reviewer (round 3, fix diff)
+VERDICT: PASS
+findings:
+- [nit] fixture-level-state: `dbt_project/models/5_marts/shared/mart_team_competitions.sql:281`, `dbt_project/tests/assert_cup_status_follows_the_reached_tie.sql:130` - the cancelled or abandoned state is read from the team's latest fixture of the reached round, not every leg; a two-leg tie with leg 1 to come and leg 2 cancelled would read NULL. No case in the data.
+risks_checked:
+- Only cancelled and abandoned are excluded; postponed, future and awaiting-result matches still give through.
+- mart_competition_fixtures.unplayed_state maps PST, ABD and CANC only when the fixture has no result, and is tested there.
+- The test recomputes the rule from mart_competition_fixtures and int_knockout_ties; the mart header, model and column descriptions say the same.
+- cup_status is read downstream only as winners; the change touches only through to NULL.
+
 ## closed
 (none)
 
 ## fixes
 - the MR build failed int_knockout_ties_one_tie_per_team_per_round: Coupe de France 2021 7th Round and 2022 8th Round, now declared knockout, held one team in two matches on one day, because the provider filed La Roche VF under ESO La Roche-sur-Yon (fixture 811682) and Etoile de Morne-à-l'Eau under Évreux 27 (fixture 969963) | sweep: the same test over every round of every competition on the MR build; these were its only 2 rows | test: int_knockout_ties_one_tie_per_team_per_round (failed on the MR build before the fix)
+
+- the merged phase mapping marked Paris FC (Coupe de France 2021 Round of 64 v Lyon, cancelled; both clubs out) and Saltdean United (FA Cup 2021 preliminary round, cancelled walkover) through: a cancelled match counted as a tie still to be played once the round before carried a stage kind | sweep: every through row whose reached match is cancelled or abandoned, on the MR build (2) and on prod (0) | test: assert_cup_status_follows_the_reached_tie (2 rows on the MR build before the fix, 0 on prod)
 
 ## escalations
 (none)
