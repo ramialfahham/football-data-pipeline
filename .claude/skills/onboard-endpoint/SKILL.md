@@ -23,7 +23,7 @@ build. It mirrors the cost-gate discipline of `onboard-competition` (Step 0a).
 
 This skill is a **guide**. It does not make production changes by itself: the
 verification calls are throwaway, and **no recurring ingest is enabled without
-explicit CPO cost approval** (cost is non-negotiable — docs/working_agreement.md §5).
+explicit CPO cost approval** (cost is non-negotiable — CLAUDE.md "Decision rights").
 
 ## When to use
 - The CPO wants to ingest an endpoint/entity we don't currently take, OR you need
@@ -110,9 +110,9 @@ for explicit approval to enable the recurring pull (this mirrors
 `onboard-competition` Step 0a, which asks the user the cost questions before any
 file is written). Do NOT write ingestion code or enable a schedule until that
 approval is given, and **never infer or self-grant it** — cost is non-negotiable
-(CLAUDE.md "Cost is non-negotiable"; docs/working_agreement.md §5). Once the CPO
-gives it, the approval is recorded by the thing it changes (docs/working_agreement.md
-§11): the registry entry in the MR, quoted in the contract's `decisions_taken`, and
+(CLAUDE.md "Decision rights"). Once the CPO
+gives it, the approval is recorded by the thing it changes (CLAUDE.md "Decision
+rights"): the registry entry in the MR, quoted in the contract's `decisions_taken`, and
 named in the MR head as a recurring cost he is approving by merging. No new
 daily run cadence without separate approval — ride the 04:00 run or a sub-schedule.
 

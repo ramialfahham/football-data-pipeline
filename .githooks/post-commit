@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Enforces working_agreement.md section 3: every commit must be pushed and have an open PR.
+# Every commit is pushed and has an open MR (CLAUDE.md "Branches, commits, merge requests").
 
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
 

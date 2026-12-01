@@ -14,16 +14,6 @@ every branch and keeps its own history. It is kept closed so it never shows up a
 When GitLab or `glab` cannot be reached, the last copy this hook fetched is injected from the
 gitignored cache beside it, labelled with the time it was saved.
 
-WHY THIS FILE LIVES HERE and not in `docs/portable_guardrails/hooks/`: that path is not a
-PROTECTED prefix and has no entry in `review_routing.json`, so a script that auto-executes at
-every session start would be editable inside any ordinary task. Anything that auto-launches a
-command every session is guard-level, the same class as `.claude/commands/` and `.mcp.json`
-(`docs/agent_guardrails.md`).
-
-The read-in half of the handover loop, and the ONLY leg of it that actually runs. The other two,
-a plan-back gate before the first code edit and a push reminder to update the handover, sit in
-the never-installed global set (`docs/portable_guardrails/`), so do not rely on them.
-
 Fails open on any error (no output, exit 0).
 """
 

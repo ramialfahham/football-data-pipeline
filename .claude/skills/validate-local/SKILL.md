@@ -68,28 +68,6 @@ These need no credentials and finish in seconds. They mirror `.gitlab-ci.yml`'s
 gate, metric docs-block drift, task artifacts), `validate:ui` (i18n + metric
 manifests) and `test:python` (unit tests).
 
-**Six of these also run at turn end** via `stop_gate.py`'s `FAST_GATES`, named
-explicitly because "the first N" drifts the moment the list is reordered.
-
-⚠ That count is PROSE and the pinning test does not check it — it asserts set
-equality over the marked block below, so this sentence went stale the moment a
-sixth gate was added and nothing caught it. If you add a gate, change this number
-too.
-
-The markers below are load-bearing: `test_fast_gates_and_validate_local_agree`
-extracts the names BETWEEN them and asserts SET EQUALITY with `FAST_GATES`. Do not
-remove them, and do not edit the list without editing the tuple. An earlier version
-of that test only checked each name appeared *somewhere* in this file — which every
-one does, three times over — so it stayed green when this very line was deleted, and
-green against the broken form it was written to catch (platform-reviewer, opus).
-
-<!-- FAST_GATES:START -->
-`check_layer_contract` · `check_registry_var_sync` · `check_competition_type_seed` · `check_ui_i18n_metrics` · `check_copy_gate` · `check_description_hygiene`
-<!-- FAST_GATES:END -->
-
-`stop_gate.py` is the source of truth for that set;
-`test_fast_gates_and_validate_local_agree` pins the two files against each other.
-
 ```bash
 python scripts/check_layer_contract.py
 python scripts/check_registry_var_sync.py
@@ -125,8 +103,8 @@ with `--no-built` for the mocks alone. The lint above (`check_page_css.py`) need
 python scripts/check_design_inventory.py --dist site_v2/dist
 python -m pytest tests/test_design_inventory.py -q     # the RED proof runs where Chromium is
 python scripts/check_chart_components.py
-python scripts/check_chart_screenshots.py --dist site_v2/dist   # off Linux: colours and labels, no screenshot comparison
-python -m pytest tests/test_check_chart_components.py tests/test_check_chart_screenshots.py -q
+python scripts/check_chart_marks.py --dist site_v2/dist
+python -m pytest tests/test_check_chart_components.py tests/test_check_chart_marks.py -q
 python scripts/check_component_registry.py      # --write regenerates block_standard.md's element table
 node site_v2/scripts/check-font-coverage.mjs --dist site_v2/dist
 python -m pytest tests/test_check_component_registry.py -q
@@ -137,7 +115,7 @@ python -m pytest tests/test_check_component_registry.py -q
 Run this before every review round on any change under these paths:
 
 - `site_v2/` and `design-mocks/`
-- `tests/fixtures/design_inventory/` and `tests/fixtures/chart_screenshots/`
+- `tests/fixtures/design_inventory/`
 - the scripts that read them
 
 Tier 1b does not see what CI sees. The chart screenshot pins and the gap counts are Linux-only.
@@ -153,9 +131,7 @@ or `docs/design/components.yml` that is already main's full scope, as `--mr --pl
 `CI_PIPELINE_SOURCE` in main's full scope: every width, en, de and fi, against `baseline.json`. Leave
 `--full-scope` off to iterate, never for the run before a review round.
 
-Failing-page screenshots and the chart pins' new images land in
-`.cache/ci_local/runs/<run>/validate-ui/out/artifacts`. To renew a chart pin, copy the new images and
-`manifest.json` from there into `tests/fixtures/chart_screenshots/`, inside an approved scope.
+Failing-page screenshots land in `.cache/ci_local/runs/<run>/validate-ui/out/artifacts`.
 
 ### Tier 2 — dbt parse and SQL lint, offline
 
@@ -182,7 +158,7 @@ cd dbt_project && dbt build --select state:modified+ --defer --state ./ci_state
 Otherwise rely on the `data:build:mr` job on the MR. It runs once you start the
 manual `data:wait-prod-build` job on the final commit (`docs/operations_guide.md`).
 Data quality is
-non-negotiable (working_agreement.md §7) — never report a change as verified on
+non-negotiable (CLAUDE.md "How to work") — never report a change as verified on
 the strength of Tier 1+2 alone if it touches metric logic; let `data:build:mr`
 run, or run the scoped build above.
 
@@ -213,7 +189,7 @@ was a live-looking claim about a pipeline that does not run.
 | `check_page_css.py` | `validate:ui` |
 | `check_design_inventory.py --dist site_v2/dist` + `pytest tests/test_design_inventory.py` (the RED proof, with Chromium) | `validate:ui` (needs `build:site-v2`, on the Playwright image) |
 | `check_chart_components.py` + `pytest tests/test_check_chart_components.py` | `validate:ui` |
-| `check_chart_screenshots.py --dist site_v2/dist` + `pytest tests/test_check_chart_screenshots.py` (screenshots compared on Linux only) | `validate:ui` (needs `build:site-v2`, on the Playwright image) |
+| `check_chart_marks.py --dist site_v2/dist` + `pytest tests/test_check_chart_marks.py` | `validate:ui` (needs `build:site-v2`, on the Playwright image) |
 | `check_component_registry.py` + `pytest tests/test_check_component_registry.py` | `validate:ui` |
 | `site_v2/scripts/check-font-coverage.mjs --dist site_v2/dist` | `validate:ui` (needs `build:site-v2`) |
 | every offline job of an MR pipeline, in its image: `scripts/ci_local.py --mr` | every job except the data build, the deploys and the warehouse gate |
