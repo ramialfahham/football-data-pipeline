@@ -227,16 +227,26 @@ seeds:
   - name: competition_phases
     description: >
       What each phase of a competition decides, one row per competition and phase, the phase
-      named as round_names names it. counts_in_team_totals and counts_in_player_totals say whether
-      the phase's matches count in a team's and in a player's season totals: for a domestic league,
-      the phases the league counts in its official table and in its official player statistics;
-      for every other competition, every phase. decides_title says whether the phase decides the
-      competition's title. Hand-authored; dim_round applies it.
+      named as round_names names it; a season row holds a season whose format decides otherwise,
+      and wins over the phase's row for every season. counts_in_team_totals and
+      counts_in_player_totals say whether the phase's matches count in a team's and in a player's
+      season totals: for a domestic league, the phases the league counts in its official table and
+      in its official player statistics; for every other competition, every phase. The decides_
+      columns say what the phase decides; source names where its format is stated. Hand-authored;
+      dim_round applies it.
     config:
       column_types:
+        season_api_year: int64
         counts_in_team_totals: boolean
         counts_in_player_totals: boolean
         decides_title: boolean
+        decides_placement: boolean
+        decides_elimination: boolean
+        decides_advancement: boolean
+        decides_relegation: boolean
+        decides_promotion: boolean
+        decides_continental_place: boolean
+        decides_tournament_qualification: boolean
     tests:
       - not_null_columns:
           name: not_null_columns_competition_phases
@@ -246,9 +256,19 @@ seeds:
             - counts_in_team_totals
             - counts_in_player_totals
             - decides_title
+            - decides_placement
+            - decides_elimination
+            - decides_advancement
+            - decides_relegation
+            - decides_promotion
+            - decides_continental_place
+            - decides_tournament_qualification
+            - source
     columns:
       - name: league_code
         description: "The competition the phase belongs to."
+      - name: season_api_year
+        description: "The season the row holds for; empty when it holds for every season that has no row of its own."
       - name: phase
         description: "The phase's name, as round_names gives it to the phase's rounds."
       - name: counts_in_team_totals
@@ -257,6 +277,22 @@ seeds:
         description: "true where the competition counts the phase's matches in its official player statistics, so they count in a player's season totals."
       - name: decides_title
         description: "true where the phase decides the competition's title: a league's table phase where the table crowns the champion, the play-offs whose final does, a cup's or a tournament's final."
+      - name: decides_placement
+        description: "true where the phase is placement matches, which set a final place below the winner: a third-place match, Nth-place matches, a fifth-place final. A league table is not one."
+      - name: decides_elimination
+        description: "true where the phase is ties whose loser plays no further match of the competition-season while the winner does. A promotion or relegation play-off and a final alone are not."
+      - name: decides_advancement
+        description: "true where the phase is a table (a league, a group) whose places send teams on to a later phase of the same competition."
+      - name: decides_relegation
+        description: "true where the phase sends a team down a division, or down a Nations League tier: a table's relegation places, a play-off whose loser goes down."
+      - name: decides_promotion
+        description: "true where the phase sends a team up a division, or up a Nations League tier."
+      - name: decides_continental_place
+        description: "true where the phase gives a place in a continental club competition: next season's (a league place, a cup winner's place, a play-off leading to one), or a drop into another one in the same season. A super cup and the Club World Cup are not ones."
+      - name: decides_tournament_qualification
+        description: "true where the phase gives a place in a national-team tournament, or in a qualifying play-off for one, earned by a qualifier or a Nations League phase. A later phase of the same competition is advancement."
+      - name: source
+        description: "The page that states the phase's format for the seasons the row holds for: a regulation, a federation page or a season article."
 
   - name: statistics_competitions
     description: >

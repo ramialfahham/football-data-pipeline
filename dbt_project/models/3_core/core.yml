@@ -227,9 +227,10 @@ models:
     description: >
       Every provider round of every competition-season, declared by its own competition: the
       copy key, number and group letter its name shows and its stage kind (base_apif__fixture_rounds,
-      from the round_names seed), the phase it belongs to, and what that phase decides (the
-      competition_phases seed). Season totals and the winner of a final read only this
-      declaration. Grain: (league_code, season_api_year, round_name).
+      from the round_names seed), the phase it belongs to, and what that phase decides in the
+      round's season (the competition_phases seed: the season's own row, else the phase's row for
+      every season). Season totals and the winner of a final read only this declaration. Grain:
+      (league_code, season_api_year, round_name).
     config:
       tags: ["core", "dimension"]
     tests:
@@ -271,6 +272,20 @@ models:
         description: True when the competition counts the phase's matches in its official player statistics, so they count in a player's season totals.
       - name: decides_title
         description: True when the phase decides the competition's title, so the winner of its final is the competition's winner.
+      - name: decides_placement
+        description: True when the phase is placement matches, which set a final place below the winner (a third-place match, a fifth-place final).
+      - name: decides_elimination
+        description: True when the phase is ties whose loser plays no further match of the competition-season while the winner does.
+      - name: decides_advancement
+        description: True when the phase is a table whose places send teams on to a later phase of the same competition.
+      - name: decides_relegation
+        description: True when the phase sends a team down a division, or down a Nations League tier.
+      - name: decides_promotion
+        description: True when the phase sends a team up a division, or up a Nations League tier.
+      - name: decides_continental_place
+        description: True when the phase gives a place in a continental club competition, next season or by a drop into another one in the same season.
+      - name: decides_tournament_qualification
+        description: True when the phase gives a place in a national-team tournament, or in a qualifying play-off for one.
 
   - name: dim_league
     description: "Canonical competition dimension, for leagues, cups and tournaments alike. Grain: league_api_id, one row per league_code. Provider fields come from base_apif__league_entity (latest season row per league_api_id); our own classification comes from the competition_registry and competition_types seeds. This is the only model that reads the competition_registry seed: every other model reads competition facts here. Surrogate key is the API integer directly."
