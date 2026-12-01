@@ -14,10 +14,11 @@
       play-off final or a league's promotion, relegation or European play-off final decides no
       title. A round named final with more ties, as K League's promotion play-offs, is no title
       either;
-    - through when it won any other tie, or when it is drawn into the round's unplayed tie after
-      winning its tie in the round before, or after a table round;
-    - NULL while the tie is being played or undecided, in a first round not yet played, and in a
-      table round, where the standing tells the story.
+    - through when it won any other tie, or when it is drawn into the round's tie still to be
+      played after winning its tie in the round before, or after a table round;
+    - NULL while the tie is being played or undecided, when its match was cancelled or abandoned
+      without a result, in a first round not yet played, and in a table round, where the standing
+      tells the story.
   The standing is the team's table, the section int_team_season__standings_primary picks for it,
   so the Team page and the team-season marts show one table.
 
@@ -64,7 +65,8 @@ sides as (
         round_sequence,
         kickoff_datetime,
         fixture_sk,
-        is_played
+        is_played,
+        unplayed_state
     from fixtures
     where home_team_sk is not null
     union all
@@ -80,7 +82,8 @@ sides as (
         round_sequence,
         kickoff_datetime,
         fixture_sk,
-        is_played
+        is_played,
+        unplayed_state
     from fixtures
     where away_team_sk is not null
 ),
@@ -275,6 +278,7 @@ select
         when rt.won then 'through'
         when
             rt.legs_played = 0
+            and coalesce(r.unplayed_state, '') not in ('cancelled', 'abandoned')
             and (r.previous_stage_kind = 'table' or pt.previous_won)
             then 'through'
     end as cup_status,

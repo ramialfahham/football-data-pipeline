@@ -3828,7 +3828,7 @@ models:
       play-off left out unless the team played nothing else, with, for a round
       of ties, cup_status: knocked_out when it lost that tie, winners when it won a final of one tie
       in a phase its competition declares to decide the title (dim_round), through when it won any
-      other tie or is drawn into the next round
+      other tie or is drawn into the next round's tie still to be played
       after winning, NULL while a tie is being played or in a table round.
       Grain: (team_sk, league_code, season_api_year).
     meta:
@@ -3910,7 +3910,7 @@ models:
           - accepted_values:
               values: ["table", "knockout", "final", "series"]
       - name: cup_status
-        description: "through, knocked_out or winners in a round of ties, by int_knockout_ties, winners only for a final of one tie in a phase its competition declares to decide the title (dim_round); NULL while the tie is being played or undecided, in a first round not yet played, and in a table round."
+        description: "through, knocked_out or winners in a round of ties, by int_knockout_ties, winners only for a final of one tie in a phase its competition declares to decide the title (dim_round); NULL while the tie is being played or undecided, when its match was cancelled or abandoned without a result, in a first round not yet played, and in a table round."
         tests:
           - accepted_values:
               values: ["through", "knocked_out", "winners"]

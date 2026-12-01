@@ -1,8 +1,9 @@
 {#
   mart_team_competitions' cup_status follows one tie of the reached round: the tie against the
   opponent of the team's latest fixture in that round, or the round's latest tie when that fixture
-  names no opponent. While that tie is unplayed, the team is through when it won the latest tie of
-  the round before, or when the round before is a table. This recomputes both ties from
+  names no opponent. While that tie is still to be played, the team is through when it won the
+  latest tie of the round before, or when the round before is a table; a match cancelled or
+  abandoned without a result is not still to be played. This recomputes both ties from
   mart_competition_fixtures and int_knockout_ties. Each failing row is a cup_status the ties do not
   give.
 #}
@@ -17,7 +18,8 @@ with sides as (
         round_name,
         round_sequence,
         kickoff_datetime,
-        fixture_sk
+        fixture_sk,
+        unplayed_state
     from {{ ref('mart_competition_fixtures') }}
     where home_team_sk is not null
     union all
@@ -29,7 +31,8 @@ with sides as (
         round_name,
         round_sequence,
         kickoff_datetime,
-        fixture_sk
+        fixture_sk,
+        unplayed_state
     from {{ ref('mart_competition_fixtures') }}
     where away_team_sk is not null
 ),
@@ -63,7 +66,8 @@ reached_fixtures as (
         c.cup_status,
         c.reached_round_name,
         s.round_sequence,
-        s.opponent_team_sk
+        s.opponent_team_sk,
+        s.unplayed_state
     from {{ ref('mart_team_competitions') }} as c
     inner join sides as s
         on
@@ -123,7 +127,8 @@ waiting as (
         r.league_code,
         r.season_api_year,
         r.cup_status,
-        p.round_stage_kind = 'table' or coalesce(previous_tie.won, false) as is_through
+        coalesce(r.unplayed_state, '') not in ('cancelled', 'abandoned')
+        and (p.round_stage_kind = 'table' or coalesce(previous_tie.won, false)) as is_through
     from reached_ties as r
     inner join team_rounds as p
         on
