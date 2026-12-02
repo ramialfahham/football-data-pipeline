@@ -31,8 +31,8 @@ def _ranking_rules():
 
 
 def _ranking_models():
-    for layer in ("4_intermediate", "5_marts"):
-        yield from (DBT / "models" / layer).rglob("*.sql")
+    for layer in ("models/4_intermediate", "models/5_marts", "macros"):
+        yield from (DBT / layer).rglob("*.sql")
 
 
 def test_every_floor_is_a_whole_number_var():
@@ -44,11 +44,11 @@ def test_every_floor_is_a_whole_number_var():
 def test_ranking_rules_words_state_the_vars():
     v = _vars()
     words = _ranking_rules()
-    assert words.count(f"from {v['player_min_minutes']} minutes") == 2, words
-    assert words.count(f"{v['player_min_shots_on_target']} shots on target") == 2, words
-    assert f"from {v['team_min_matches']} finished matches" in words, words
+    assert words.count(f"up to {v['player_min_minutes']} minutes") == 1, words
+    assert words.count(f"up to {v['player_min_shots_on_target']} shots on target") == 2, words
+    assert f"from {v['team_min_matches']} finished match" in words, words
     assert len({v[name] for name in ATTEMPT_FLOORS}) == 1, "ranking_rules states one attempts floor for all four"
-    assert f"also needs {v[ATTEMPT_FLOORS[0]]} attempts" in words, words
+    assert f"up to {v[ATTEMPT_FLOORS[0]]} attempts" in words, words
     numbers = {int(n) for n in re.findall(r"\b\d+\b", words)}
     assert numbers == {v[name] for name in FLOORS}, f"ranking_rules states numbers {numbers} that are not the floor vars"
 
@@ -56,7 +56,7 @@ def test_ranking_rules_words_state_the_vars():
 def test_every_floor_var_is_read_by_a_model():
     sql = "\n".join(p.read_text(encoding="utf-8") for p in _ranking_models())
     for name in FLOORS:
-        assert re.search(rf"var\(\s*['\"]{name}['\"]\s*\)", sql), f"no model reads var('{name}')"
+        assert re.search(rf"(?:var|player_attempts_floor)\(\s*['\"]{name}['\"]", sql), f"no model reads var('{name}')"
 
 
 def test_no_model_writes_a_floor_as_a_number():

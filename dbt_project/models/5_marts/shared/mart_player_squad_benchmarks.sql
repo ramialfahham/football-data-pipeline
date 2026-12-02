@@ -32,7 +32,7 @@ metrics as (
         m.metric_key,
         m.metric_value
     from squad as s,
-        unnest({{ player_benchmark_metrics('s', with_floors=false) }}) as m
+        unnest({{ player_benchmark_metrics('s') }}) as m
     where 'ATT' in unnest(m.position_groups) and m.metric_value is not null
 ),
 

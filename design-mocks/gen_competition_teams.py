@@ -161,7 +161,8 @@ PLAYER_GROUPS = groups_in_catalogue_order((
     "cards_yellow_player", "cards_red_player", "saves_player",
 ), "player")
 PLAYERS_FILE = HERE / "bl1_player_metrics.json"
-# The leaderboard mart's rate rules: minutes >= 270, plus a shots-on-goal floor for finishing.
+# The leaderboard mart's rate rules: minutes of at least half of the team's minutes, 270 at most (every team
+# in this late-season snapshot is at the cap), plus a shots-on-goal floor for finishing.
 RATE_MIN_MINUTES = 270
 RATE_FLOORS = {"finishing_efficiency_player_pct": ("shots_on_goal_player", 10)}
 MOST_FIRST_OVERRIDE = {"cards_yellow_player", "cards_red_player"}

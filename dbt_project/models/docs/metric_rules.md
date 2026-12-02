@@ -33,18 +33,22 @@ window_type column.
 {% enddocs %}
 
 {% docs ranking_rules %}
-Who enters a ranking or a benchmark. A player enters a rate ranking from 270 minutes, the
-finishing one also from 10 shots on target, and the pass-accuracy and finishing rankings are for
-outfield players. A percentage ranking also needs 10 attempts. The attempts are shots for
+Who enters a ranking or a benchmark. A player's minutes and attempts floors grow with the
+matches his team has played, then stop: the minutes floor is half of his team's minutes so far, up
+to 270 minutes, and an attempts floor is 1 attempt for each match his team has played, up to 10
+attempts. A player who changed club counts the matches of his last club. A player enters a rate
+ranking from the minutes floor, the finishing one also from 1 shot on target for each match his
+team has played, up to 10 shots on target, and the pass-accuracy and finishing rankings are for
+outfield players. A percentage ranking also needs its attempts floor. The attempts are shots for
 shooting accuracy, dribbles for dribble success, duels for duels won and shots on target faced for
 save percentage. Only goalkeepers enter the goals-against ranking. A team enters a ranking from
 its first finished match. A ranking that lists the most first leaves out a zero, except on a
 difference, where zero is a value. A board is shown only when every team or player in its field
 has a value. A competition-season with a match missing the input has no board of that metric. A
-player enters a benchmark from 270 minutes in a position, the
-finishing one also from 10 shots on target there; a benchmark compares players of one position
-group, goalkeepers on saves, goals against and passing and outfield players on every other metric.
-A team enters a benchmark from 3 finished matches.
+player enters a benchmark from the minutes floor in a position, the finishing one also from 1 shot
+on target for each match his team has played, up to 10 shots on target, there; a benchmark compares
+players of one position group, goalkeepers on saves, goals against and passing and outfield players
+on every other metric. A team enters a benchmark from 1 finished match.
 {% enddocs %}
 
 {% docs window_type__form %}

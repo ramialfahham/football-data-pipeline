@@ -933,6 +933,8 @@ models:
           - relationships:
               to: ref('dim_team')
               field: team_sk
+      - name: team_matches_played
+        description: "The matches the player's team_sk has played that competition-season (int_team_season__metrics.season_games_played). The ranking_rules floors grow with it. NULL when that team season's results disagree with the provider's standings; the floors then stay at their vars."
       - name: midfield_role
         description: "{{ doc('midfield_role') }} Here it is the player's role that competition-season: the most frequent over his matches whose sheet counts, then the role of his latest match, then the code. Without one, the most frequent over his matches in every other season, a tie going to the nearest season, then the earlier. Without either, CM if he played midfield that season."
         tests:

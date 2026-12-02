@@ -115,6 +115,7 @@ played_midfield_seasons as (
 window_rows as (
     select
         legs.*,
+        team_season.season_games_played as team_matches_played,
         coalesce(
             own.midfield_role, other.midfield_role, if(played_midfield.player_sk is not null, 'CM', null)
         ) as season_midfield_role,
@@ -127,6 +128,8 @@ window_rows as (
     from legs
     left join team_seasons_without_player_data as uncovered
         on legs.team_sk = uncovered.team_sk and legs.season_sk = uncovered.season_sk
+    left join {{ ref('int_team_season__metrics') }} as team_season
+        on legs.team_sk = team_season.team_sk and legs.season_sk = team_season.season_sk
     left join this_season_roles as own
         on legs.player_sk = own.player_sk and legs.season_sk = own.season_sk
     left join other_season_roles as other
@@ -143,6 +146,9 @@ select
     season_api_year,
     array_agg(team_sk ignore nulls order by kickoff_datetime desc, team_sk desc limit 1)[safe_offset(0)]
         as team_sk,
+    -- the matches that last club has played that season: the floors of the ranking_rules grow with them
+    array_agg(team_matches_played order by kickoff_datetime desc, team_sk desc limit 1)[safe_offset(0)]
+        as team_matches_played,
     max(season_midfield_role) as midfield_role,
     max(season_midfield_role_from) as midfield_role_from,
     if(logical_and(window_is_complete and minutes is not null), countif(is_starter), null) as starts,

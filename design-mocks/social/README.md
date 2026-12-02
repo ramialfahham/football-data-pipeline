@@ -30,7 +30,7 @@ The player run also stops on these:
 
 - a goalkeeper, because the Player page compares goalkeepers on other metrics
 - a featured season that is not a club season
-- a player who is not ranked: under 270 minutes in the position, or player stats that are withheld
+- a player who is not ranked: under the minutes floor in the position, or player stats that are withheld
 - a player without a ranked value in one of the rows
 - a position without a word in the language
 - in German, a nation that `GERMAN_NATIONS` in `player.py` does not list

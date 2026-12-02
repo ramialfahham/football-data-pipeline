@@ -23,6 +23,7 @@ with served as (
         l.sort_value,
         p.player_position,
         s.minutes,
+        s.team_matches_played,
         s.shots_player,
         s.dribbles_attempts_player,
         s.duels_player,
@@ -45,7 +46,7 @@ violations as (
     from served
     where
         (metric_key like '%\\_per90' or metric_key like '%\\_pct')
-        and not coalesce(minutes >= {{ var('player_min_minutes') }}, false)
+        and not coalesce(minutes >= {{ player_minutes_floor('team_matches_played') }}, false)
 
     {% for key, floor in attempts.items() %}
     union all
@@ -55,7 +56,9 @@ violations as (
         season_sk,
         'under the attempts floor' as failure
     from served
-    where metric_key = '{{ key }}' and not coalesce({{ floor[0] }} >= {{ var(floor[1]) }}, false)
+    where
+        metric_key = '{{ key }}'
+        and not coalesce({{ floor[0] }} >= {{ player_attempts_floor(floor[1], 'team_matches_played') }}, false)
     {% endfor %}
 
     union all
