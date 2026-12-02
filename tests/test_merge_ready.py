@@ -167,9 +167,9 @@ def test_a_full_sweep_on_its_pins():
 
 def test_a_full_sweep_names_each_count_off_its_pin():
     rose = "count rose · Match page · scroll · 2180, baseline 2175"
-    fell = "count fell · Team page · overflow · 0, baseline 3: lower the baseline"
-    ran, off = mr.sweep_findings(_off(rose) + _off(fell) + _gap(WIDTHS, 2), FULL)
-    assert ran and off == [rose, fell]
+    other = "count rose · Team page · overflow · 3, baseline 0"
+    ran, off = mr.sweep_findings(_off(rose) + _off(other) + _gap(WIDTHS, 2), FULL)
+    assert ran and off == [rose, other]
 
 
 @pytest.fixture()
@@ -194,7 +194,7 @@ def test_sweep_refusal_passes_a_full_sweep_on_its_pins(ui_job):
 
 def test_sweep_refusal_refuses_counts_off_the_baseline(ui_job):
     ui_job["jobs"][0]["status"] = "failed"
-    ui_job["trace"] = _off("count fell · Team page · overflow · 0, baseline 3: lower the baseline") + _gap(WIDTHS, 1)
+    ui_job["trace"] = _off("count rose · Team page · overflow · 3, baseline 0") + _gap(WIDTHS, 1)
     lines = mr.sweep_refusal(_mr(), SITE)
     assert lines[0].startswith("NOT READY") and "Team page" in lines[1]
 

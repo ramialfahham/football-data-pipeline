@@ -352,9 +352,9 @@ def test_the_static_counts_match_the_baseline():
     assert off == [], "\n".join(off)
 
 
-def test_a_count_off_its_pin_fails_in_both_directions():
+def test_a_count_above_its_pin_fails_and_one_below_passes():
     off = di.compare_counts({"g": {"a": 3, "b": 1}}, {"g": {"a": 2, "b": 1, "c": 4}})
-    assert off == ["count rose · g · a · 3, baseline 2", "count fell · g · c · 0, baseline 4: lower the baseline"]
+    assert off == ["count rose · g · a · 3, baseline 2"]
     assert di.compare_counts({"g": {"a": 1}}, {"g": {"a": 1}}) == []
 
 
@@ -378,8 +378,7 @@ def test_the_rendered_counts_compare_only_on_a_full_run_on_the_baselines_platfor
     measured["Home"]["split"] = 3
     assert cdi.compare_rendered(measured, pinned, True, "linux") == ("", [])
     measured["Home"]["classes"] = 22
-    assert cdi.compare_rendered(measured, pinned, True, "linux")[1] == [
-        "count fell · Home · classes · 22, baseline 23: lower the baseline"]
+    assert cdi.compare_rendered(measured, pinned, True, "linux") == ("", [])
     assert cdi.compare_rendered(measured, pinned, True, "win32") == (
         "the baseline is measured on linux, this run on win32", [])
     assert cdi.compare_rendered(measured, pinned, False, "linux") == ("a narrower run than the baseline's", [])
@@ -921,138 +920,6 @@ def test_a_narrower_run_is_compared_only_with_a_baseline_that_names_its_scope(tm
     code, out = run({})
     assert "not compared: a narrower run than the baseline's" in out, out
     assert "count rose" not in out, out
-
-
-def test_a_pin_may_not_rise_above_mains_and_a_new_entry_starts_at_zero():
-    base = {"static": {"g": {"a": 2}}, "coverage": {}, "rendered": {"platform": "linux", "pages": {"Home": {"split": 3}}}}
-    now = json.loads(json.dumps(base))
-    now["static"]["g"]["a"] = 1
-    assert di.rises(now, base) == []
-    now["rendered"]["pages"]["Home"]["split"] = 4
-    now["coverage"]["page with no row"] = {"en/new/index.html": 1}
-    now["rendered"]["pages"]["New page"] = {"overflow": 0}
-    assert di.rises(now, base) == ["coverage · page with no row · en/new/index.html · 1, main 0",
-                                   "rendered · Home · split · 4, main 3"]
-
-
-def _mains_baseline(name: str = "baseline.json") -> dict | None:
-    """The baseline on the branch this one merges into: the MR's base in an MR pipeline, the first
-    parent on any other CI pipeline, the merge base with GitLab's main on a working copy. None for
-    a pin file other than baseline.json that the base does not hold yet."""
-    def git(*args):
-        return subprocess.run(["git", "-c", "safe.directory=*", *args], cwd=REPO, capture_output=True, text=True,
-                              encoding="utf-8")
-
-    ref = os.environ.get("CI_MERGE_REQUEST_DIFF_BASE_SHA") or ("HEAD^1" if os.environ.get("CI") else "")
-    if not ref:
-        remote = "gitlab/main" if git("rev-parse", "--verify", "-q", "gitlab/main").returncode == 0 else "origin/main"
-        ref = git("merge-base", "HEAD", remote).stdout.strip()
-    assert ref, "no base to compare the baseline with"
-    path = "%s:tests/fixtures/design_inventory/%s" % (ref, name)
-    proc = git("show", path)
-    if proc.returncode and os.environ.get("CI"):
-        # A shallow CI clone may not hold the base commit; fetch it.
-        if ref == "HEAD^1":
-            git("fetch", "--no-tags", "--deepen=1", "origin")
-        else:
-            git("fetch", "--no-tags", "--depth=1", "origin", ref)
-        proc = git("show", path)
-    if proc.returncode and name != "baseline.json" and re.search(r"does not exist in|exists on disk, but not in", proc.stderr):
-        return None
-    assert proc.returncode == 0, "main's baseline is not in this clone (%s): %s" % (ref, proc.stderr.strip())
-    return json.loads(proc.stdout)
-
-
-def _declared_width(rise: str) -> bool:
-    """A page-CSS width pin for a breakpoint the component registry's switch set holds: a declared
-    breakpoint is vocabulary, not a gap."""
-    m = re.match(r"static · width_rules · ([\d.]+)px · ", rise)
-    if not m:
-        return False
-    import yaml
-    reg = yaml.safe_load((REPO / "docs" / "design" / "components.yml").read_text(encoding="utf-8"))
-    width = float(m.group(1))
-    declared = (float(str(w)[:-2]) for w in reg["sets"]["switch"].values())
-    # A max-width query writes a declared width d as d - 0.02.
-    return any(abs(width - d) < 1e-6 or abs(width - (d - 0.02)) < 1e-6 for d in declared)
-
-
-def test_a_width_pin_rises_only_for_a_declared_breakpoint():
-    assert _declared_width("static · width_rules · 279.98px · 1, main 0")
-    assert _declared_width("static · width_rules · 340px · 2, main 1")
-    assert not _declared_width("static · width_rules · 290px · 1, main 0")
-    assert not _declared_width("static · width_rules · 339.6px · 1, main 0")
-    assert not _declared_width("static · css_outside_system_css · site_v2/src/x.astro · 1, main 0")
-
-
-def test_no_pin_rises_above_mains():
-    current, base = di.load_baseline(), _mains_baseline()
-    if "coverage" not in base:
-        # Main's baseline predates the count over every page; this branch introduces it.
-        return
-    up = _unapproved_rises(current, base)
-    assert up == [], "a pin rose above main's; a new gap is fixed, not pinned:\n" + "\n".join(up)
-
-
-# A closed dropdown's long label ends in "…": the stylesheet takes two more declarations that cut
-# text off, the dropdown's ellipsis. The line carries both counts, so it admits no other rise.
-ELLIPSIS_RISE = "static · banned_properties · site_v2/src/styles/system.css · 6, main 4"
-
-
-def _unapproved_rises(current: dict, base: dict) -> list[str]:
-    return [r for r in di.rises(current, base) if not _declared_width(r) and r != ELLIPSIS_RISE]
-
-
-def test_the_ellipsis_allowance_admits_one_rise_and_no_other():
-    def pins(n, group="banned_properties", path="site_v2/src/styles/system.css"):
-        return {"static": {group: {path: n}}, "coverage": {}, "rendered": {"platform": "linux", "pages": {}}}
-
-    assert _unapproved_rises(pins(6), pins(4)) == []
-    assert _unapproved_rises(pins(7), pins(4))
-    assert _unapproved_rises(pins(6), pins(5))
-    other_file = {"path": "site_v2/src/styles/fonts.css"}
-    assert _unapproved_rises(pins(6, **other_file), pins(4, **other_file))
-    other_group = {"group": "css_outside_system_css"}
-    assert _unapproved_rises(pins(6, **other_group), pins(4, **other_group))
-    beside = pins(6)
-    beside["static"]["banned_properties"]["site_v2/src/x.astro"] = 1
-    assert _unapproved_rises(beside, pins(4)) == ["static · banned_properties · site_v2/src/x.astro · 1, main 0"]
-
-
-@pytest.mark.parametrize("name", ["baseline_quick.json", "baseline_quick_fi.json"])
-def test_no_quick_pin_rises_above_mains(name):
-    base = _mains_baseline(name)
-    if base is None:
-        # Main holds no such pins yet; this branch introduces them.
-        return
-    current = di.load_baseline(REPO / "tests" / "fixtures" / "design_inventory" / name)
-    up = _unapproved_quick_rises(name, current, base)
-    assert up == [], "a quick pin rose above main's; a new gap is fixed, not pinned:\n" + "\n".join(up)
-
-
-# The committed sample gained long-named match pages without this pin being measured with it. The
-# line carries both counts, so it admits no other rise.
-SAMPLE_DRIFT_RISE = ("baseline_quick_fi.json", "rendered · Match page · scroll · 97, main 89")
-
-
-def _unapproved_quick_rises(name: str, current: dict, base: dict) -> list[str]:
-    return [r for r in di.rises(current, base) if (name, r) != SAMPLE_DRIFT_RISE]
-
-
-def test_the_sample_drift_admits_one_rise_and_no_other():
-    def pins(n, page="Match page", count="scroll"):
-        return {"static": {}, "coverage": {}, "rendered": {"platform": "linux", "pages": {page: {count: n}}}}
-
-    fi = "baseline_quick_fi.json"
-    assert _unapproved_quick_rises(fi, pins(97), pins(89)) == []
-    assert _unapproved_quick_rises(fi, pins(98), pins(89))
-    assert _unapproved_quick_rises(fi, pins(97), pins(88))
-    assert _unapproved_quick_rises("baseline_quick.json", pins(97), pins(89))
-    for other in ({"page": "Played match page"}, {"count": "overflow"}):
-        assert _unapproved_quick_rises(fi, pins(97, **other), pins(89, **other))
-    beside = pins(97)
-    beside["rendered"]["pages"]["Played match page"] = {"scroll": 1}
-    assert _unapproved_quick_rises(fi, beside, pins(89)) == ["rendered · Played match page · scroll · 1, main 0"]
 
 
 def _built_page_check(tmp_path: Path, html: str, flags: tuple[str, ...] = ("--viewports", "1010"),

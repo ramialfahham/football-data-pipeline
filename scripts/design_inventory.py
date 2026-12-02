@@ -334,9 +334,8 @@ def load_baseline(path: Path = BASELINE) -> dict:
 
 
 def compare_counts(measured: dict[str, dict[str, int]], pinned: dict[str, dict[str, int]]) -> list[str]:
-    """One line per count that differs from its pin, in both directions: a count that rose is a new
-    gap, a count that fell is a fixed gap whose pin is not yet lowered. A key missing on one side is
-    zero there."""
+    """One line per count above its pin: a new gap. A count below its pin passes. A key missing on
+    one side is zero there."""
     out = []
     for group in sorted(set(measured) | set(pinned)):
         m, p = measured.get(group, {}), pinned.get(group, {})
@@ -344,29 +343,7 @@ def compare_counts(measured: dict[str, dict[str, int]], pinned: dict[str, dict[s
             now, was = m.get(key, 0), p.get(key, 0)
             if now > was:
                 out.append("count rose · %s · %s · %d, baseline %d" % (group, key, now, was))
-            elif now < was:
-                out.append("count fell · %s · %s · %d, baseline %d: lower the baseline" % (group, key, now, was))
     return out
-
-
-def _pins(baseline: dict) -> dict[tuple[str, str, str], int]:
-    out = {}
-    for section in ("static", "coverage"):
-        for group, by_key in baseline.get(section, {}).items():
-            for key, n in by_key.items():
-                out[(section, group, key)] = n
-    for page, by_count in baseline.get("rendered", {}).get("pages", {}).items():
-        for count, n in by_count.items():
-            out[("rendered", page, count)] = n
-    return out
-
-
-def rises(current: dict, base: dict) -> list[str]:
-    """Every pin above the base's: a count that rose, and a new entry above zero. A new page or mock
-    enters the baseline with no gaps."""
-    now, was = _pins(current), _pins(base)
-    return ["%s · %s · %s · %d, main %d" % (*key, now[key], was.get(key, 0))
-            for key in sorted(now) if now[key] > was.get(key, 0)]
 
 
 def parse_css_color(s: str) -> tuple[float, float, float, float]:

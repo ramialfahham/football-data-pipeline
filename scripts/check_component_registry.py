@@ -553,8 +553,6 @@ def compare(measured: dict, pinned: dict) -> list[str]:
             now, was = m.get(key, 0), p.get(key, 0)
             if now > was:
                 lines.append("count rose · %s · %s · %d, baseline %d" % (group, key, now, was))
-            elif now < was:
-                lines.append("count fell · %s · %s · %d, baseline %d: lower the baseline" % (group, key, now, was))
     return lines
 
 

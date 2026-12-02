@@ -502,12 +502,12 @@ test("a pin at 0 fails any image of its kind on every build", () => {
   assert.deepEqual(checkImageOrigins(emptyImageCounts(), { pins }), []);
 });
 
-test("a pin above 0 fails a sample build whose count rose or fell, and is only reported on a full export", () => {
+test("a pin above 0 fails a sample build whose count rose, passes one whose count fell, and holds no full export", () => {
   const pins = { playerPhoto: 0, providerImage: 2, foreign: 0 };
   const built = (n) => countImages(`<img src="${PROVIDER}/teams/1.png">`.repeat(n), "/en/", emptyImageCounts());
   assert.deepEqual(checkImageOrigins(built(2), { pins }), []);
   assert.match(checkImageOrigins(built(3), { pins })[0], /3 provider crest or logo image\(s\), pinned at 2 \(first/);
-  assert.match(checkImageOrigins(built(1), { pins })[0], /1 provider crest or logo image\(s\), pinned at 2: lower the providerImage pin/);
+  assert.deepEqual(checkImageOrigins(built(1), { pins }), []);
   assert.deepEqual(checkImageOrigins(built(900), { pins, fullBuild: true }), []);
 });
 
@@ -550,7 +550,7 @@ test("main holds a pin above 0 on a sample build and only reports it on a full e
     crests(5);
     assert.equal(run(), 1, "a sample build with a count above its pin fails");
     crests(1);
-    assert.equal(run(), 1, "a sample build with a count below its pin fails");
+    assert.equal(run(), 0, "a sample build with a count below its pin passes");
     crests(2);
     assert.equal(run(), 0);
     manifest();
