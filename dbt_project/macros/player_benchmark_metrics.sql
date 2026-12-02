@@ -2,10 +2,10 @@
   The player metrics the page compares, and the positions each is compared for: a metric for
   goalkeepers on saves, goals against and passing, for outfield players on every metric but those of
   the goal. Midfielders are compared in their season role, DM, CM or AM, or as MID without one. A list of structs to unnest over a row of the metric columns named by `alias`.
-  with_floors applies the shots-on-target floor of the ranking_rules doc block, which only the
-  competition benchmark has.
+  finishing_floor is the shots-on-target floor of the ranking_rules doc block (macro
+  player_attempts_floor), which only the competition benchmark has; without it every player qualifies.
 #}
-{% macro player_benchmark_metrics(alias, with_floors=true) %}
+{% macro player_benchmark_metrics(alias, finishing_floor=none) %}
     [
         struct(
             'saves_per90' as metric_key,
@@ -38,8 +38,8 @@
         ('passes_key_per90', ['DEF', 'DM', 'CM', 'AM', 'MID', 'ATT'], true, {{ alias }}.passes_key_per90, null, null),
         (
             'finishing_efficiency_player_pct', ['DEF', 'DM', 'CM', 'AM', 'MID', 'ATT'],
-            {% if with_floors %}
-                {{ alias }}.shots_on_goal_player >= {{ var('player_min_shots_on_target') }},
+            {% if finishing_floor %}
+                {{ alias }}.shots_on_goal_player >= {{ finishing_floor }},
             {% else %}
                 true,
             {% endif %}

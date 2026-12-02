@@ -2667,7 +2667,7 @@ models:
       board_role).
 
       A 'current' row is a league's latest season with a finished match; the league is in season
-      when that season has at least three finished matches, and a slot is in season when one of
+      when that season has at least one finished match, and a slot is in season when one of
       its leagues is. A 'fallback' row is a league's latest completed season, shown for the
       fallback slot when no slot is in season. The slot and its weight come from the
       home_rotation_slots seed through the competition group of the row's own season.
@@ -2722,7 +2722,7 @@ models:
       - name: finished_matches
         description: "Finished matches of that season, both scores known."
       - name: is_in_season
-        description: "On a 'current' row, whether the season has at least three finished matches; NULL on a 'fallback' row."
+        description: "On a 'current' row, whether the season has at least one finished match; NULL on a 'fallback' row."
       - name: slot_is_in_season
         description: "On a 'current' row, whether at least one league of the slot is in season; NULL on a 'fallback' row."
 

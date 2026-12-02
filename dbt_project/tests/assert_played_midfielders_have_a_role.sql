@@ -1,6 +1,6 @@
 {#
   Every midfielder who played carries DM, CM or AM where a fan meets him: in a comparison pool
-  (player_min_minutes or more in a competition-season) or on a built Player page. The season role
+  (the minutes floor of the ranking_rules in a competition-season) or on a built Player page. The season role
   comes from his matches that season, then his other seasons, then CM as assumed for a played
   midfielder, so a row this returns is a played midfielder that chain left without a role.
   Returns the players without a role.
@@ -8,11 +8,13 @@
 
 with pool_members as (
     select
-        player_sk,
-        season_sk,
+        p.player_sk,
+        p.season_sk,
         'comparison pool' as where_shown
-    from {{ ref('int_player_season_position__metrics') }}
-    where position_group = 'MID' and minutes >= {{ var('player_min_minutes') }}
+    from {{ ref('int_player_season_position__metrics') }} as p
+    left join {{ ref('int_player_season__metrics') }} as t
+        on p.player_sk = t.player_sk and p.season_sk = t.season_sk
+    where p.position_group = 'MID' and p.minutes >= {{ player_minutes_floor('t.team_matches_played') }}
 ),
 
 played_featured as (

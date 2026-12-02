@@ -55,11 +55,11 @@ def facts(markup):
 
 @pytest.mark.parametrize("lang, status, section, lines, others, line_of_facts", [
     ("de", "Spielerprofil", "Im Vergleich zu anderen Spielern",
-     ["Rang unter 4 Stürmern mit mindestens 270 Minuten", "Alle Werte pro 90 Minuten",
+     ["Rang unter 4 Stürmern mit mindestens der Hälfte der Mannschaftsminuten (höchstens 270)", "Alle Werte pro 90 Minuten",
       "Yann &lt;Young&gt;: 1.260 Minuten als Stürmer in 14 Einsätzen"],
      "Andere Stürmer", ["Stürmer", "Home &amp; Town", "Spanien", "Alter 21", "183 cm"]),
     ("en", "Player profile", "Compared with other players",
-     ["Ranked among 4 forwards with at least 270 minutes", "All values per 90 minutes",
+     ["Ranked among 4 forwards with at least half of their team's minutes (270 at most)", "All values per 90 minutes",
       "Yann &lt;Young&gt;: 1,260 minutes as a forward in 14 appearances"],
      "Other forwards", ["Forward", "Home &amp; Town", "Spain", "Age 21", "183 cm"]),
 ])
@@ -100,7 +100,7 @@ def test_a_metric_with_fewer_peers_keeps_the_positions_count_in_the_note():
             row["peer_count"] = 2
             if row["player_sk"] == ME:
                 row["rank_best_first"] = 1
-    assert notes(draw(data))[0] == "Ranked among 4 forwards with at least 270 minutes"
+    assert notes(draw(data))[0] == "Ranked among 4 forwards with at least half of their team's minutes (270 at most)"
 
 
 @pytest.mark.parametrize("value, lang, shown", [
@@ -132,7 +132,7 @@ def test_the_pool_is_the_pages_position(pool, role, word):
     for row in data["peers"]:
         row["position_group"] = served
     assert player.pool_of(data["profile"]) == served
-    assert notes(draw(data, "de"))[0] == f"Rang unter 4 {word} mit mindestens 270 Minuten"
+    assert notes(draw(data, "de"))[0] == f"Rang unter 4 {word} mit mindestens der Hälfte der Mannschaftsminuten (höchstens 270)"
 
 
 def test_another_role_the_mart_holds_for_the_player_stops_the_run():
@@ -225,7 +225,6 @@ REFUSALS = [
     _rows(_first, "appearances", None),
     _rows(_first, "position_player_count", 5),
     _rows(_every, "position_player_count", 2),
-    _rows(_every, "minutes", 269),
     _rows(_every, "appearances", 1),
     lambda data: data.update(competitions=[]),
 ]

@@ -25,16 +25,20 @@ vars:
   raw_schema: raw
   # Who enters a ranking or a benchmark: the ranking_rules doc block in
   # models/docs/metric_rules.md says these in words, and tests/test_ranking_floors.py holds the two
-  # equal and fails on a floor written into a model as a number.
+  # equal and fails on a floor written into a model as a number. A player's floors grow with the
+  # matches his team has played and stop at these values: minutes at 45 a match (macro
+  # player_minutes_floor), each attempts floor at 1 a match (macro player_attempts_floor).
   player_min_minutes: 270
   player_min_shots_on_target: 10
   player_min_shots: 10
   player_min_dribbles: 10
   player_min_duels: 10
   player_min_shots_on_target_faced: 10
-  team_min_matches: 3
+  team_min_matches: 1
+  # The deserved-points line is fitted only from a league season whose every team has played this many.
+  deserved_points_min_matches: 3
   # Home's group rotation: a league is in season once its current season has this many finished matches.
-  home_rotation_min_finished_matches: 3
+  home_rotation_min_finished_matches: 1
   # Derived from docs/competition_registry.yml (status active or in_progress).
   # DO NOT edit by hand — run scripts/sync_dbt_vars.py after updating the registry.
   # scripts/check_registry_var_sync.py (CI) enforces sorted-set equality with the registry.

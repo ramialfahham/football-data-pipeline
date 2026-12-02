@@ -22,7 +22,7 @@ base = post.base
 Refused, need, one, esc = base.Refused, base.need, base.one, base.esc
 
 SHEETS = (*base.SHEETS, "player.css")
-# The ranking floor, the dbt var `player_min_minutes`.
+# The most the ranking floor grows to, the dbt var `player_min_minutes`.
 MIN_MINUTES = 270
 # The player metrics the catalogue flags `is_key_metric`, in its order, with the site's labels.
 # All are higher_better.
@@ -39,7 +39,7 @@ TEXT = {
     "de": {
         "status": "Spielerprofil",
         "section": "Im Vergleich zu anderen Spielern",
-        "ranked": "Rang unter {count} {among} mit mindestens {floor} Minuten",
+        "ranked": "Rang unter {count} {among} mit mindestens der Hälfte der Mannschaftsminuten (höchstens {cap})",
         "per90": "Alle Werte pro 90 Minuten",
         "sample": "{name}: {minutes} Minuten {role} in {appearances} Einsätzen",
         "others": "Andere {others}",
@@ -50,7 +50,7 @@ TEXT = {
     "en": {
         "status": "Player profile",
         "section": "Compared with other players",
-        "ranked": "Ranked among {count} {among} with at least {floor} minutes",
+        "ranked": "Ranked among {count} {among} with at least half of their team's minutes ({cap} at most)",
         "per90": "All values per 90 minutes",
         "sample": "{name}: {minutes} minutes {role} in {appearances} appearances",
         "others": "Other {others}",
@@ -206,7 +206,7 @@ def model(data, lang):
     own = [r for r in peers if r["player_sk"] == player]
     if not own:
         raise Refused(
-            f"peers: the player is not ranked in `{pool}` in this season: under {MIN_MINUTES} minutes "
+            f"peers: the player is not ranked in `{pool}` in this season: under the minutes floor "
             "in the position, or the season's player stats are withheld"
         )
     if any(r.get("page_tab") != "club" for r in own):
@@ -218,8 +218,6 @@ def model(data, lang):
     if entered < ranked:
         raise Refused(f"peers: `position_player_count` is {entered}, but {ranked} players are ranked")
     minutes = agreed(own, "minutes", "the player's rows")
-    if minutes < MIN_MINUTES:
-        raise Refused(f"the player's rows: {minutes} minutes are under the floor of {MIN_MINUTES}")
     appearances = agreed(own, "appearances", "the player's rows")
     if appearances < 2:
         raise Refused("the player's rows: the note has no wording for fewer than 2 appearances")
@@ -297,7 +295,7 @@ def page(m):
         )
     )
     notes = "<br>".join((
-        text["ranked"].format(count=grouped(m["count"], lang), among=among, floor=MIN_MINUTES),
+        text["ranked"].format(count=grouped(m["count"], lang), among=among, cap=MIN_MINUTES),
         text["per90"],
         text["sample"].format(
             name=name, minutes=grouped(m["minutes"], lang), role=role, appearances=m["appearances"]

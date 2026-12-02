@@ -12,7 +12,9 @@
   skipped. league_leader_order is the tie-broken order on the exact value, fewer minutes first.
 
   Who enters a board is the ranking_rules doc block in models/docs/metric_rules.md: a per-90 or
-  percentage board from the minutes floor, a percentage board also from its attempts floor, the
+  percentage board from the minutes floor, a percentage board also from its attempts floor (both
+  grow with the matches the player's team has played, macros player_minutes_floor and
+  player_attempts_floor), the
   pass-accuracy and finishing boards for outfield players, goals against per 90 for goalkeepers.
   A most-first board leaves out a zero. sort_value holds the exact value as FLOAT64.
 
@@ -75,7 +77,7 @@
 
 {% set outfield = "player_position is not null and player_position != 'Goalkeeper'" %}
 {% set keeper = "player_position = 'Goalkeeper'" %}
-{% set min_minutes = 'minutes >= ' ~ var('player_min_minutes') %}
+{% set min_minutes = 'minutes >= ' ~ player_minutes_floor('team_matches_played') %}
 
 {% set scoped_per90_boards = [
     {'key': 'goals_against_per90', 'qualify': keeper},
@@ -84,13 +86,18 @@
 {% set rate_boards = [
     {'key': 'passes_accuracy_player_pct', 'qualify': outfield},
     {'key': 'finishing_efficiency_player_pct',
-     'qualify': outfield ~ ' and shots_on_goal_player >= ' ~ var('player_min_shots_on_target')},
-    {'key': 'shots_on_goal_player_pct', 'qualify': 'shots_player >= ' ~ var('player_min_shots')},
+     'qualify': outfield ~ ' and shots_on_goal_player >= '
+         ~ player_attempts_floor('player_min_shots_on_target', 'team_matches_played')},
+    {'key': 'shots_on_goal_player_pct',
+     'qualify': 'shots_player >= ' ~ player_attempts_floor('player_min_shots', 'team_matches_played')},
     {'key': 'dribbles_success_player_pct',
-     'qualify': 'dribbles_attempts_player >= ' ~ var('player_min_dribbles')},
-    {'key': 'duels_won_player_pct', 'qualify': 'duels_player >= ' ~ var('player_min_duels')},
+     'qualify': 'dribbles_attempts_player >= '
+         ~ player_attempts_floor('player_min_dribbles', 'team_matches_played')},
+    {'key': 'duels_won_player_pct',
+     'qualify': 'duels_player >= ' ~ player_attempts_floor('player_min_duels', 'team_matches_played')},
     {'key': 'saves_player_pct',
-     'qualify': 'shots_on_goal_against_player >= ' ~ var('player_min_shots_on_target_faced')},
+     'qualify': 'shots_on_goal_against_player >= '
+         ~ player_attempts_floor('player_min_shots_on_target_faced', 'team_matches_played')},
     {'key': 'contribution_player_pct', 'qualify': 'true'},
 ] %}
 

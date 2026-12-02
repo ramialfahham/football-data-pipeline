@@ -6,7 +6,8 @@
   the registry, and they cannot silently diverge.
 
   Non-metric columns are excluded: surrogate / foreign keys (*_sk), the coverage counts, the
-  *_sum_season raw intermediates, the playing-time facts (starts / subs / minutes) and the
+  *_sum_season raw intermediates, the playing-time facts (starts / subs / minutes), the team's
+  matches played behind a player's floors (team_matches_played) and the
   midfielder's role (midfield_role / midfield_role_from), which are dimensions, not metrics.
 
   Naming is normalised to the catalogue's metric_id: #500 Stage 2 has renamed the team-season model
@@ -31,7 +32,7 @@
 
 {% set exempt = [
     'team_sk', 'player_sk', 'league_sk', 'season_sk', 'league_code', 'season_api_year',
-    'season_games_played', 'season_matchdays_used', 'stat_coverage_season_games',
+    'season_games_played', 'team_matches_played', 'season_matchdays_used', 'stat_coverage_season_games',
     'player_stat_coverage_season_games', 'games_with_team_stats',
     'games_expecting_team_stats', 'entity_type', 'counts_withheld',
     'starts', 'substitute_appearances', 'minutes', 'last_kickoff_at',

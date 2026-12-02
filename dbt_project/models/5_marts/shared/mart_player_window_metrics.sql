@@ -102,7 +102,7 @@ comparison as (
         false as is_card,
         true as is_comparison
     from tab_windows as t,
-        unnest({{ player_benchmark_metrics('t', with_floors=false) }}) as m
+        unnest({{ player_benchmark_metrics('t') }}) as m
     where t.page_tab = 'club' and t.position_group in unnest(m.position_groups)
 ),
 
@@ -112,7 +112,7 @@ last_season as (
         m.metric_key,
         m.metric_value
     from windows as w,
-        unnest({{ player_benchmark_metrics('w', with_floors=false) }}) as m
+        unnest({{ player_benchmark_metrics('w') }}) as m
     where w.window_type = 'last_season'
 ),
 
