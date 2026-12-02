@@ -112,8 +112,8 @@
 | Standings table wdl head | `.ctab-head .h.wdl` | the standings table's wdl head, in the 11-700-muted text style, never broken | `font-size=11px; font-weight=700; color=muted; one-line; fits` | ruled | the component registry |
 | Standings table wdl | `.ctab .n.wdl` | the standings table's wdl, in the 13-400-muted text style, never broken | `font-size=13px; font-weight=400; color=muted; one-line; fits` | ruled | the component registry |
 | Deserved points table shots head | `.ctab-head .hs` | the deserved points table's shots head, in the 11-700-muted text style | `font-size=11px; font-weight=700; color=muted` | ruled | the component registry |
-| Deserved points head cell | `.ctab.dpt .ctab-head .h` | a head breaks only between words and holds its column; where a word of a head does not fit, the table shows its narrow heads, whose cells keep 4px on the left instead of 8px | `fits` | ruled | the narrow-screen fix |
-| Deserved points table parts | `.dpt, .heads-full` | the deserved points table's other parts: registered, no text of their own |  | ruled | the component registry |
+| Deserved points head cell | `.ctab.dpt .ctab-head .h` | a head holds its metric's full name from the catalogue, breaks only between words, keeps every word inside its column and its right edge on its numbers' right edge | `fits` | ruled | the metric short-name review |
+| Deserved points table parts | `.dpt` | the deserved points table's other parts: registered, no text of their own |  | ruled | the component registry |
 | Trend | `.ctab.yoyt .n.tr` | ▲ in the accent when this season is better, ▼ in the loss red when worse, "–" when the shown values are equal; empty when either season has no value | `font-size=13px` | ruled | the Team page review |
 | Last-season table parts | `.yoy-list` | the last-season table's other parts: registered, no text of their own |  | ruled | the component registry |
 | Fact row label | `.frow .fl` | label, 15px ink regular | `font-size=15px; color=ink; font-weight=400` | ruled | #129 the fact row; the design standard |

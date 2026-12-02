@@ -7,8 +7,8 @@
 // a match row with a tag fits when its names keep their column beside the tag, each longest word
 // inside its own space; a list of a player's matches fits when every row, laid out in its one-line
 // form, keeps each of its parts on one line, and so does a list of a team's results or of the two
-// teams' meetings. A Deserved points table shows its full heads while each head's longest word holds
-// its column, its narrow heads otherwise. The match header's names have three sizes: they take the first at which each team
+// teams' meetings. A Deserved points table first sizes its number tracks for both forms, each head
+// wrapping between words over its numbers. The match header's names have three sizes: they take the first at which each team
 // holds its name, its longest word with the chevron inside its space. A card block has three forms: it takes the first of one row and three across where every card
 // holds its number and its longest word.
 
@@ -134,18 +134,113 @@ function start() {
       });
     },
   };
-  // A Deserved points table shows its full heads while each head's longest word holds its column.
-  const fitHeads = (block) => {
-    block.classList.add("heads-full");
-    const heads = [...block.querySelectorAll(":scope > .ctab-head > .h:not(.rk, .nmh)")].filter(shown);
-    block.classList.toggle("heads-full", fitsOneLine(heads.map((h) => {
-      const s = getComputedStyle(h);
-      return { need: longestWord(h.innerText, wordWidth(h)), room: h.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) };
-    })));
+  // A Deserved points table's tracks, for its two forms. A head holds its metric's full name, breaks
+  // only between words and keeps every word inside its column, its right edge on its numbers'.
+  // One-line rows: rank 2rem, each number track as wide as its head needs on one line
+  // where all four fit beside the longest club name, else on two name lines, or its widest number.
+  // Narrow rows: rank 1.5rem and all four tracks across. The heads take the fewest
+  // lines that let the four fit; then, while they still fit, the head with the most name lines
+  // widens by a line at a time. Each track adds its column's left padding in its form.
+  // How many lines words take, wrapped between words at a width, each line measured whole.
+  const wrapped = (words, measure, width) => {
+    let count = 0;
+    let line = "";
+    for (const word of words) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && measure(next) > width) {
+        count += 1;
+        line = word;
+      } else line = next;
+    }
+    return count + (line ? 1 : 0);
   };
+  // The narrowest text width at which a head holds: `nameLines` name lines and one line for its
+  // second line, or `total` lines in all; never narrower than its longest word.
+  const headNeed = (head, { nameLines, total }) => {
+    const sub = head.querySelector(".hs");
+    const name = [...head.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join(" ");
+    const parts = [[name, wordWidth(head)], [sub ? sub.textContent : "", sub ? wordWidth(sub) : wordWidth(head)]]
+      .map(([text, measure]) => ({ words: text.trim().split(/\s+/).filter(Boolean), measure }));
+    const runs = parts.flatMap(({ words, measure }) => words.flatMap((_, i) =>
+      words.slice(i).map((__, j) => measure(words.slice(i, i + j + 1).join(" ")))));
+    const longest = Math.max(...parts.flatMap(({ words, measure }) => words.map(measure)));
+    const holds = (w) => {
+      const [n, s] = parts.map(({ words, measure }) => wrapped(words, measure, w));
+      return total ? n + s <= total : n <= nameLines && s <= 1;
+    };
+    const width = runs.filter((w) => w >= longest).sort((a, b) => a - b).find(holds) ?? Math.max(...runs);
+    return Math.ceil((width + 0.05) * 10) / 10;
+  };
+  const sizeDeserved = (block) => {
+    const width = block.clientWidth;
+    const heads = [...block.querySelectorAll(":scope > .ctab-head > .h:not(.rk, .nmh)")];
+    const rows = [...block.querySelectorAll(":scope > .ctab-row")];
+    if (!heads.length || !rows.length) return null;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const padsIn = (form) => {
+      const before = block.className;
+      block.classList.remove("fit-one", "fit-two");
+      block.classList.add(form);
+      const pads = heads.map((h) => parseFloat(getComputedStyle(h).paddingLeft));
+      block.className = before;
+      return pads;
+    };
+    const padOne = padsIn("fit-one");
+    const padTwo = padsIn("fit-two");
+    const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+    const px = (xs) => xs.map((x) => `${x}px`).join(" ");
+    const numbers = heads.map((_, i) => Math.ceil(Math.max(...rows.map((r) => {
+      const cell = r.querySelectorAll(".n")[i];
+      return cell ? wordWidth(cell)(cell.textContent.trim()) : 0;
+    }))));
+    const nameNeed = Math.max(...rows.map((r) => {
+      const tm = r.querySelector(".tm");
+      const nm = tm.querySelector(".nm");
+      const crest = tm.querySelector(".crest");
+      return (crest ? crest.getBoundingClientRect().width + parseFloat(getComputedStyle(tm).columnGap) : 0)
+        + wordWidth(nm)(nm.textContent.trim());
+    }));
+    const one = heads.map((h, i) => Math.max(headNeed(h, { nameLines: 1 }), numbers[i]) + padOne[i]);
+    const two = heads.map((h, i) => Math.max(headNeed(h, { nameLines: 2 }), numbers[i]) + padOne[i]);
+    const colsOne = `2rem minmax(0, 1fr) ${px(width >= 2 * rem + nameNeed + sum(one) ? one : two)}`;
+    const memo = new Map();
+    const at = (i, total) => {
+      const k = `${i}:${total}`;
+      if (!memo.has(k)) memo.set(k, Math.max(headNeed(heads[i], { total }), numbers[i]) + padTwo[i]);
+      return memo.get(k);
+    };
+    const room = width - 1.5 * rem;
+    let tracks = null;
+    let count = 2;
+    for (let prev = ""; count <= 12; count += 1) {
+      tracks = heads.map((_, i) => at(i, count));
+      if (sum(tracks) <= room || tracks.join() === prev) break;
+      prev = tracks.join();
+    }
+    count = Math.min(count, 12);
+    const subs = heads.map((h) => (h.querySelector(".hs") ? 1 : 0));
+    const taken = heads.map(() => count);
+    for (let moved = true; moved;) {
+      moved = false;
+      const order = heads.map((_, i) => i).filter((i) => taken[i] - subs[i] > 1)
+        .sort((a, b) => taken[b] - subs[b] - (taken[a] - subs[a]) || a - b);
+      for (const i of order) {
+        const wider = tracks.slice();
+        wider[i] = Math.max(tracks[i], at(i, taken[i] - 1));
+        if (sum(wider) <= room) {
+          tracks = wider;
+          taken[i] -= 1;
+          moved = true;
+          break;
+        }
+      }
+    }
+    return { one: colsOne, two: `1.5rem minmax(0, 1fr) ${px(tracks)}` };
+  };
+  const setCols = (block, cols) => block.style.setProperty("--cols", cols);
   const fit = (block, kind) => {
     if (!shown(block)) return;
-    if (kind === "table" && block.classList.contains("dpt")) fitHeads(block);
+    const tracks = kind === "table" && block.classList.contains("dpt") ? sizeDeserved(block) : null;
     if (kind === "names") {
       for (const form of ["fit-one", "fit-two"]) {
         block.classList.remove("fit-one", "fit-two");
@@ -172,11 +267,13 @@ function start() {
     }
     block.classList.remove("fit-two");
     block.classList.add("fit-one");
+    if (tracks) setCols(block, tracks.one);
     const rows = measures[kind](block);
     if (!rows.length) return;
     const one = fitsOneLine(rows);
     block.classList.toggle("fit-one", one);
     block.classList.toggle("fit-two", !one);
+    if (tracks) setCols(block, one ? tracks.one : tracks.two);
   };
   const blocks = [
     ...[...document.querySelectorAll(".header-in")].map((b) => [b, "header"]),

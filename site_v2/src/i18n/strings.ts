@@ -335,8 +335,6 @@ const EN: Dict = {
   compNextTag: "Next",
   compTopMatch: "Top match",
   compSecDeserved: "{deservedName} table",
-  compDeservedShotsHeadNarrow: "{shotsName} margin",
-  compDeservedGapHeadNarrow: "{pointsName} minus {deservedName}",
   compDeservedExplainer: "{deservedName} are the points a team's {sotdName} usually earns; a team with fewer is better than the table says.",
   compSecTeamRankings: "Team rankings",
   compSecPlayerRankings: "Player rankings",
@@ -460,6 +458,7 @@ const EN: Dict = {
   goalDifference: "Goal difference",
   goalDifferenceShort: "GD",
   points: "Points",
+  pointsShort: "Pts",
   pointsOne: "point",
   pointsMany: "points",
   played: "Played",
@@ -789,8 +788,6 @@ const DE: Dict = {
   compNextTag: "Nächster",
   compTopMatch: "Topspiel",
   compSecDeserved: "Tabelle nach verdienten Punkten",
-  compDeservedShotsHeadNarrow: "{sotdName}",
-  compDeservedGapHeadNarrow: "{pointsName} minus {deservedLowercase}",
   compDeservedExplainer: "{deservedName} sind die Punkte, die eine Mannschaft mit ihrer {sotdName} in der Regel holt; eine Mannschaft mit weniger ist besser, als es die Tabelle zeigt.",
   compSecTeamRankings: "Mannschafts-Ranglisten",
   compSecPlayerRankings: "Spieler-Ranglisten",
@@ -914,6 +911,7 @@ const DE: Dict = {
   goalDifference: "Tordifferenz",
   goalDifferenceShort: "Diff.",
   points: "Punkte",
+  pointsShort: "Pkt.",
   pointsOne: "Punkt",
   pointsMany: "Punkte",
   played: "Spiele",
@@ -1249,8 +1247,6 @@ const FI: Dict = {
   compNextTag: "Seuraava",
   compTopMatch: "Huippuottelu",
   compSecDeserved: "Ansaittujen pisteiden taulukko",
-  compDeservedShotsHeadNarrow: "Vetoero maalia kohti",
-  compDeservedGapHeadNarrow: "{pointsName} miinus {deservedName}",
   compDeservedExplainer: "{deservedName} ovat pisteet, jotka joukkueen {sotdName} yleensä tuo; joukkue, jolla on vähemmän, on parempi kuin sarjataulukko kertoo.",
   compSecTeamRankings: "Joukkuerankingit",
   compSecPlayerRankings: "Pelaajarankingit",
@@ -1374,6 +1370,7 @@ const FI: Dict = {
   goalDifference: "Maaliero",
   goalDifferenceShort: "ME",
   points: "Pisteet",
+  pointsShort: "P",
   pointsOne: "piste",
   pointsMany: "pistettä",
   played: "Ottelut",
@@ -1636,6 +1633,12 @@ const PER_90 = new Set([
 // Deliberately no `METRIC_TERMS` / `PER_90` export: the tests text-parse this file, as
 // every other checker here does, so nothing imports them. Add an export when something actually does.
 
+// A metric's short name: the term of an established short form fans read without a key. A metric
+// not listed takes its full name.
+const SHORT_TERMS: Record<string, string> = {
+  "metrics.points_won.label": "pointsShort",
+};
+
 /**
  * Display name for a metric, by its catalogue `label_i18n_key`.
  *
@@ -1647,6 +1650,13 @@ export function metricLabel(lang: Lang, labelKey: string): string {
   const term = METRIC_TERMS[labelKey];
   if (!term) return "";
   return PER_90.has(labelKey) ? `${t(lang, term)} ${t(lang, "per90")}` : t(lang, term);
+}
+
+/** A metric's short name, by its catalogue `label_i18n_key`: its full name unless SHORT_TERMS
+ *  lists an established short form. */
+export function metricShortLabel(lang: Lang, labelKey: string): string {
+  const term = SHORT_TERMS[labelKey];
+  return term ? t(lang, term) : metricLabel(lang, labelKey);
 }
 
 /** A metric's name inside a sentence: a small first letter in English and Finnish; German nouns
