@@ -153,8 +153,8 @@ its glossary entry). No new player-level targets invented.
 | State | Trigger | Render |
 |---|---|---|
 | Normal | — | grouped rows above |
-| Below the minutes floor | player has no mart rows for the season (mart filters `minutes >= 270` in the position) | no bars; "Not enough minutes this season to rank {player} against peers" |
-| Metric not eligible / below its floor | no row for that `metric_key` (position eligibility, or finishing with `shots_on_goal_player < 10`) | that row omitted (not a zero bar) |
+| Below the minutes floor | player has no mart rows for the season (the mart admits a player from half of his team's minutes so far, 270 at most, in the position) | no bars; "Not enough minutes this season to rank {player} against peers" |
+| Metric not eligible / below its floor | no row for that `metric_key` (position eligibility, or finishing under its shots-on-target floor: 1 per team match, 10 at most) | that row omitted (not a zero bar) |
 | Thin peer group | small `peer_count` | render, but the sample line states `peer_count` plainly (honest small-N) |
 | Multi-position | several `position_group` sets | position selector; **default = the position with the most `minutes`** (a display selection, not a derived fact) |
 | No value | `metric_value` null | row omitted |
