@@ -268,10 +268,9 @@ components:
     parts:
       table: {class: dpt}
       shots-head: {class: hs, selector: ".ctab-head .hs", text: 11-700-muted, breaks: between words}
-      head-cell: {class: h, selector: ".ctab.dpt .ctab-head .h", element: Deserved points head cell, rule: "a head breaks only between words and holds its column; where a word of a head does not fit, the table shows its narrow heads, whose cells keep 4px on the left instead of 8px", measured: fits, ruled-on: the narrow-screen fix}
-      heads-full: {class: heads-full}
-    wide: the table of deserved points
-    narrow: {below: fits, form: "the shots head reads Shots on target margin per match (EN) or Vetoero maalia kohti ottelua kohden (FI), the gap head Points minus deserved points (EN), Punkte minus verdiente Punkte (DE) or Pisteet miinus ansaitut pisteet (FI); the other heads and the German shots head stay"}
+      head-cell: {class: h, selector: ".ctab.dpt .ctab-head .h", element: Deserved points head cell, rule: "a head holds its metric's full name from the catalogue, breaks only between words, keeps every word inside its column and its right edge on its numbers' right edge", measured: fits, ruled-on: the metric short-name review}
+    wide: the table of deserved points, one line per club; each number column as wide as its head needs on 1 line, or on 2 where 1 does not fit, or its widest number
+    narrow: {below: fits, form: "the table's narrow rows (table-row.narrow-row, fit-two), rank 1.5rem: the head keeps # and the club cell, a row takes rank, crest and name on its first line and all four numbers across on its second, each under its own head from the right. The heads take the fewest lines that let the four fit, and while they still fit the head with the most name lines widens first; at the narrowest a number column is as wide as its head's longest word or its widest number, so a head may wrap past 2 lines. The first number column needs no left gap: the rank cell's own padding keeps # clear of it; the other number columns keep 4px on the left"}
     short-forms: [position]
   last-season:
     name: Last-season table
