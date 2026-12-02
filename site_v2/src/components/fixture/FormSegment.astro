@@ -24,7 +24,7 @@ const isResult = (r: string): r is "W" | "D" | "L" => r === "W" || r === "D" || 
 const results = (side: Side): ("W" | "D" | "L")[] =>
   side.form?.window_type === "prev_season"
     ? []
-    : (side.form_window ?? []).map((m) => m.result ?? "").filter(isResult);
+    : (side.form_window ?? []).map((m) => m.result_after_shootout ?? m.result ?? "").filter(isResult);
 const prev = [home, away].some((s) => s.form?.window_type === "prev_season");
 const intro = prev ? t(lang, "formIntroPrev", { competition: compName }) : t(lang, "formIntro");
 const shown = Boolean(home.form || away.form);

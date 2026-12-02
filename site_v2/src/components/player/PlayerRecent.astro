@@ -37,8 +37,9 @@ const line = (m: PlayerMatch): Part[] => [
         const list = part.map((m) => (
           <ResultRow
             lang={lang}
-            result={m.result}
-            score={`${m.goals_for}–${m.goals_against}`}
+            result={m.result_after_shootout ?? m.result}
+            score={m.shootout_for != null && m.shootout_against != null ? `${m.shootout_for}–${m.shootout_against}` : `${m.goals_for}–${m.goals_against}`}
+            beforeShootout={m.shootout_for != null && m.shootout_against != null ? [m.goals_for as number, m.goals_against as number] : null}
             clubs={[{ name: m.opponent_name, crest: m.opponent_logo_url }]}
             homeAway={m.home_away}
             facts={[competitionInfo(m.played_league_code ?? "").name || null, m.played_kickoff_datetime ? { text: formatShortDate(m.played_kickoff_datetime, lang), ko: m.played_kickoff_datetime, kof: "shortDate" } : formatShortDate(m.played_kickoff_datetime, lang)]}

@@ -719,6 +719,9 @@ def _player_recent_row(row: dict) -> dict:
         "goals_for": row.get("goals_for"),
         "goals_against": row.get("goals_against"),
         "result": row.get("result"),
+        "shootout_for": row.get("shootout_for"),
+        "shootout_against": row.get("shootout_against"),
+        "result_after_shootout": row.get("result_after_shootout"),
         "opponent_name": row.get("opponent_name"),
         "opponent_logo_url": row.get("opponent_logo_url"),
         "minutes": row.get("minutes_played"),
@@ -1300,6 +1303,7 @@ _PLAYER_PROFILE_COLUMNS = (
 _PLAYER_MATCH_COLUMNS = (
     "player_sk, fixture_sk, page_tab, league_code, kickoff_datetime, is_home, "
     "team_goals_for as goals_for, team_goals_against as goals_against, result, opponent_name, "
+    "shootout_for, shootout_against, result_after_shootout, "
     "opponent_logo_url, minutes_played, goals_total, goals_assists, ball_actions_player, "
     "match_involvement"
 )

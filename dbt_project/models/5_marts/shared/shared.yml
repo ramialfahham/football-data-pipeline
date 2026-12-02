@@ -604,6 +604,15 @@ models:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [player_sk, fixture_sk]
     columns:
+      - name: shootout_for
+        description: "{{ doc('shootout_for') }} Here, the player's team's."
+      - name: shootout_against
+        description: "{{ doc('shootout_against') }} Here, the player's team's opponent's."
+      - name: result_after_shootout
+        description: "{{ doc('result_after_shootout') }} Here, from the player's team's side."
+        tests:
+          - accepted_values:
+              values: ["W", "D", "L"]
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
         tests:

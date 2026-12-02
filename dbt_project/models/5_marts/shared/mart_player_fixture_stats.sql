@@ -75,6 +75,16 @@ fixtures as (
     where status_short in ('FT', 'AET', 'PEN')
 ),
 
+team_sides as (
+    select
+        fixture_sk,
+        team_sk,
+        shootout_for,
+        shootout_against,
+        result_after_shootout
+    from {{ ref('fct_fixture_team_stats') }}
+),
+
 competition_tabs as (
     select
         leagues.league_code,
@@ -161,6 +171,9 @@ select
     t.team_logo_url,
     opp.team_name as opponent_name,
     opp.team_logo_url as opponent_logo_url,
+    ts.shootout_for,
+    ts.shootout_against,
+    ts.result_after_shootout,
     p.player_name,
     p.player_photo_url,
     a.has_stat_line,
@@ -226,6 +239,8 @@ select
 from appearances as a
 inner join fixtures as f
     on a.fixture_sk = f.fixture_sk
+left join team_sides as ts
+    on a.fixture_sk = ts.fixture_sk and a.team_sk = ts.team_sk
 left join competition_tabs as ct
     on f.league_code = ct.league_code
 left join page_windows as pw

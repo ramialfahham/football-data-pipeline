@@ -69,7 +69,7 @@ const units = (player?.parts ?? []).map(({ value, term }) => ({
     {goal ? (
       detail && <span class="rmeta">{detail}</span>
     ) : player ? (
-      <span class="rmeta"><span class="rm-c facts-line">{ha && <span class="rha">{ha}</span>}{shown.map((f) => (typeof f === "string" ? <span>{f}</span> : <span data-ko={f!.ko} data-kof={f!.kof}>{f!.text}</span>))}</span>{(player.onBench || player.parts.length > 0) && (
+      <span class="rmeta"><span class="rm-c facts-line">{ha && <span class="rha">{ha}</span>}{beforeShootout && <span class="rpen"><span class="nb"><b class="num">{beforeShootout[0]}</b>–<b class="num">{beforeShootout[1]}</b></span></span>}{shown.map((f) => (typeof f === "string" ? <span>{f}</span> : <span data-ko={f!.ko} data-kof={f!.kof}>{f!.text}</span>))}</span>{(player.onBench || player.parts.length > 0) && (
         <span class="rm-p facts-line">
           {player.onBench
             ? <span class="nb">{t(lang, "playerOnBench")}</span>
