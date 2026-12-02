@@ -820,6 +820,19 @@ models:
             or (
                 goals_home is null and goals_away is null and shootout_home is null
                 and shootout_away is null and winner_team_sk is null
+                and halftime_home is null and halftime_away is null and fulltime_home is null
+                and fulltime_away is null and extratime_home is null and extratime_away is null
+            )
+      - dbt_utils.expression_is_true:
+          name: fct_fixture_score_stages_add_up_to_the_goals
+          expression: >
+            (halftime_home is null and halftime_away is null and fulltime_home is null
+                and fulltime_away is null and extratime_home is null and extratime_away is null)
+            or (
+                halftime_home <= fulltime_home
+                and halftime_away <= fulltime_away
+                and fulltime_home + coalesce(extratime_home, 0) = goals_home
+                and fulltime_away + coalesce(extratime_away, 0) = goals_away
             )
     columns:
       - name: fixture_sk
@@ -936,6 +949,18 @@ models:
         description: "{{ doc('shootout_home') }}"
       - name: shootout_away
         description: "{{ doc('shootout_away') }}"
+      - name: halftime_home
+        description: "{{ doc('halftime_score') }} Here, the home side's."
+      - name: halftime_away
+        description: "{{ doc('halftime_score') }} Here, the away side's."
+      - name: fulltime_home
+        description: "{{ doc('fulltime_score') }} Here, the home side's."
+      - name: fulltime_away
+        description: "{{ doc('fulltime_score') }} Here, the away side's."
+      - name: extratime_home
+        description: "{{ doc('extratime_score') }} Here, the home side's."
+      - name: extratime_away
+        description: "{{ doc('extratime_score') }} Here, the away side's."
       - name: winner_team_sk
         description: "{{ doc('winner_team') }}"
         tests:
@@ -1140,6 +1165,18 @@ models:
         tests:
           - accepted_values:
               values: ["W", "D", "L"]
+      - name: shootout_for
+        description: "{{ doc('shootout_for') }}"
+      - name: shootout_against
+        description: "{{ doc('shootout_against') }}"
+      - name: result_after_shootout
+        description: "{{ doc('result_after_shootout') }}"
+        tests:
+          - accepted_values:
+              values: ["W", "D", "L"]
+          - dbt_utils.expression_is_true:
+              expression: "is not distinct from if(shootout_for is null, result, if(shootout_for > shootout_against, 'W', 'L'))"
+              name: team_fixture_chip_result_differs_only_on_a_shootout
       - name: is_table_shootout_win
         description: "{{ doc('is_table_shootout_win') }}"
         tests:

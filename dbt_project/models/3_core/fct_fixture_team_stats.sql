@@ -36,8 +36,11 @@ sides as (
         away_team_api_id as opponent_team_api_id,
         goals_home as goals_for,
         goals_away as goals_against,
+        shootout_home as shootout_for,
+        shootout_away as shootout_against,
         awarded_to_team_sk,
         winner_team_sk,
+        is_shootout,
         is_table_shootout
     from fixtures
     union all
@@ -55,8 +58,11 @@ sides as (
         home_team_api_id as opponent_team_api_id,
         goals_away as goals_for,
         goals_home as goals_against,
+        shootout_away as shootout_for,
+        shootout_home as shootout_against,
         awarded_to_team_sk,
         winner_team_sk,
+        is_shootout,
         is_table_shootout
     from fixtures
 ),
@@ -87,6 +93,16 @@ select
         when s.goals_for < s.goals_against then 'L'
         else 'D'
     end as result,
+    s.shootout_for,
+    s.shootout_against,
+    case
+        when s.goals_for is null or s.goals_against is null then null
+        when s.awarded_to_team_sk is not null then if(s.awarded_to_team_sk = s.team_sk, 'W', 'L')
+        when s.is_shootout then if(s.winner_team_sk = s.team_sk, 'W', 'L')
+        when s.goals_for > s.goals_against then 'W'
+        when s.goals_for < s.goals_against then 'L'
+        else 'D'
+    end as result_after_shootout,
     coalesce(s.is_table_shootout and s.winner_team_sk = s.team_sk, false) as is_table_shootout_win,
     coalesce(own.has_stat_line, false) as has_stat_line,
     {%- for column in stat_columns %}

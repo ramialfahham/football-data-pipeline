@@ -24,9 +24,14 @@ const intro = h2h ? h2h.intro?.[lang] : t(lang, "h2hNone");
 const names = competitions as Record<string, { name?: string }>;
 const rows = meetings.map((m) => {
   const homeFirst = m.home_away === "home";
+  const goals: [number, number] = homeFirst ? [m.goals_for as number, m.goals_against as number] : [m.goals_against as number, m.goals_for as number];
+  const shootout = m.shootout_for != null && m.shootout_against != null
+    ? (homeFirst ? `${m.shootout_for}–${m.shootout_against}` : `${m.shootout_against}–${m.shootout_for}`)
+    : null;
   return {
     clubs: homeFirst ? [home, away] : [away, home],
-    score: homeFirst ? `${m.goals_for}–${m.goals_against}` : `${m.goals_against}–${m.goals_for}`,
+    score: shootout ?? `${goals[0]}–${goals[1]}`,
+    beforeShootout: shootout ? goals : null,
     comp: names[m.league_code ?? ""]?.name,
     date: m.kickoff_datetime ? { text: formatDayYear(m.kickoff_datetime, lang), ko: m.kickoff_datetime, kof: "dayYear" } : formatDayYear(m.kickoff_datetime, lang),
     fixture: m.fixture_api_id,
@@ -43,6 +48,7 @@ const rows = meetings.map((m) => {
         lang={lang}
         kind="meeting"
         score={r.score}
+        beforeShootout={r.beforeShootout}
         clubs={r.clubs.map((c) => ({ name: c.name, crest: c.crest }))}
         facts={[r.comp || null, r.date]}
         fixture={r.fixture}

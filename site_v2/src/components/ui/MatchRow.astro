@@ -2,7 +2,9 @@
 // THE match row, one implementation for every list of matches: both sides stacked with their
 // crests; on an unplayed row the kick-off with its zone in the right-hand column, on a played row
 // the score at the end of each side and no kick-off column (a finished match's start time is not
-// information). The winner by weight, never by hue. The Top match tag sits before the kick-off on
+// information). A match decided on penalties shows the shoot-out there, and under it the score
+// before the shoot-out with the score after 90 minutes and at half-time in brackets, and the
+// penalties marker under the shoot-out. The winner by weight, never by hue. The Top match tag sits before the kick-off on
 // the one flagged row of the next round, the row otherwise unchanged. A match that is not played and
 // will not be as scheduled, or whose result is not in, shows its status tag in the kick-off column,
 // or on the row tag's own line above the home team where the names would lose their space.
@@ -43,8 +45,12 @@ const state = played ? null : fx.unplayed_state ?? null;
 const linked = Boolean(competitionSlug && fx.slug) && builtFixtures().has(fx.fixture_id);
 const href = linked ? localeHref(lang, `${competitionSlug}/${word(lang, "matches")}/${fx.slug}/`) : undefined;
 const Row = linked ? "a" : "div";
-const homeWins = played && (fx.goals_home as number) > (fx.goals_away as number);
-const awayWins = played && (fx.goals_away as number) > (fx.goals_home as number);
+const shootout = played && fx.shootout_home != null && fx.shootout_away != null;
+const homeWins = shootout ? fx.winner_team_id === fx.home.team_id : played && (fx.goals_home as number) > (fx.goals_away as number);
+const awayWins = shootout ? fx.winner_team_id === fx.away.team_id : played && (fx.goals_away as number) > (fx.goals_home as number);
+const stages = fx.fulltime_home != null && fx.fulltime_away != null && fx.halftime_home != null && fx.halftime_away != null
+  ? ` (${fx.fulltime_home}–${fx.fulltime_away}, ${fx.halftime_home}–${fx.halftime_away})`
+  : "";
 const timed = fx.status !== "TBD" && Boolean(fx.kickoff);
 const time = fx.status === "TBD" ? t(lang, "timeOpenShort") : formatTime(clock.at, lang);
 const zone = timed
@@ -59,13 +65,19 @@ const zone = timed
     <span class="side">
       <Crest name={fx.home.name} crest={fx.home.crest} size="xs" />
       <span class="nm">{fx.home.name}</span>
-      {played && <span class:list={["g", "num", { winner: homeWins }]}>{fx.goals_home}</span>}
+      {played && <span class:list={["g", "num", { winner: homeWins }]}>{shootout ? fx.shootout_home : fx.goals_home}</span>}
     </span>
     <span class="side">
       <Crest name={fx.away.name} crest={fx.away.crest} size="xs" />
       <span class="nm">{fx.away.name}</span>
-      {played && <span class:list={["g", "num", { winner: awayWins }]}>{fx.goals_away}</span>}
+      {played && <span class:list={["g", "num", { winner: awayWins }]}>{shootout ? fx.shootout_away : fx.goals_away}</span>}
     </span>
+    {shootout && (
+      <span class="resline">
+        <span class="nb"><b class="num">{fx.goals_home}</b>–<b class="num">{fx.goals_away}</b>{stages}</span>
+        <span class="pk">{t(lang, "playedAfterPenaltiesShort")}</span>
+      </span>
+    )}
   </span>
   {!played && !state && (nextMatch || topMatch) && <span class="topmatch">{t(lang, nextMatch ? "compNextTagMatch" : "compTopMatch")}</span>}
   {state && <StatusTag lang={lang} state={state} />}

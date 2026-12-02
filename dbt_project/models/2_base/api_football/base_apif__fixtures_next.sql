@@ -74,6 +74,12 @@ cleaned as (
         f.goals_away as provider_goals_away,
         f.shootout_home as provider_shootout_home,
         f.shootout_away as provider_shootout_away,
+        f.halftime_home,
+        f.halftime_away,
+        f.fulltime_home,
+        f.fulltime_away,
+        f.extratime_home,
+        f.extratime_away,
         f.status_short as provider_status_short,
         c.source as result_correction_source,
         f.venue_id,
@@ -127,7 +133,16 @@ checked as (
             or (shootout_home is null) != (shootout_away is null)
             or (status_short = 'PEN' and (shootout_home is null or shootout_home = shootout_away)),
             false
-        ) as result_needs_research
+        ) as result_needs_research,
+        -- The provider's half-time, full-time and extra-time scores stand only where they add up to
+        -- the goals, so a corrected result never carries the provider's stages.
+        coalesce(
+            halftime_home <= fulltime_home
+            and halftime_away <= fulltime_away
+            and fulltime_home + coalesce(extratime_home, 0) = goals_home
+            and fulltime_away + coalesce(extratime_away, 0) = goals_away,
+            false
+        ) as score_stages_add_up
     from cleaned
 )
 
@@ -135,7 +150,11 @@ checked as (
 -- Finished means the provider closed the match, a withheld result included; whether a scoreline
 -- stands is a question of the goals columns.
 select
-    * except (goals_home, goals_away, shootout_home, shootout_away, winner_team_id, result_needs_research),
+    * except (
+        goals_home, goals_away, shootout_home, shootout_away, winner_team_id, result_needs_research,
+        halftime_home, halftime_away, fulltime_home, fulltime_away, extratime_home, extratime_away,
+        score_stages_add_up
+    ),
     result_needs_research,
     coalesce(status_short in ('FT', 'AET', 'PEN', 'AWD', 'WO'), false) as is_finished,
     coalesce(status_short in ('FT', 'AET', 'PEN'), false) as is_played,
@@ -146,5 +165,11 @@ select
     if(result_needs_research, null, goals_away) as goals_away,
     if(result_needs_research, null, shootout_home) as shootout_home,
     if(result_needs_research, null, shootout_away) as shootout_away,
-    if(result_needs_research, null, winner_team_id) as winner_team_id
+    if(result_needs_research, null, winner_team_id) as winner_team_id,
+    if(result_needs_research or not score_stages_add_up, null, halftime_home) as halftime_home,
+    if(result_needs_research or not score_stages_add_up, null, halftime_away) as halftime_away,
+    if(result_needs_research or not score_stages_add_up, null, fulltime_home) as fulltime_home,
+    if(result_needs_research or not score_stages_add_up, null, fulltime_away) as fulltime_away,
+    if(result_needs_research or not score_stages_add_up, null, extratime_home) as extratime_home,
+    if(result_needs_research or not score_stages_add_up, null, extratime_away) as extratime_away
 from checked

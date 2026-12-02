@@ -469,6 +469,12 @@ a.cnm .nm { text-decoration: none; }
    weight, never by hue — green stays "better value", red stays the Loss pill. */
 .fxrow .side .g { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
 .fxrow .side .g.winner { color: var(--ink); font-weight: 700; }
+/* A match decided on penalties: the score before the shoot-out under the sides, at the names' edge,
+   and the penalties marker under the shoot-out. */
+.fxrow .resline { display: flex; gap: 8px; font-size: 13px; color: var(--muted); }
+.fxrow .resline::before { content: ""; padding-left: 24px; }
+.fxrow .resline b { color: var(--muted); font-weight: 700; }
+.fxrow .resline .pk { margin-left: auto; }
 /* The tag: Next on the picker's title, Top match on the flagged row before the kick-off, a match's
    status where its kick-off would stand. One style. */
 .nexttag, .fxrow .topmatch, .stag {
@@ -1015,6 +1021,10 @@ a.comp-row:focus-visible { outline-offset: -2px; }
 .resrow:not(.meet):not(.scorer) .rscore { align-self: start; line-height: 24px; }
 .resrow .ropp { grid-area: opp; font-size: 15px; white-space: normal; overflow: visible; text-overflow: clip; }
 .resrow .rmeta { grid-area: meta; text-align: left; --facts-justify: flex-start; white-space: normal; }
+/* A shoot-out's penalties marker under its score; the score before it among the facts. */
+.resrow .pk { grid-column: 1 / 3; grid-row: 2; justify-self: end; color: var(--muted); }
+.resrow.meet .pk { grid-column: 1; }
+.resrow .rpen b { color: var(--muted); font-weight: 700; }
 /* Home or away sits after the name on one line and opens the second line on two.
    Before fitBlocks marks a list, the width decides. */
 .resrow .ropp > .ha { display: none; }

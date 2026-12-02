@@ -48,12 +48,19 @@ teams as (
 
 legs as (
     select
-        team_sk,
-        fixture_sk,
-        goals,
-        goals_against,
-        result
-    from {{ ref('int_legs__team_match') }}
+        l.team_sk,
+        l.fixture_sk,
+        l.goals,
+        l.goals_against,
+        l.result,
+        ts.shootout_for,
+        ts.shootout_against,
+        ts.result_after_shootout
+    from {{ ref('int_legs__team_match') }} as l
+    inner join {{ ref('fct_fixture_team_stats') }} as ts
+        on
+            l.fixture_sk = ts.fixture_sk
+            and l.team_sk = ts.team_sk
 ),
 
 -- each fixture as two team-perspective rows (home side, away side)
@@ -105,6 +112,9 @@ joined as (
         l.goals as goals_for,
         l.goals_against,
         l.result,
+        l.shootout_for,
+        l.shootout_against,
+        l.result_after_shootout,
         -- has_result = a tested result leg exists (int_legs requires FT/AET/PEN with
         -- non-null scores). This — not raw status — is the honest "show in recent
         -- results" population; a finished fixture with null scores has no leg.
@@ -138,6 +148,9 @@ select
     goals_for,
     goals_against,
     result,
+    shootout_for,
+    shootout_against,
+    result_after_shootout,
     has_result,
     is_upcoming,
     -- selection ranks: the eligibility flag is IN partition by, so each rank is dense

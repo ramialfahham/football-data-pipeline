@@ -297,6 +297,7 @@ def _featured_season_row(rows: list[dict]) -> dict:
 _TEAM_FIXTURE_FIELDS = (
     "opponent_name", "opponent_logo_url", "is_home", "kickoff_datetime", "kickoff_local",
     "kickoff_zone_label", "round_name", "goals_for", "goals_against", "result", "status_short",
+    "shootout_for", "shootout_against", "result_after_shootout",
 )
 
 
@@ -1972,7 +1973,8 @@ def fetch_player_index(client) -> dict:
 _COMPETITION_FIXTURE_COLUMNS = (
     "fixture_sk, league_code, season_api_year, round_name, round_label_i18n_key, round_number, round_letter, round_order, round_sequence, "
     "fixture_order, kickoff_datetime, kickoff_local, kickoff_zone_label, status_short, unplayed_state, "
-    "is_played, goals_home, goals_away, "
+    "is_played, goals_home, goals_away, shootout_home, shootout_away, winner_team_sk, "
+    "halftime_home, halftime_away, fulltime_home, fulltime_away, "
     "home_team_sk, home_team_name, home_team_slug, home_team_logo_url, "
     "away_team_sk, away_team_name, away_team_slug, away_team_logo_url, "
     "fixture_slug, is_next_round, is_match_that_matters"
@@ -2001,6 +2003,13 @@ def _competition_fixture(r: dict) -> dict:
         "is_played": bool(r.get("is_played")),
         "goals_home": r.get("goals_home"),
         "goals_away": r.get("goals_away"),
+        "shootout_home": r.get("shootout_home"),
+        "shootout_away": r.get("shootout_away"),
+        "winner_team_id": int(r["winner_team_sk"]) if r.get("winner_team_sk") is not None else None,
+        "halftime_home": r.get("halftime_home"),
+        "halftime_away": r.get("halftime_away"),
+        "fulltime_home": r.get("fulltime_home"),
+        "fulltime_away": r.get("fulltime_away"),
         "home": {"team_id": int(r["home_team_sk"]), "name": r.get("home_team_name"),
                  "slug": r.get("home_team_slug"), "crest": r.get("home_team_logo_url")},
         "away": {"team_id": int(r["away_team_sk"]), "name": r.get("away_team_name"),

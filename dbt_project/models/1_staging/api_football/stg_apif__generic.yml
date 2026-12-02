@@ -56,6 +56,18 @@ models:
         description: "{{ doc('shootout_home') }} Read from $.score.penalty.home."
       - name: shootout_away
         description: "{{ doc('shootout_away') }} Read from $.score.penalty.away."
+      - name: halftime_home
+        description: "The provider's home goals, read from $.score.halftime.home."
+      - name: halftime_away
+        description: "The provider's away goals, read from $.score.halftime.away."
+      - name: fulltime_home
+        description: "The provider's home goals, read from $.score.fulltime.home."
+      - name: fulltime_away
+        description: "The provider's away goals, read from $.score.fulltime.away."
+      - name: extratime_home
+        description: "The provider's home goals, read from $.score.extratime.home."
+      - name: extratime_away
+        description: "The provider's away goals, read from $.score.extratime.away."
       - name: raw_ingested_at
         description: "{{ doc('raw_ingested_at') }}"
       - name: api_errors_json

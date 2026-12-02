@@ -527,6 +527,15 @@ models:
         tests:
           - accepted_values:
               values: ["W", "D", "L"]
+      - name: shootout_for
+        description: "{{ doc('shootout_for') }}"
+      - name: shootout_against
+        description: "{{ doc('shootout_against') }}"
+      - name: result_after_shootout
+        description: "{{ doc('result_after_shootout') }}"
+        tests:
+          - accepted_values:
+              values: ["W", "D", "L"]
       - name: opponent_team_sk
         description: "{{ doc('opponent_team_sk') }}"
         tests:
@@ -2107,6 +2116,10 @@ models:
         description: "{{ doc('league_code') }} Here it is the competition that one past meeting was played in, inside the recent_meetings array."
       - name: recent_meetings.result
         description: "This team's result (W, D or L) in that one past meeting, inside the recent_meetings array."
+      - name: recent_meetings.shootout_for
+        description: "{{ doc('shootout_for') }} Here it is that one past meeting's, inside the recent_meetings array."
+      - name: recent_meetings.shootout_against
+        description: "{{ doc('shootout_against') }} Here it is that one past meeting's, inside the recent_meetings array."
       - name: pair_key
         description: "Order-independent identity for this pair of teams: the lower team_sk and the higher team_sk joined with a hyphen, so both directed rows of a pairing (team to opponent, opponent to team) share the same value."
       - name: is_canonical
@@ -2871,6 +2884,18 @@ models:
         description: "{{ doc('shootout_home') }}"
       - name: shootout_away
         description: "{{ doc('shootout_away') }}"
+      - name: halftime_home
+        description: "{{ doc('halftime_score') }} Here, the home side's."
+      - name: halftime_away
+        description: "{{ doc('halftime_score') }} Here, the away side's."
+      - name: fulltime_home
+        description: "{{ doc('fulltime_score') }} Here, the home side's."
+      - name: fulltime_away
+        description: "{{ doc('fulltime_score') }} Here, the away side's."
+      - name: extratime_home
+        description: "{{ doc('extratime_score') }} Here, the home side's."
+      - name: extratime_away
+        description: "{{ doc('extratime_score') }} Here, the away side's."
       - name: winner_team_sk
         description: "{{ doc('winner_team') }}"
         tests:
@@ -3142,6 +3167,15 @@ models:
               field: team_sk
       - name: result
         description: "{{ doc('result') }} NULL for a fixture that is not a finished result."
+        tests:
+          - accepted_values:
+              values: ["W", "D", "L"]
+      - name: shootout_for
+        description: "{{ doc('shootout_for') }}"
+      - name: shootout_against
+        description: "{{ doc('shootout_against') }}"
+      - name: result_after_shootout
+        description: "{{ doc('result_after_shootout') }} NULL for a fixture that is not a finished result."
         tests:
           - accepted_values:
               values: ["W", "D", "L"]

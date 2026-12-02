@@ -73,13 +73,20 @@ def test_the_checked_model_flags_a_stopped_score_with_the_rule():
 def test_the_checked_model_withholds_the_result_of_a_stopped_score():
     sql = render_model("base_apif__fixtures_checked")
     assert sql.endswith(
-        "select * except (goals_home, goals_away, shootout_home, shootout_away, winner_team_id, result_needs_research), "
+        "select * except ( goals_home, goals_away, shootout_home, shootout_away, winner_team_id, result_needs_research, "
+        "halftime_home, halftime_away, fulltime_home, fulltime_away, extratime_home, extratime_away ), "
         "result_needs_research or score_stops_at_90 as result_needs_research, "
         "if(score_stops_at_90, null, goals_home) as goals_home, "
         "if(score_stops_at_90, null, goals_away) as goals_away, "
         "if(score_stops_at_90, null, shootout_home) as shootout_home, "
         "if(score_stops_at_90, null, shootout_away) as shootout_away, "
-        "if(score_stops_at_90, null, winner_team_id) as winner_team_id from checked"
+        "if(score_stops_at_90, null, winner_team_id) as winner_team_id, "
+        "if(score_stops_at_90, null, halftime_home) as halftime_home, "
+        "if(score_stops_at_90, null, halftime_away) as halftime_away, "
+        "if(score_stops_at_90, null, fulltime_home) as fulltime_home, "
+        "if(score_stops_at_90, null, fulltime_away) as fulltime_away, "
+        "if(score_stops_at_90, null, extratime_home) as extratime_home, "
+        "if(score_stops_at_90, null, extratime_away) as extratime_away from checked"
     )
 
 

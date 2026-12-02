@@ -326,6 +326,44 @@ result is withheld.
 {% enddocs %}
 
 
+{% docs halftime_score %}
+The side's goals at half-time. NULL where the match is not played, its result is withheld, or the
+provider's half-time, full-time and extra-time scores do not add up to its goals.
+{% enddocs %}
+
+
+{% docs fulltime_score %}
+The side's goals after 90 minutes. NULL where the match is not played, its result is withheld, or
+the provider's half-time, full-time and extra-time scores do not add up to its goals.
+{% enddocs %}
+
+
+{% docs extratime_score %}
+The side's goals scored in extra time alone, not the score after it. NULL where no extra time was
+played or the provider gives none, where the result is withheld, or where the provider's half-time,
+full-time and extra-time scores do not add up to its goals.
+{% enddocs %}
+
+
+{% docs shootout_for %}
+This team's goals in the penalty shoot-out. NULL where the match had no shoot-out or its result is
+withheld.
+{% enddocs %}
+
+
+{% docs shootout_against %}
+The opponent's goals in the penalty shoot-out. NULL where the match had no shoot-out or its result
+is withheld.
+{% enddocs %}
+
+
+{% docs result_after_shootout %}
+The match's W/D/L chip from this team's side: result, except that a match decided on penalties is
+W for the side that went through and L for the other. Every count of wins, draws, losses and points
+reads result, never this column.
+{% enddocs %}
+
+
 {% docs winner_team %}
 The team that won the match or went through. On an awarded result it is the awarded team, and on
 a match settled on penalties the shoot-out's winner. Otherwise it is the side with more goals.

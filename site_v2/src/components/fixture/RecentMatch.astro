@@ -15,12 +15,14 @@ interface Props {
 }
 const { match, lang, competitionSlot } = Astro.props;
 const comp = (competitions as Record<string, { name?: string }>)[match.played_league_code ?? ""]?.name;
+const shootout = match.shootout_for != null && match.shootout_against != null;
 ---
 
 <ResultRow
   lang={lang}
-  result={match.result}
-  score={`${match.goals_for}–${match.goals_against}`}
+  result={match.result_after_shootout ?? match.result}
+  score={shootout ? `${match.shootout_for}–${match.shootout_against}` : `${match.goals_for}–${match.goals_against}`}
+  beforeShootout={shootout ? [match.goals_for as number, match.goals_against as number] : null}
   clubs={[{ name: match.opponent_name, crest: match.opponent_logo_url }]}
   homeAway={match.home_away}
   facts={[comp || null, match.played_kickoff_datetime ? { text: formatShortDate(match.played_kickoff_datetime, lang), ko: match.played_kickoff_datetime, kof: "shortDate" } : formatShortDate(match.played_kickoff_datetime, lang)]}
