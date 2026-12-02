@@ -39,6 +39,16 @@ opponents as (
     from {{ ref('dim_team') }}
 ),
 
+team_fixture_sides as (
+    select
+        fixture_sk,
+        team_sk,
+        shootout_for,
+        shootout_against,
+        result_after_shootout
+    from {{ ref('fct_fixture_team_stats') }}
+),
+
 team_stat_coverage as (
     select
         fixture_sk,
@@ -71,6 +81,9 @@ select
     wl.goals as goals_for,
     wl.goals_against,
     wl.result,
+    tfs.shootout_for,
+    tfs.shootout_against,
+    tfs.result_after_shootout,
     wl.opponent_team_sk,
     opp.team_name as opponent_name,
     opp.team_logo_url as opponent_logo_url,
@@ -82,6 +95,10 @@ left join fixtures as f
     on wl.upcoming_fixture_sk = f.fixture_sk
 left join opponents as opp
     on wl.opponent_team_sk = opp.team_sk
+left join team_fixture_sides as tfs
+    on
+        wl.leg_fixture_sk = tfs.fixture_sk
+        and wl.team_sk = tfs.team_sk
 left join team_stat_coverage as tc
     on
         wl.leg_fixture_sk = tc.fixture_sk

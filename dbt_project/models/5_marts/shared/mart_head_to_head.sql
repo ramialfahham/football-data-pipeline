@@ -29,17 +29,23 @@
 
 with legs as (
     select
-        team_sk,
-        opponent_team_sk,
-        fixture_sk,
-        league_code,
-        kickoff_datetime,
-        home_away,
-        goals as goals_for,
-        goals_against,
-        result
-    from {{ ref('int_legs__team_match') }}
-    where opponent_team_sk is not null
+        l.team_sk,
+        l.opponent_team_sk,
+        l.fixture_sk,
+        l.league_code,
+        l.kickoff_datetime,
+        l.home_away,
+        l.goals as goals_for,
+        l.goals_against,
+        l.result,
+        ts.shootout_for,
+        ts.shootout_against
+    from {{ ref('int_legs__team_match') }} as l
+    inner join {{ ref('fct_fixture_team_stats') }} as ts
+        on
+            l.fixture_sk = ts.fixture_sk
+            and l.team_sk = ts.team_sk
+    where l.opponent_team_sk is not null
 ),
 
 ranked as (
@@ -53,6 +59,8 @@ ranked as (
         goals_for,
         goals_against,
         result,
+        shootout_for,
+        shootout_against,
         row_number() over (
             partition by team_sk, opponent_team_sk
             order by kickoff_datetime desc, fixture_sk desc
@@ -95,7 +103,9 @@ agg as (
                 home_away,
                 goals_for,
                 goals_against,
-                result
+                result,
+                shootout_for,
+                shootout_against
             )
             order by recency_rank
             limit 10

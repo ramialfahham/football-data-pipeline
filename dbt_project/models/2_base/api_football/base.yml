@@ -235,6 +235,18 @@ models:
         description: "The provider's home shoot-out goals; differs from shootout_home only where the official result was corrected or the result is withheld."
       - name: provider_shootout_away
         description: "The provider's away shoot-out goals; differs from shootout_away only where the official result was corrected or the result is withheld."
+      - name: halftime_home
+        description: "{{ doc('halftime_score') }} Here, the home side's."
+      - name: halftime_away
+        description: "{{ doc('halftime_score') }} Here, the away side's."
+      - name: fulltime_home
+        description: "{{ doc('fulltime_score') }} Here, the home side's."
+      - name: fulltime_away
+        description: "{{ doc('fulltime_score') }} Here, the away side's."
+      - name: extratime_home
+        description: "{{ doc('extratime_score') }} Here, the home side's."
+      - name: extratime_away
+        description: "{{ doc('extratime_score') }} Here, the away side's."
       - name: winner_team_id
         description: "{{ doc('winner_team') }} Here, the team id as home_team_id and away_team_id carry it."
       - name: award_kind

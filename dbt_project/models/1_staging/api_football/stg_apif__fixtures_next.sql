@@ -49,6 +49,12 @@ select
     safe_cast(json_value(match_json, '$.goals.away') as int64) as goals_away,
     safe_cast(json_value(match_json, '$.score.penalty.home') as int64) as shootout_home,
     safe_cast(json_value(match_json, '$.score.penalty.away') as int64) as shootout_away,
+    safe_cast(json_value(match_json, '$.score.halftime.home') as int64) as halftime_home,
+    safe_cast(json_value(match_json, '$.score.halftime.away') as int64) as halftime_away,
+    safe_cast(json_value(match_json, '$.score.fulltime.home') as int64) as fulltime_home,
+    safe_cast(json_value(match_json, '$.score.fulltime.away') as int64) as fulltime_away,
+    safe_cast(json_value(match_json, '$.score.extratime.home') as int64) as extratime_home,
+    safe_cast(json_value(match_json, '$.score.extratime.away') as int64) as extratime_away,
     json_value(match_json, '$.fixture.venue.id') as venue_id,
     {{ decode_html_entities("json_value(match_json, '$.fixture.venue.name')") }} as venue_name,
     {{ decode_html_entities("json_value(match_json, '$.fixture.venue.city')") }} as venue_city

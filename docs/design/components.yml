@@ -201,10 +201,12 @@ components:
       score: {class: winner, selector: ".fxrow .side .g.winner", text: 15-700-ink, element: Match row score, rule: "a played row is the row plus the score; the winner by weight, never hue", measured: "font-weight=700; color=ink", ruled-on: "#50; #129 Matchdays"}
       sides: {class: sides}
       played: {class: played}
+      shootout-line: {class: resline, selector: ".fxrow .resline", text: 13-400-muted, element: Match row shoot-out line, rule: "a match decided on penalties shows the shoot-out where the score stands, the side that went through by weight. Under the sides, at the names' edge, the score before the shoot-out, its numbers bold, with the score after 90 minutes and at half-time in brackets where the data holds them, as one unit; the penalties marker under the shoot-out, flush with its right edge", measured: "font-size=13px; color=muted", ruled-on: "#178"}
+      penalties-marker: {class: pk, selector: ".fxrow .resline .pk", text: 13-400-muted, breaks: never}
     wide: "home side | kick-off or score | away side"
     narrow: {below: fits, form: "a row's tag on its own line above the home team"}
     never-split: ["15:30", TBC]
-    short-forms: [timeOpen]
+    short-forms: [timeOpen, playedAfterPenalties]
   table:
     name: Table
     file: [site_v2/src/components/competition/StandingsTable.astro, site_v2/src/components/competition/DeservedTable.astro, site_v2/src/components/competition/RankingBoard.astro, site_v2/src/components/team/TeamDeserved.astro, site_v2/src/components/ui/LastSeasonTable.astro]
@@ -371,15 +373,17 @@ components:
       home-away-line: {class: rha, selector: ".resrow .rha", text: 13-400-muted, breaks: never, element: Result row home or away line, rule: "home or away opening the second line in the two-line form, 13px muted, never split", measured: "font-size=13px; color=muted", ruled-on: the phone review}
       scorer: {class: scorer}
       meeting-dash: {class: meet-dash}
+      penalties-marker: {class: pk, selector: ".resrow .pk", text: 13-400-muted, breaks: never, element: Result row penalties marker, rule: "a match decided on penalties shows the shoot-out as its score, from the row's side or in the match's order on a meeting, and the penalties marker under it, flush with the score's right edge", measured: "font-size=13px; color=muted; one-line", ruled-on: "#178"}
+      before-shootout: {class: rpen, selector: ".resrow .rpen", text: 13-400-muted, breaks: never, element: Result row score before the shoot-out, rule: "the score before the shoot-out, its numbers bold, the first fact after home or away, one unit", measured: "font-size=13px; color=muted; one-line", ruled-on: "#178"}
     wide: "chip / score / opponent / competition / date on one line where every row of its list fits; the row links to the match page"
     narrow: {below: w420, form: "a goal row in two lines below 420px; a result or meeting row in its narrow form where its list does not fit; below 420px an 8px column gap"}
-    short-forms: [minutes]
+    short-forms: [minutes, playedAfterPenalties]
   chip:
     name: Result chip
     file: site_v2/src/components/ui/ResultChip.astro
     used-on: [match page, Team page, Player page]
     parts:
-      chip: {class: pill, selector: ".resrow .pill", text: 11-700-pill-ink-caps, element: Result chip, rule: "one match's W, D or L from a team's side, in the page's language, on the result colour. It is 11px bold with 4px corners and one fixed width, the same chip in every list", measured: "font-size=11px; font-weight=700; color=pill-ink", ruled-on: "the match page review; the design standard"}
+      chip: {class: pill, selector: ".resrow .pill", text: 11-700-pill-ink-caps, element: Result chip, rule: "one match's W, D or L from a team's side, in the page's language, on the result colour; a match decided on penalties is W for the side that went through and L for the other. It is 11px bold with 4px corners and one fixed width, the same chip in every list", measured: "font-size=11px; font-weight=700; color=pill-ink", ruled-on: "the match page review; the design standard"}
       count-chip: {class: pill, selector: ".cchip .pill", text: 11-700-pill-ink-caps, breaks: never}
     wide: "W, D or L on the result colour"
     short-forms: [wins, draws, losses]

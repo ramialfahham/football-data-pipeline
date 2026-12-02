@@ -1091,7 +1091,8 @@ def test_the_team_schedule_lists_every_match_ahead_and_every_result_of_the_featu
         "opponent_logo_url": "x", "is_home": True, "kickoff_datetime": "2026-11-04 20:00:00+00:00",
         "kickoff_local": "2026-11-04 20:00:00", "kickoff_zone_label": "CET",
         "round_name": "R", "goals_for": None, "goals_against": None, "result": None,
-        "status_short": "NS"}
+        "status_short": "NS", "shootout_for": None, "shootout_against": None,
+        "result_after_shootout": None}
     assert shape_team_payload(_mark_featured(rows))["schedule"] == {"upcoming": [], "results": []}
 
 

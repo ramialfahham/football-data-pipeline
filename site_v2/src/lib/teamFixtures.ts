@@ -59,6 +59,9 @@ export function asResultMatch(fx: TeamScheduleFixture, recency: number): FormMat
     goals_for: fx.goals_for,
     goals_against: fx.goals_against,
     result: fx.result,
+    shootout_for: fx.shootout_for,
+    shootout_against: fx.shootout_against,
+    result_after_shootout: fx.result_after_shootout,
     opponent_name: fx.opponent_name,
     opponent_logo_url: fx.opponent_logo_url,
   };

@@ -1,6 +1,8 @@
 ---
 // THE result row, in its four forms. A result: chip / score from the row's side / opponent (crest,
-// name, home or away) / competition and date. A meeting: the result row without its chip, the two
+// name, home or away) / competition and date. A match decided on penalties shows the shoot-out as
+// its score with the penalties marker under it, and the score before the shoot-out opens the facts
+// after home or away. A meeting: the result row without its chip, the two
 // sides in the match's order. A goal: the score after it, the scorer with the crest of the side it
 // counts for, the minute with the assist, own goal or penalty on the second line; a scorer is a goal
 // without minutes, so without a score. A player's row adds the player's own line under the
@@ -24,6 +26,8 @@ interface Props {
   kind?: "result" | "meeting" | "goal" | "scorer";
   result?: string | null;
   score?: string | null;
+  /** The score before the shoot-out, in the score's order, where `score` is a shoot-out. */
+  beforeShootout?: [number, number] | null;
   clubs: Club[];
   homeAway?: string | null;
   /** A date fact carries its UTC kick-off, so the browser prints it in the fan's time zone. */
@@ -35,7 +39,7 @@ interface Props {
   /** The competition filter's mark. */
   competitionSlot?: number;
 }
-const { lang, kind = "result", result, score, clubs, homeAway, facts = [], detail, player, fixture, competitionSlot } = Astro.props;
+const { lang, kind = "result", result, score, beforeShootout, clubs, homeAway, facts = [], detail, player, fixture, competitionSlot } = Astro.props;
 const chip = kind === "result" && (result === "W" || result === "D" || result === "L") ? result : null;
 const ha = kind !== "result" ? "" : homeAway === "home" ? t(lang, "home") : homeAway === "away" ? t(lang, "away") : "";
 const goal = kind === "goal" || kind === "scorer";
@@ -57,6 +61,7 @@ const units = (player?.parts ?? []).map(({ value, term }) => ({
   <div class:list={["resrow", ...forms]}>
     {chip && <ResultChip lang={lang} result={chip} />}
     {score != null && <span class="rscore">{score}</span>}
+    {beforeShootout && <span class="pk">{t(lang, "playedAfterPenaltiesShort")}</span>}
     <span class="ropp">
       {clubs.map((c, i) => <>{i > 0 && <span class="meet-dash"> – </span>}<span class="club"><Crest name={c.name} crest={c.crest} size="xs" /><span class="cn">{c.text ?? c.name}</span></span></>)}
       {ha && <span class="ha">{ha}</span>}
@@ -64,7 +69,7 @@ const units = (player?.parts ?? []).map(({ value, term }) => ({
     {goal ? (
       detail && <span class="rmeta">{detail}</span>
     ) : player ? (
-      <span class="rmeta"><span class="rm-c facts-line">{ha && <span class="rha">{ha}</span>}{shown.map((f) => (typeof f === "string" ? <span>{f}</span> : <span data-ko={f!.ko} data-kof={f!.kof}>{f!.text}</span>))}</span>{(player.onBench || player.parts.length > 0) && (
+      <span class="rmeta"><span class="rm-c facts-line">{ha && <span class="rha">{ha}</span>}{beforeShootout && <span class="rpen"><span class="nb"><b class="num">{beforeShootout[0]}</b>–<b class="num">{beforeShootout[1]}</b></span></span>}{shown.map((f) => (typeof f === "string" ? <span>{f}</span> : <span data-ko={f!.ko} data-kof={f!.kof}>{f!.text}</span>))}</span>{(player.onBench || player.parts.length > 0) && (
         <span class="rm-p facts-line">
           {player.onBench
             ? <span class="nb">{t(lang, "playerOnBench")}</span>
@@ -72,7 +77,7 @@ const units = (player?.parts ?? []).map(({ value, term }) => ({
         </span>
       )}</span>
     ) : (
-      <span class="rmeta facts-line">{ha && <span class="rha">{ha}</span>}{shown.map((f) => (typeof f === "string" ? <span>{f}</span> : <span data-ko={f!.ko} data-kof={f!.kof}>{f!.text}</span>))}</span>
+      <span class="rmeta facts-line">{ha && <span class="rha">{ha}</span>}{beforeShootout && <span class="rpen"><span class="nb"><b class="num">{beforeShootout[0]}</b>–<b class="num">{beforeShootout[1]}</b></span></span>}{shown.map((f) => (typeof f === "string" ? <span>{f}</span> : <span data-ko={f!.ko} data-kof={f!.kof}>{f!.text}</span>))}</span>
     )}
   </div>
 </ListRow>

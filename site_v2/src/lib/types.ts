@@ -53,6 +53,10 @@ export interface FormMatch {
   goals_for?: number | null;
   goals_against?: number | null;
   result?: string | null;
+  shootout_for?: number | null;
+  shootout_against?: number | null;
+  /** The chip: result, except that a match decided on penalties is W for the side that went through. */
+  result_after_shootout?: string | null;
   opponent_name?: string | null;
   opponent_logo_url?: string | null;
   has_team_stats?: boolean | null;
@@ -105,6 +109,8 @@ export interface RecentMeeting {
   goals_for?: number | null;
   goals_against?: number | null;
   result?: string | null;
+  shootout_for?: number | null;
+  shootout_against?: number | null;
 }
 
 export interface HeadToHead {
@@ -271,6 +277,9 @@ export interface TeamFixture {
   goals_against?: number | null;
   result?: string | null;      // "W" | "D" | "L" | null (upcoming)
   status_short?: string | null;
+  shootout_for?: number | null;
+  shootout_against?: number | null;
+  result_after_shootout?: string | null;
 }
 
 /** One match of a team's schedule: a scheduled match (with the mart's per-competition
@@ -763,6 +772,14 @@ export interface CompetitionFixture {
   is_played: boolean;
   goals_home: number | null;
   goals_away: number | null;
+  shootout_home?: number | null;
+  shootout_away?: number | null;
+  winner_team_id?: number | null;
+  /** The score after 90 minutes and at half-time; null where the provider's stages do not add up to the goals. */
+  fulltime_home?: number | null;
+  fulltime_away?: number | null;
+  halftime_home?: number | null;
+  halftime_away?: number | null;
   home: TeamRef;
   away: TeamRef;
   is_match_that_matters: boolean;
