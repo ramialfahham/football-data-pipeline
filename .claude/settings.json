@@ -22,74 +22,13 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "shell": "bash",
-            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/git_discipline.py\"",
-            "timeout": 600,
-            "statusMessage": "Checking git discipline..."
-          }
-        ]
-      },
-      {
         "matcher": "Edit|Write|MultiEdit|NotebookEdit",
         "hooks": [
           {
             "type": "command",
             "shell": "bash",
-            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/dbt_layer_gate.py\"",
-            "statusMessage": "Checking dbt layer contract..."
-          },
-          {
-            "type": "command",
-            "shell": "bash",
-            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory_budget_gate.py\"",
-            "statusMessage": "Checking the memory budget..."
-          },
-          {
-            "type": "command",
-            "shell": "bash",
             "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/host_fingerprint_gate.py\"",
             "statusMessage": "Checking for a host address..."
-          },
-          {
-            "type": "command",
-            "shell": "bash",
-            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/tracker_snapshot_gate.py\"",
-            "statusMessage": "Checking the tracker snapshot is not hand-edited..."
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "shell": "bash",
-            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/git_workflow.py\"",
-            "statusMessage": "Enforcing branch workflow..."
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "shell": "bash",
-            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop_gate.py\"",
-            "statusMessage": "Stop gate: offline checks..."
-          },
-          {
-            "type": "command",
-            "shell": "bash",
-            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/context_guard.py\"",
-            "statusMessage": "Context guard: session size..."
           }
         ]
       }

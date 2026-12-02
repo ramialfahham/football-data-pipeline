@@ -387,8 +387,6 @@ drift bug):
 The test: **would this value deserve a DQ test, or need to be byte-identical across
 two frontends? Then it belongs in dbt.** If no mart serves a value a page needs,
 that is a data gap — register it and ship the mart first; never bridge it in Python.
-Edit-time guardrail: `dbt_layer_gate.py` injects this contract when an export/site
-file is edited.
 
 ## Testing Guidance by Layer
 

@@ -1,19 +1,15 @@
 {
-  "_doc": [
-    "JSON not YAML so the stdlib-only hooks can parse it."
-  ],
   "always": [],
-
-  "agent_merge_paths": [
-    "dbt_project/seeds/fixture_card_corrections.csv",
-    "dbt_project/seeds/fixture_goal_corrections.csv",
-    "dbt_project/seeds/fixture_result_corrections.csv",
-    ".claude/task/*/*"
-  ],
-  "agent_merge_except": [],
   "paths": {
-    "dbt_project/**": ["analytics-engineer-reviewer"],
-    "dbt_project/seeds/metric_catalogue.csv": ["analytics-engineer-reviewer", "football-analytics-expert-reviewer"],
-    "site_v2/src/**": ["bi-analyst-reviewer"]
+    "dbt_project/**": [
+      "analytics-engineer-reviewer"
+    ],
+    "dbt_project/seeds/metric_catalogue.csv": [
+      "analytics-engineer-reviewer",
+      "football-analytics-expert-reviewer"
+    ],
+    "site_v2/src/**": [
+      "bi-analyst-reviewer"
+    ]
   }
 }
