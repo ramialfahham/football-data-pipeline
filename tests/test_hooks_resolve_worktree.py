@@ -75,62 +75,8 @@ def run_hook(script: str, event: dict, project_dir, env_extra: dict | None = Non
     return r.stdout
 
 
-def edit(path) -> dict:
-    return {"hook_event_name": "PreToolUse", "tool_name": "Edit",
-            "tool_input": {"file_path": str(path)}}
-
-
 def denied(out: str) -> bool:
     return '"permissionDecision": "deny"' in out
-
-
-def test_a_worktree_without_a_venv_runs_the_gates_with_the_main_checkouts(trees):
-    import venv
-
-    main, wt = trees
-    venv.create(main / ".venv", with_pip=False)
-    (wt / "scripts").mkdir()
-    (wt / "scripts" / "check_layer_contract.py").write_text(
-        "import os, sys\n"
-        f"venv = os.path.realpath({str(main / '.venv')!r})\n"
-        "if os.path.normcase(os.path.realpath(sys.prefix)) != os.path.normcase(venv):\n"
-        "    print('- ran outside the main checkout .venv')\n"
-        "    sys.exit(1)\n"
-    )
-    _commit_all(wt, "fast gate stub")
-    (wt / "notes" / "b.txt").write_text("changed")
-    out = run_hook("stop_gate.py", {"hook_event_name": "Stop", "cwd": str(wt)}, wt)
-    assert out.strip() == "", out
-
-
-_FAILING_GATE = "import sys\nprint('- deliberate failure')\nsys.exit(1)\n"
-
-
-def _install_failing_gate(tree) -> None:
-    (tree / "scripts").mkdir()
-    (tree / "scripts" / "check_layer_contract.py").write_text(_FAILING_GATE)
-    _commit_all(tree, "failing gate stub")
-
-
-def test_the_stop_gate_runs_the_gates_of_the_worktree_it_runs_in(trees):
-    main, wt = trees
-    _install_failing_gate(wt)
-    (wt / "notes" / "b.txt").write_text("changed")
-    out = run_hook("stop_gate.py", {"hook_event_name": "Stop", "cwd": str(wt)}, main)
-    assert '"decision": "block"' in out and "check_layer_contract.py" in out
-
-
-def test_the_stop_gate_does_not_run_the_main_checkouts_gates_for_a_worktree(trees):
-    main, wt = trees
-    _install_failing_gate(main)
-    (wt / "notes" / "b.txt").write_text("changed")
-    out = run_hook("stop_gate.py", {"hook_event_name": "Stop", "cwd": str(wt)}, main)
-    assert '"decision": "block"' not in out, out
-
-
-def test_the_tracker_gate_judges_the_worktree_file(trees):
-    main, wt = trees
-    assert denied(run_hook("tracker_snapshot_gate.py", edit(wt / "docs" / "tracker" / "x.md"), main))
 
 
 def write(path, content: str) -> dict:

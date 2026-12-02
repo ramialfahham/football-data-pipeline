@@ -153,8 +153,7 @@ This is a personal project, and its central constraint is scaling across many co
 ## Development guardrails (AI-assisted)
 
 This project is built largely with an AI coding agent, under guardrails that treat its changes like an
-untrusted contributor's: [docs/agent_guardrails.md](docs/agent_guardrails.md) and
-[docs/working_agreement.md](docs/working_agreement.md).
+untrusted contributor's: [CLAUDE.md](CLAUDE.md).
 
 ## Secrets
 

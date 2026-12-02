@@ -100,16 +100,15 @@ Each linked role has a brief in [`roles/`](roles/). A role is live only when som
 
 | Role | Responsibility | Wakes on |
 |------|----------------|----------|
-| CPO | Product, copy, naming, cost, anything permanent. Merges. | every decision class in `working_agreement.md` §10 |
-| [CTO / Tech Strategist](roles/cto.md) | Authority only: new mechanisms, dependencies, guard invariants, recurring cost, secrets. Owns no territory and reviews no implementation. | a property of the change. **54 rows**: the 14 guard paths, the dependency manifests, the lint rulesets, and the gate, gate input, CI, deploy, prod-write and ingestion rows |
-| [Platform and Reliability](roles/platform_reliability.md) | The machinery: scripts, tests, hooks, CI, dependency pinning, the site build and hosting. | `scripts/**`, `tests/**`, `*requirements*.txt`, 13 of the 14 guard paths, the gate, CI, deploy and prod-write rows, the site build + hosting config |
+| CPO | Product, copy, naming, cost, anything permanent. Merges. | every decision class in `CLAUDE.md` "Decision rights" |
+| [CTO / Tech Strategist](roles/cto.md) | Authority only: new mechanisms, dependencies, guard invariants, recurring cost, secrets. Owns no territory and reviews no implementation. | nothing: brief only, no agent |
+| [Platform and Reliability](roles/platform_reliability.md) | The machinery: scripts, tests, hooks, CI, dependency pinning, the site build and hosting. | nothing: brief only, no agent |
 | [Analytics Engineer](roles/analytics_engineer.md) | dbt models, data quality, layer architecture | `dbt_project/**`, `scripts/export_*.py`, the competition registry, the research skill's site table |
-| [Data Engineer](roles/data_engineer.md) | Ingestion, BigQuery, pipeline reliability | `ingestion/*.py`, the competition registry |
+| [Data Engineer](roles/data_engineer.md) | Ingestion, BigQuery, pipeline reliability | nothing: brief only, no agent |
 | [Football Analytics Expert](roles/football_analytics_expert.md) | Which metrics matter in football and why: domain truth | `metric_catalogue.csv` |
 | [Data Scientist](roles/data_scientist.md) | Prediction models: training data specification, model choice, evaluation, the public track record | nothing: brief only, no agent |
 | [BI Analyst](roles/bi_analyst.md) | What to show fans and how to frame it: does the page tell a truth a fan can read | all of `site_v2/src/**`, `docs/design/components.yml`, `design-mocks/*.py`, the design standards the mock checks read |
-| Scope Auditor | The CPO's proxy: diff versus contract, §10 classes, secrets, undeclared thresholds | nothing: brief and agent exist, no routing row; CI checks the diff against `scope_paths` |
-| [SEO Expert](roles/seo_expert.md) | Findability: URLs, metadata, structured data, the internal link graph | nothing: brief and agent exist, no routing row; not commissioned |
+| [SEO Expert](roles/seo_expert.md) | Findability: URLs, metadata, structured data, the internal link graph | nothing: brief only, no agent |
 | [UI Expert](roles/ui_expert.md) | Design, UX, frontend implementation | nothing: brief only, no agent |
 | [Growth Expert](roles/growth_expert.md) | Stickiness, engagement, sharing, retention | nothing: advisor, consulted at contract time |
 | [CFO / Financial Advisor](roles/cfo.md) | Cost tracking, revenue modeling, stage-gate investment | nothing: advisor; the cost tripwire lives on the CTO |
@@ -121,6 +120,6 @@ Each linked role has a brief in [`roles/`](roles/). A role is live only when som
 
 | Function | Mechanism |
 |----------|-----------|
-| Quality Assurance | A gate-required evidence artifact. `git_discipline._acceptance_gate` refuses a commit to `site_v2/src/` until each acceptance criterion has evidence. |
-| Editorial and Localisation | `scripts/check_copy_gate.py`, a mechanical check of user-visible strings. It runs in CI and in the Stop hook. Wording stays the CPO's. |
+| Quality Assurance | One independent review round that reports correctness gaps only (`CLAUDE.md`). |
+| Editorial and Localisation | `scripts/check_copy_gate.py`, a mechanical check of user-visible strings. It runs in CI. Wording stays the CPO's. |
 | Product | A step, not a role. The builder drafts acceptance criteria, and the CPO approves them before any code. The criteria then stay locked. |

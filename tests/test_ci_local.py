@@ -438,7 +438,7 @@ def test_needs_are_mounted_and_the_scope_flags_reach_the_container(doc, tmp_path
 
 def test_the_script_keeps_no_second_copy_of_a_check():
     text = SCRIPT.read_text(encoding="utf-8")
-    for name in ("check_layer_contract", "check_design_inventory", "check_chart_screenshots", "npm run build",
+    for name in ("check_layer_contract", "check_design_inventory", "check_chart_marks", "npm run build",
                  "pytest tests", "pre-commit run", "gitleaks"):
         assert name not in text, name
 

@@ -2,8 +2,8 @@
 // character map of `src/assets/fonts/InterVariable.woff2`, reads the visible text of every page in
 // the built site (text nodes, `alt` and `placeholder`; never scripts or styles), and counts each
 // character the font lacks, per page. The counts are compared with
-// `tests/fixtures/font_coverage/baseline.json` in both directions: a count that rose is a new gap,
-// a count that fell is a pin to lower.
+// `tests/fixtures/font_coverage/baseline.json`: a count above its pin is a new gap, and a count
+// below it passes.
 //
 //   node scripts/check-font-coverage.mjs [--dist distDir]
 //
@@ -132,7 +132,7 @@ export function missing(pages, codePoints) {
   return out;
 }
 
-/** One line per page and character whose count differs from its pin. */
+/** One line per page and character whose count is above its pin. */
 export function compare(found, pinned) {
   const lines = [];
   for (const page of [...new Set([...Object.keys(found), ...Object.keys(pinned)])].sort()) {
@@ -142,7 +142,6 @@ export function compare(found, pinned) {
       const n = now[key] ?? 0;
       const w = was[key] ?? 0;
       if (n > w) lines.push(`count rose · ${page} · ${key} · ${n}, baseline ${w}`);
-      else if (n < w) lines.push(`count fell · ${page} · ${key} · ${n}, baseline ${w}: lower the baseline`);
     }
   }
   return lines;

@@ -49,7 +49,7 @@ def test_the_container_name_belongs_to_the_checkout():
 
 def test_the_script_keeps_no_second_copy_of_a_check():
     text = SCRIPT.read_text(encoding="utf-8")
-    for name in ("check_design_inventory", "check_chart_screenshots", "check_page_css",
+    for name in ("check_design_inventory", "check_chart_marks", "check_page_css",
                  "check-font-coverage", "pytest"):
         assert name not in text.replace("pytest.", ""), name
 

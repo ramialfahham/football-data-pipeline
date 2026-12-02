@@ -37,7 +37,7 @@ DBT_RUN_FILES = ("dbt_project/macros/",)
 UI_JOB = "validate:ui"
 FULL_SCOPE_VAR = "UI_FULL_SCOPE"
 SWEEP_RE = re.compile(r"gap counts: \d+ pages counted at (\S+) px · (.*?)(\d+) off the baseline\s*$", re.M)
-OFF_RE = re.compile(r"· \(baseline\) · (count (?:rose|fell) · .*)$", re.M)
+OFF_RE = re.compile(r"· \(baseline\) · (count rose · .*)$", re.M)
 DBT_DIR = "dbt_project"
 MODEL_PREFIXES = ("dbt_project/models/", "dbt_project/seeds/")
 

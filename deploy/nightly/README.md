@@ -119,8 +119,7 @@ for no reason.
 GitLab → **Build → Pipeline schedules** → pause the 04:00 schedule (id `4379625`).
 
 `data:nightly` stays in `.gitlab-ci.yml` on purpose, reachable by manual web dispatch, as a
-fallback until Cloud Run has proven itself. Removing it edits `.gitlab-ci.yml`, which the repo
-guards, so it needs its own governance task — see `docs/working_agreement.md` §2.
+fallback until Cloud Run has proven itself. Removing it is a separate MR.
 
 ---
 

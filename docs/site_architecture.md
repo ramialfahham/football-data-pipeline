@@ -5,7 +5,7 @@
 >
 > [`content_architecture.md`](content_architecture.md) defines the blocks, tab compositions and
 > navigation graph that the templates render. An edit to this document follows
-> `working_agreement.md` §10.
+> the decision rights in `CLAUDE.md`.
 
 ## 1. What v2 is
 
@@ -27,7 +27,7 @@ dbt marts → scripts/export_site_data.py → site_v2/src/data/{entity}/{id}.jso
 | Surface | `site_v2/` (Matchday Pilot) is the only site. The retired MVP in `site/` is offline and frozen. v2 needs no parity with it, no cutover and no restore. Legal pages are a v2 build requirement. |
 | Tech stack | **Astro**, static output only, deployed to Firebase Hosting. Interactivity uses islands (charts, search). There is no server-side rendering and no backend. |
 | Competition IA | The competitions index page (`/{locale}/competitions/`) groups competitions by `competition_type`, from `mart_competition_index`. Country hubs are not built. Adding a competition adds no template or model file (CLAUDE.md, "No-new-model rule"). |
-| Metric governance | **Catalogue-only.** Pages render `metric_catalogue` metrics by their catalogue formula. Labels come from the catalogue's i18n keys. A new metric needs a catalogue extension first (`working_agreement.md` §10). |
+| Metric governance | **Catalogue-only.** Pages render `metric_catalogue` metrics by their catalogue formula. Labels come from the catalogue's i18n keys. A new metric needs a catalogue extension first (decision rights in `CLAUDE.md`). |
 | Data honesty | Nulls render as `–`, never as fabricated zeros. No unmodelled KPIs and no fabricated probabilities. Pages with insufficient data are not generated (no thin pages). |
 | Competition discriminator | `league_code` discriminates the competition everywhere. No template or export logic hardcodes a competition. |
 

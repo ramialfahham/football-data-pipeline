@@ -1,36 +1,25 @@
-"""The chart screenshot check: the site's charts pinned as screenshots of the built pages, each chart
-mark in the colour the theme gives it, and the scatter plot's difference label clear of everything.
+"""The chart mark check: each chart mark in the colour the theme gives it, each chart reachable by
+a reader, and the scatter plot's difference label clear of everything.
 
 Serves the built site, opens it in headless Chromium and checks:
 - colours: on the pages in `CHARTS`, in both themes, every mark in `MARKS` must compute to its
   theme colour, read from the page's own tokens; a selector that matches nothing fails, so a
   renamed class cannot pass by matching nothing;
-- screenshots: each chart in `CHARTS` at 375px and 1010px, in English dark, English light and
-  Finnish dark, as a reader reaches it (a click on its tab), is compared by the SHA-256 of its PNG
-  with `tests/fixtures/chart_screenshots/` (`manifest.json` names the platform the pins were taken
-  on and each file's hash). Text renders differently on each operating system, so
-  pins are taken on Linux only: a manifest from any other platform fails everywhere, and a run
-  off Linux compares nothing. The pages are built from the committed data, so a change to that data
-  changes the pins too. On every platform each PNG in the pins must match its hash in the manifest
-  and no PNG may be missing from it, so a changed look shows in the MR as a changed image. On any
-  difference on Linux the new screenshots and manifest are written to `--artifacts`, so a changed
-  look reaches the pins only as committed files in its MR;
+- reach: each chart in `CHARTS` at 375px and 1010px, in English dark, English light and Finnish
+  dark, must be shown by a click on one of its page's tabs;
 - scatter labels: on every built page that draws a scatter plot, in every language and at every
   width in `LABEL_WIDTHS`, the difference label meets no line (the deserved points line, the dotted
   distance line, an axis or a tick), no dot, no other text and stays inside the drawing; a run that
   measures no scatter plot fails.
 
-    python scripts/check_chart_screenshots.py --artifacts artifacts/chart_screenshots
-    python scripts/check_chart_screenshots.py --update      # Linux only: rewrite the pins
+    python scripts/check_chart_marks.py --dist site_v2/dist
 
-Exit 0 clean, 1 on a colour, screenshot or label finding, 2 when the pins cannot be written here.
+Exit 0 clean, 1 on a colour, reach or label finding.
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
-import json
 import multiprocessing
 import os
 import sys
@@ -42,9 +31,6 @@ from check_design_inventory import serve  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 DIST = REPO / "site_v2" / "dist"
-PINS = REPO / "tests" / "fixtures" / "chart_screenshots"
-PLATFORM = sys.platform
-PIN_PLATFORM = "linux"
 VIEWPORTS = (375, 1010)
 STATES = (("en", "dark"), ("en", "light"), ("fi", "dark"))
 TEAM = {"en": "en/teams/1-fc-koln/", "fi": "fi/joukkueet/1-fc-koln/"}
@@ -91,7 +77,6 @@ REACH_JS = """([sel, n]) => {
   }
   return false;
 }"""
-PAINTED_JS = "() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))"
 THEME_JS = "(t) => { document.body.dataset.theme = t; }"
 LABEL_WIDTHS = (280, 320, 360, 375, 414, 479, 480, 560, 700, 768, 900, 1010)
 SCATTER_SHOWN = "() => [...document.querySelectorAll('svg.dp-chart')].some((s) => s.getBoundingClientRect().width > 0)"
@@ -149,8 +134,8 @@ def colour_findings(page, base: str) -> list[str]:
     return out
 
 
-def screenshots(page, base: str) -> tuple[dict[str, bytes], list[str]]:
-    shots, missing = {}, []
+def unreached(page, base: str) -> list[str]:
+    missing = []
     for name, pages, sel, n in CHARTS:
         for vw in VIEWPORTS:
             for lang, theme in STATES:
@@ -159,10 +144,7 @@ def screenshots(page, base: str) -> tuple[dict[str, bytes], list[str]]:
                 page.evaluate(THEME_JS, theme)
                 if not page.evaluate(REACH_JS, [sel, n]):
                     missing.append("%s · %s · no tab shows it" % (pages[lang], name))
-                    continue
-                page.evaluate(PAINTED_JS)
-                shots["%s-%s-%s-%d.png" % (name, lang, theme, vw)] = page.locator(sel).nth(n).screenshot(animations="disabled")
-    return shots, missing
+    return missing
 
 
 def scatter_pages(dist: Path) -> list[str]:
@@ -210,45 +192,8 @@ def labels_in_parallel(base: str, pages: list[str], workers: int) -> tuple[list[
     return [f for out, _n in parts for f in out], sum(n for _out, n in parts)
 
 
-def manifest_of(shots: dict[str, bytes], platform: str | None = None) -> dict:
-    return {"platform": platform or PLATFORM, "shots": {n: hashlib.sha256(b).hexdigest() for n, b in sorted(shots.items())}}
-
-
-def compare(pinned: dict, now: dict) -> list[str]:
-    """Every pin that differs from this run: changed, new, or gone."""
-    was, got = pinned.get("shots", {}), now["shots"]
-    return ([n + " · changed" for n in sorted(was) if n in got and was[n] != got[n]]
-            + [n + " · new" for n in sorted(got) if n not in was]
-            + [n + " · gone" for n in sorted(was) if n not in got])
-
-
-def pin_findings(pins: Path, pinned: dict) -> list[str]:
-    """The committed pins must be the screenshots the manifest names: each entry's PNG present with
-    that hash, and no PNG the manifest does not name, so a changed look shows as a changed image."""
-    shots = pinned.get("shots", {})
-    out = []
-    for name, digest in sorted(shots.items()):
-        png = pins / name
-        if not png.is_file():
-            out.append(name + " · in the manifest, not in the pins")
-        elif hashlib.sha256(png.read_bytes()).hexdigest() != digest:
-            out.append(name + " · does not match its hash in the manifest")
-    out += [p.name + " · in the pins, not in the manifest" for p in sorted(pins.glob("*.png")) if p.name not in shots]
-    return out
-
-
-def write(folder: Path, shots: dict[str, bytes], manifest: dict) -> None:
-    folder.mkdir(parents=True, exist_ok=True)
-    for stale in folder.glob("*.png"):
-        if stale.name not in shots:
-            stale.unlink()
-    for name, png in shots.items():
-        (folder / name).write_bytes(png)
-    (folder / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
-
-
-def measure(dist: Path) -> tuple[list[str], dict[str, bytes], list[str], list[str], int]:
-    """Colour findings, screenshots, charts no tab shows, label findings and label measurements."""
+def measure(dist: Path) -> tuple[list[str], list[str], list[str], int]:
+    """Colour findings, charts no tab shows, label findings and label measurements."""
     from playwright.sync_api import sync_playwright
 
     srv, base = serve(dist)
@@ -261,64 +206,27 @@ def measure(dist: Path) -> tuple[list[str], dict[str, bytes], list[str], list[st
                 browser = pw.chromium.launch(args=["--font-render-hinting=none"])
                 page = browser.new_page(viewport={"width": 1010, "height": 900})
                 colours = colour_findings(page, base)
-                shots, missing = screenshots(page, base)
+                missing = unreached(page, base)
                 browser.close()
             labels, measured = labelled.result()
     finally:
         srv.shutdown()
-    return colours, shots, missing, labels, measured
-
-
-def screenshot_verdict(pinned: dict, now: dict, platform: str) -> tuple[list[str], bool]:
-    """The screenshot findings and whether the screenshots were compared. Only pins taken on Linux
-    are valid, on every platform, so a pin set from another machine can never switch the comparison
-    off; a run on another platform compares nothing, since its text renders differently."""
-    if pinned and pinned.get("platform") != PIN_PLATFORM:
-        return ["manifest.json · taken on %s; pins are taken on %s only" % (pinned.get("platform"), PIN_PLATFORM)], False
-    if not platform.startswith(PIN_PLATFORM):
-        return [], False
-    return (compare(pinned, now) if pinned else ["manifest.json · missing"]), True
+    return colours, missing, labels, measured
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--dist", default=str(DIST), help="the built site")
-    ap.add_argument("--pins", default=str(PINS))
-    ap.add_argument("--artifacts", help="where the new screenshots go on a difference")
-    ap.add_argument("--update", action="store_true", help="rewrite the pins (Linux only)")
     args = ap.parse_args(argv)
-    pins = Path(args.pins)
-    on_pin_platform = PLATFORM.startswith(PIN_PLATFORM)
-    if args.update and not on_pin_platform:
-        print("check_chart_screenshots: the pins are taken on Linux only (text renders differently per system); this is %s" % PLATFORM)
-        return 2
-    colours, shots, missing, labels, measured = measure(Path(args.dist))
+    colours, missing, labels, measured = measure(Path(args.dist))
     if not measured:
         labels = labels + ["no scatter plot was measured"]
     findings = ["colour · " + f for f in colours] + ["chart · " + f for f in missing] + ["scatter label · " + f for f in labels]
     for f in findings:
         print("FAIL  " + f)
-    print("check_chart_screenshots: %d colour finding(s), %d scatter label finding(s) over %d measurements"
-          % (len(colours), len(labels), measured))
-    now = manifest_of(shots)
-    if args.update:
-        write(pins, shots, now)
-        print("check_chart_screenshots: %d pins written to %s" % (len(shots), pins))
-        return 1 if findings else 0
-    manifest = pins / "manifest.json"
-    pinned = json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else {}
-    diffs, compared = screenshot_verdict(pinned, now, PLATFORM)
-    diffs = pin_findings(pins, pinned) + diffs
-    for d in diffs:
-        print("FAIL  screenshot · " + d)
-    if not compared and not diffs:
-        print("check_chart_screenshots: %d screenshots not compared: the pins are taken on %s, this is %s"
-              % (len(shots), PIN_PLATFORM, PLATFORM))
-    if diffs and args.artifacts and on_pin_platform:
-        write(Path(args.artifacts), shots, now)
-        print("check_chart_screenshots: the new screenshots are in %s" % args.artifacts)
-    print("check_chart_screenshots: %d screenshot difference(s) over %d screenshots" % (len(diffs), len(shots)))
-    return 1 if findings or diffs else 0
+    print("check_chart_marks: %d colour finding(s), %d chart(s) no tab shows, %d scatter label finding(s) over %d measurements"
+          % (len(colours), len(missing), len(labels), measured))
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":

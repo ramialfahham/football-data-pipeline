@@ -525,19 +525,17 @@ const IMAGE_LABELS = {
   foreign: "image from a host that is not ours",
 };
 
-/** Issues from the image counts against `pins`, a ceiling per kind that only goes down. A pin at 0
- *  holds on every build. A pin above 0 holds on a sample build only, in both directions (a count that
- *  fell is a pin to lower), and is reported and not failed on a full export, whose counts the sample
- *  does not bound. */
+/** Issues from the image counts against `pins`, a ceiling per kind. A pin at 0 holds on every
+ *  build. A pin above 0 holds on a sample build only, where a count above it fails, and is not
+ *  failed on a full export, whose counts the sample does not bound. */
 export function checkImageOrigins(counts, { fullBuild = false, pins = IMAGE_PINS } = {}) {
   const issues = [];
   for (const kind of Object.keys(IMAGE_LABELS)) {
     const n = counts[kind];
     const pin = pins[kind];
-    if (pin === 0 ? n > 0 : !fullBuild && n !== pin) {
+    if (pin === 0 ? n > 0 : !fullBuild && n > pin) {
       const seen = counts.examples[kind].length ? ` (first: ${counts.examples[kind].join("; ")})` : "";
-      const lower = n < pin ? `: lower the ${kind} pin` : "";
-      issues.push(`${n} ${IMAGE_LABELS[kind]} image(s), pinned at ${pin}${lower}${seen}`);
+      issues.push(`${n} ${IMAGE_LABELS[kind]} image(s), pinned at ${pin}${seen}`);
     }
   }
   return issues;

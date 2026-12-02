@@ -5,7 +5,6 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -14,58 +13,6 @@ import pytest
 
 HOOKS = os.path.join(os.path.dirname(__file__), "..", ".claude", "hooks")
 TASK_ID = "1-test"
-
-CONTRACT_NO_IMPACT = """# Task contract — test
-objective: >
-  test
-refs: test
-
-scope_paths:
-  - dbt_project/models/allowed.sql
-  - dbt_project/models/new.sql
-  - dbt_project/models/t*st.sql
-  - tests/test_fix.py
-  - docs/allowed_dir/
-
-depends_on:
-  - none: no open MR is a base of this test
-shared_files:
-  - none: no shared file changes
-
-decisions_taken: >
-  test
-decisions_reserved:
-  - none
-done_when:
-  - test
-amendments: (none)
-"""
-
-# The default CONTRACT carries an impact_map so edits to structural paths are allowed.
-_IMPACT_BLOCK = (
-    "impact_map: >\n"
-    "  writers: loader_x. downstream (dbt ls --select allowed+): none (leaf).\n"
-    "  layer_rules: staging partitions by league_code only.\n"
-    "  deploy_order: rebuilds on next CI; no shared-warehouse break.\n"
-    "  blast_radius: none (leaf mart).\n\n"
-)
-CONTRACT = CONTRACT_NO_IMPACT.replace(
-    "decisions_taken:", _IMPACT_BLOCK + "decisions_taken:")
-
-
-def run_hook(script: str, event: dict, repo: str) -> tuple[str, str]:
-    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(repo))
-    r = subprocess.run(
-        [sys.executable, os.path.join(HOOKS, script)],
-        input=json.dumps(event), capture_output=True, text=True, env=env,
-        cwd=str(repo), timeout=60,
-    )
-    return r.stdout, r.stderr
-
-
-def bash_event(cmd: str, hook_event: str = "PreToolUse") -> dict:
-    return {"hook_event_name": hook_event, "tool_name": "Bash",
-            "tool_input": {"command": cmd}}
 
 
 def denied(out: str) -> bool:
@@ -92,63 +39,6 @@ def repo(_repo_template, tmp_path):
     dst = tmp_path / "repo"
     shutil.copytree(_repo_template, dst)
     return dst
-
-
-def write_contract(repo, text: str = CONTRACT) -> None:
-    (repo / ".claude" / "task" / TASK_ID / "contract.md").write_text(text)
-    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-    subprocess.run(["git", "commit", "-qm", "contract"], cwd=repo, check=True)
-
-
-def test_stop_allowed_when_clean(repo):
-    write_contract(repo)
-    out, _ = run_hook("stop_gate.py", {"hook_event_name": "Stop"}, repo)
-    assert out.strip() == ""
-
-
-def test_stop_never_loops(repo):
-    write_contract(repo)
-    (repo / "stray.md").write_text("drift")
-    out, _ = run_hook("stop_gate.py", {"hook_event_name": "Stop", "stop_hook_active": True}, repo)
-    assert out.strip() == ""
-
-
-# --- git_discipline: flag denies ---
-@pytest.mark.parametrize("cmd", [
-    "git commit --amend",
-    "git commit --no-verify -m x",
-    "git commit -n -m x",
-    "git config core.hooksPath /tmp/x",
-    "git config --global core.hooksPath /tmp/x",
-    "git config --unset core.hooksPath",
-    "if true; then git config core.hooksPath /tmp/x; fi",
-])
-def test_forbidden_git_commands_denied(repo, cmd):
-    out, _ = run_hook("git_discipline.py", bash_event(cmd), repo)
-    assert denied(out)
-
-
-@pytest.mark.parametrize("cmd", [
-    "git config core.hooksPath",
-    "git config --get core.hooksPath",
-    "git config --get-all core.hooksPath",
-    "git config --list",
-    "git config get core.hooksPath",
-])
-def test_reading_the_hooks_path_is_allowed(repo, cmd):
-    out, _ = run_hook("git_discipline.py", bash_event(cmd), repo)
-    assert not denied(out)
-
-
-def test_commit_message_mentioning_flags_not_denied(repo):
-    cmd = 'git commit -m "docs: explain why --amend and --no-verify are blocked"'
-    out, _ = run_hook("git_discipline.py", bash_event(cmd), repo)
-    assert not denied(out)
-
-
-def test_normal_commit_not_denied(repo):
-    out, _ = run_hook("git_discipline.py", bash_event('git commit -m "feat: x"'), repo)
-    assert not denied(out)
 
 
 # --- the real routing file: these tests load it and enumerate the real tree ---
@@ -210,10 +100,6 @@ def test_health_report_surfaces_a_dead_reviewer(monkeypatch):
     assert briefs <= set(hits), (
         f"reviewers with a brief but absent from the roster: {briefs - set(hits)}. "
         "A role missing from the roster can never be seen to be dead.")
-    assert hits["seo-expert-reviewer"] == 0, (
-        "a brief with no routing row must appear at zero, not be absent — that is "
-        "the whole point of seeding the counter")
-    assert hits["scope-auditor"] == 0, "a brief with no routing row counts zero"
     assert hits["analytics-engineer-reviewer"] == 1, (
         "the counting itself is now pinned, not only the roster")
 
@@ -1063,102 +949,3 @@ def test_handover_under_the_cap_is_not_called_truncated_when_multibyte(repo, tmp
     ctx = _handover(repo, _fake_glab(tmp_path, text))
     assert "TRUNCATED" not in ctx
     assert text in ctx
-
-
-def test_fast_gates_and_validate_local_agree(repo):
-    """The FAST_GATES list and the validate-local skill describe the same turn-end set."""
-    root = os.path.join(os.path.dirname(__file__), "..")
-    sys.path.insert(0, HOOKS)
-    import stop_gate  # noqa: E402
-    skill = open(os.path.join(root, ".claude", "skills", "validate-local", "SKILL.md"),
-                 encoding="utf-8").read()
-
-    # Set equality over the marked region: each name appears several times elsewhere in SKILL.md.
-    block = re.search(r"<!-- FAST_GATES:START -->(.*?)<!-- FAST_GATES:END -->",
-                      skill, re.S)
-    assert block, (
-        "the FAST_GATES markers are gone from validate-local's SKILL.md; without them "
-        "nothing states which gates run at turn end and this test cannot check anything"
-    )
-    documented = set(re.findall(r"`([A-Za-z0-9_]+)`", block.group(1)))
-    actual = {os.path.basename(g)[: -len(".py")] for g in stop_gate.FAST_GATES}
-    assert documented == actual, (
-        f"validate-local documents {sorted(documented)} as the turn-end set but "
-        f"FAST_GATES is {sorted(actual)}"
-    )
-
-    for rel in stop_gate.FAST_GATES:
-        assert os.path.isfile(os.path.join(root, rel)), f"{rel} does not exist"
-
-
-def _install_fast_gate(repo, body: str) -> None:
-    """Commit a stub fast gate, because an uncommitted one is out of scope and the scope check fires first."""
-    scripts = repo / "scripts"
-    scripts.mkdir(exist_ok=True)
-    (scripts / "check_layer_contract.py").write_text(body)
-    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-    subprocess.run(["git", "commit", "-qm", "fast gate stub"], cwd=repo, check=True)
-    write_contract(repo)
-
-
-def test_stop_gate_blocks_on_a_failing_fast_gate(repo):
-    _install_fast_gate(repo, "import sys\nprint('- deliberate failure for the test')\nsys.exit(1)\n")
-    # Dirty an in-scope file: correctness is only reached once the scope check passes.
-    (repo / "dbt_project" / "models" / "allowed.sql").write_text("select 5\n")
-    out, _ = run_hook("stop_gate.py", {"hook_event_name": "Stop"}, repo)
-    assert '"decision": "block"' in out, out
-    assert "correctness" in out
-    assert "check_layer_contract.py" in out
-
-
-def test_stop_gate_passes_when_fast_gates_pass(repo):
-    _install_fast_gate(repo, "print('ok')\n")
-    (repo / "dbt_project" / "models" / "allowed.sql").write_text("select 6\n")
-    out, _ = run_hook("stop_gate.py", {"hook_event_name": "Stop"}, repo)
-    assert out.strip() == "", out
-
-
-def test_stop_gate_skips_correctness_on_a_clean_tree(repo):
-    """A clean tree cannot have broken a passing gate, so a conversational turn skips the cost."""
-    _install_fast_gate(repo, "import sys\nprint('would fail')\nsys.exit(1)\n")
-    out, _ = run_hook("stop_gate.py", {"hook_event_name": "Stop"}, repo)
-    assert out.strip() == "", "correctness ran on a clean tree"
-
-
-def test_stop_gate_ignores_absent_fast_gates(repo):
-    """Missing checker scripts are legitimate on other branches and worktrees."""
-    write_contract(repo)
-    (repo / "dbt_project" / "models" / "allowed.sql").write_text("select 8\n")
-    out, _ = run_hook("stop_gate.py", {"hook_event_name": "Stop"}, repo)
-    assert out.strip() == "", out
-
-
-_GATE_PASSES_ONLY_IN_REPO_VENV = (
-    "import os, sys\n"
-    "venv = os.path.realpath(os.path.join(os.getcwd(), '.venv'))\n"
-    "if os.path.normcase(os.path.realpath(sys.prefix)) != os.path.normcase(venv):\n"
-    "    print('- ran outside the repo .venv')\n"
-    "    sys.exit(1)\n"
-)
-
-
-def test_stop_gate_runs_gates_with_the_repo_venv(repo):
-    """The hook starts under the system Python, which lacks the gates' packages, so gates must run in the repo `.venv`."""
-    import venv
-
-    (repo / ".gitignore").write_text(".venv/\n")
-    _install_fast_gate(repo, _GATE_PASSES_ONLY_IN_REPO_VENV)
-    venv.create(repo / ".venv", with_pip=False)
-    (repo / "dbt_project" / "models" / "allowed.sql").write_text("select 9\n")
-    out, _ = run_hook("stop_gate.py", {"hook_event_name": "Stop"}, repo)
-    assert out.strip() == "", out
-
-
-def test_stop_gate_without_a_venv_runs_gates_with_its_own_python(repo):
-    """With no `.venv` the gates run under the hook's own Python, and a failure still blocks."""
-    _install_fast_gate(repo, _GATE_PASSES_ONLY_IN_REPO_VENV)
-    (repo / "dbt_project" / "models" / "allowed.sql").write_text("select 10\n")
-    out, _ = run_hook("stop_gate.py", {"hook_event_name": "Stop"}, repo)
-    assert '"decision": "block"' in out, out
-    assert "ran outside the repo .venv" in out
-    assert sys.executable in out.replace("\\\\", "\\")

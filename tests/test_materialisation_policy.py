@@ -36,12 +36,11 @@ EXPECTED = {
 # Every file that states a layer's materialisation, per layer; a file quoting the token but missing
 # here fails `test_the_policy_site_list_covers_every_file_that_quotes_the_token`.
 # dbt_project.yml is absent because YAML splits the key and value across two lines, so EXPECTED pins it.
-# The rule is stated once in layering.md; the check script and the layer hook quote the lines they enforce.
+# The rule is stated once in layering.md; the check script quotes the lines it enforces.
 POLICY_SITES = {
     "2_base": (
         "dbt_project/docs/layering.md",
         "scripts/check_layer_contract.py",
-        ".claude/hooks/dbt_layer_gate.py",
     ),
     "1_staging": (
         "dbt_project/docs/layering.md",
