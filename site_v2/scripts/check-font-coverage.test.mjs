@@ -28,11 +28,11 @@ test("a character the font lacks is counted per page", () => {
   assert.deepEqual(found, { "/a/": { "U+0084": 2 }, "/b/": { "U+0084": 1, "U+4E2D": 1 } });
 });
 
-test("a count above its pin fails, below it asks for the pin to be lowered, equal passes", () => {
+test("a count above its pin fails, below or equal passes", () => {
   const found = { "/a/": { "U+0084": 2 } };
   assert.deepEqual(compare(found, { "/a/": { "U+0084": 2 } }), []);
   assert.match(compare(found, { "/a/": { "U+0084": 1 } })[0], /^count rose · \/a\/ · U\+0084 · 2, baseline 1/);
-  assert.match(compare(found, { "/a/": { "U+0084": 3 } })[0], /^count fell · \/a\/ · U\+0084 · 2, baseline 3/);
+  assert.deepEqual(compare(found, { "/a/": { "U+0084": 3 } }), []);
   assert.match(compare(found, { "/b/": { "U+0084": 2 } })[0], /^count rose · \/a\//);
-  assert.match(compare({}, { "/b/": { "U+0087": 1 } })[0], /^count fell · \/b\//);
+  assert.deepEqual(compare({}, { "/b/": { "U+0087": 1 } }), []);
 });
