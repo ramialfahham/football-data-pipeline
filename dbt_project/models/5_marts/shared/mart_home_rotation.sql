@@ -1,7 +1,6 @@
 {#
-  mart_home_rotation — which league sits in which Home slot, in which season, and whether that
-  slot is in season. Home's Top players and Top teams draw one slot per build by weight and read
-  the leagues and the season to show from here.
+  mart_home_rotation — which league sits in which Home slot, in which season, whether that slot
+  is in season, and which leagues and seasons Home's Top players and Top teams show this build.
 
   Two rows per league at most, told apart by board_role:
   - 'current': the league's latest season with a finished match. The league is in season when
@@ -15,6 +14,12 @@
   the row's own season, so a league that changes group between seasons moves slot with it. A league
   whose season carries no group in the seed has no row. A finished match is a match of
   int_legs__team_match, the one definition. The in-season flags are NULL on 'fallback' rows.
+
+  The draw: one slot per build among the slots in season, each with probability its weight over the
+  sum of the weights in season. It takes the slot with the smallest -ln(u) / weight, u uniform,
+  which is that weighted draw. The table is the build's draw, so every reader sees the same slot.
+  is_shown_on_home marks the drawn slot's leagues that are in season, on their 'current' rows; when
+  no slot is in season it marks the fallback slot's 'fallback' rows.
 
   Grain: (league_code, board_role). league_code discriminates the competition and is not a
   BigQuery partition or cluster key.
@@ -87,22 +92,52 @@ slotted as (
     from chosen
     inner join {{ ref('home_rotation_slots') }} as slots
         on chosen.competition_group = slots.competition_group
+),
+
+gated as (
+    select
+        *,
+        if(
+            board_role = 'current',
+            max(if(is_in_season, 1, 0)) over (partition by board_role, slot) = 1,
+            null
+        ) as slot_is_in_season
+    from slotted
+),
+
+slots_in_season as (
+    select distinct
+        slot,
+        slot_weight
+    from gated
+    where slot_is_in_season
+),
+
+-- One row whatever the number of slots in season, read once below, so the draw is made once.
+draw as (
+    select array_agg(slot order by -ln(1 - rand()) / slot_weight limit 1)[safe_offset(0)] as drawn_slot
+    from slots_in_season
 )
 
 select
-    league_code,
-    board_role,
-    slot,
-    competition_group,
-    slot_weight,
-    is_fallback_slot,
-    season_api_year,
-    season_label,
-    finished_matches,
-    is_in_season,
-    if(
-        board_role = 'current',
-        max(if(is_in_season, 1, 0)) over (partition by board_role, slot) = 1,
-        null
-    ) as slot_is_in_season
-from slotted
+    gated.league_code,
+    gated.board_role,
+    gated.slot,
+    gated.competition_group,
+    gated.slot_weight,
+    gated.is_fallback_slot,
+    gated.season_api_year,
+    gated.season_label,
+    gated.finished_matches,
+    gated.is_in_season,
+    gated.slot_is_in_season,
+    coalesce(
+        if(
+            draw.drawn_slot is null,
+            gated.board_role = 'fallback' and gated.is_fallback_slot,
+            gated.board_role = 'current' and gated.slot = draw.drawn_slot and gated.is_in_season
+        ),
+        false
+    ) as is_shown_on_home
+from gated
+cross join draw

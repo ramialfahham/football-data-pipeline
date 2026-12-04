@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
+from ..completeness import FINISHED_STATUS_SHORT
 from ..refetch import should_refetch, skip_reason, utcnow
 from .context import CompetitionRunResult, PipelineContext
 from .coaches import load_coaches
@@ -29,6 +30,25 @@ def _skipped_phase(league_code: str, step: str, reason: str) -> None:
     print(f"[api-football] league={league_code} phase={step} SKIPPED ({reason})", flush=True)
 
 
+# The provider updates its table hours after a round ends, so a season's final table is settled
+# only in a snapshot taken a day after its last kick-off.
+STANDINGS_SETTLE = timedelta(days=1)
+
+
+def final_standings_pending(fixtures_payload: dict, standings_last_ingest: datetime | None) -> bool:
+    """Has the league's last finished match no settled standings snapshot yet?"""
+    kickoffs = [
+        item["fixture"]["timestamp"]
+        for item in fixtures_payload.get("response") or []
+        if (item.get("fixture") or {}).get("status", {}).get("short") in FINISHED_STATUS_SHORT
+        and item["fixture"].get("timestamp") is not None
+    ]
+    if not kickoffs:
+        return False
+    settled_from = datetime.fromtimestamp(max(kickoffs), tz=timezone.utc) + STANDINGS_SETTLE
+    return standings_last_ingest is None or standings_last_ingest < settled_from
+
+
 def run_poll_phases(
     ctx: PipelineContext,
     league_code: str,
@@ -36,23 +56,30 @@ def run_poll_phases(
     current_season: int | None = None,
     history_seasons: int | None = None,
     season_type: str = "split_year",
+    standings_last_ingest: datetime | None = None,
 ) -> CompetitionRunResult | None:
-    """Idle competition: catalog and latest-season fixtures only; None on unrecoverable error."""
+    """Idle competition: catalog, latest-season fixtures, and the standings until the final table
+    is settled; None on unrecoverable error.
+    """
     try:
         _ingestion_phase(league_code, "poll catalog (leagues + latest season plan)")
-        seasons_list, _reference_season, cov = fetch_catalog_persist_and_plan(
+        all_seasons, reference_season, cov = fetch_catalog_persist_and_plan(
             ctx,
             league_code,
             league_id,
             current_season=current_season,
             history_seasons=history_seasons,
             season_type=season_type,
-            poll_mode=True,
         )
+        seasons_list = [reference_season]
         _ingestion_phase(league_code, "poll fixtures (latest season only)")
         fixtures_merged, team_ids, fixture_ids = fetch_merge_and_persist_fixtures(
             ctx, league_code, league_id, seasons_list
         )
+        if final_standings_pending(fixtures_merged, standings_last_ingest):
+            # Every season: staging reads a league's newest snapshot as its whole standings.
+            _ingestion_phase(league_code, "poll standings (final table not yet settled)")
+            load_standings_if_enabled(ctx, league_code, league_id, all_seasons, cov)
         return CompetitionRunResult(
             league_code=league_code,
             seasons_list=seasons_list,
