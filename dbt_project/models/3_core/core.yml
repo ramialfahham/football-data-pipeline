@@ -1603,9 +1603,9 @@ models:
 
   - name: fct_team_market_value_snapshot
     description: >
-      Team-level squad market value estimate snapshots (published-style total EUR). Grain:
-      (team_sk, as_of_date, source_code). Sourced from seed wc_team_market_value_snapshot until
-      automated ingest exists.
+      Squad market value estimate snapshots of a competition's teams (published-style total EUR).
+      Grain: (team_sk, league_code, as_of_date, source_code). Sourced from seed
+      team_market_value_snapshot until automated ingest exists.
     meta:
       owner: "data-platform"
       domain: "football"
@@ -1617,11 +1617,13 @@ models:
           name: not_null_columns_fct_team_market_value_snapshot
           columns:
             - team_sk
+            - league_code
             - as_of_date
             - source_code
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - team_sk
+            - league_code
             - as_of_date
             - source_code
     columns:
@@ -1631,6 +1633,12 @@ models:
           - relationships:
               to: ref('dim_team')
               field: team_sk
+      - name: league_code
+        description: "{{ doc('league_code') }}"
+        tests:
+          - relationships:
+              to: ref('dim_league')
+              field: league_code
       - name: as_of_date
         description: "{{ doc('as_of_date') }}"
       - name: market_value_eur

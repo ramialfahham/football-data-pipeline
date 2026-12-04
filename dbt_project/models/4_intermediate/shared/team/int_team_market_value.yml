@@ -3,8 +3,8 @@ version: 2
 models:
   - name: int_team__market_value_latest
     description: >
-      The most recent market value on record for each team: one row per team,
-      taken from the newest snapshot date, with the source code breaking a tie
+      The most recent market value on record for each team in a competition:
+      one row per (team, competition), taken from the newest snapshot date, with the source code breaking a tie
       when two sources share that date.
 
       KNOWN LIMIT, and it is the whole picture today: the snapshot fact this
@@ -17,14 +17,20 @@ models:
           name: not_null_columns_int_team__market_value_latest
           columns:
             - team_sk
+            - league_code
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - team_sk
+            - league_code
     columns:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         tests:
-          - unique
           - relationships:
               to: ref('dim_team')
               field: team_sk
+      - name: league_code
+        description: "{{ doc('league_code') }}"
       - name: as_of_date
         description: "{{ doc('as_of_date') }}"
       - name: market_value_eur

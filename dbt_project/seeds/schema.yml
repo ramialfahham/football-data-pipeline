@@ -647,23 +647,27 @@ seeds:
           In a long-format table, the column that names the metric on each row (metric_key):
           filter it to metric_id. NULL where the metric has a column of its own.
 
-  - name: wc_team_market_value_snapshot
+  - name: team_market_value_snapshot
     description: >
-      Squad market-value estimates for World Cup national teams, in whole EUR. One row per (team,
-      snapshot date, source); rows are appended per snapshot run rather than replaced, so the
-      seed is a history. team_sk matches dim_team.team_sk (the provider's national-team id).
+      Squad market-value estimates for the teams of a competition, in whole EUR. One row per
+      (team, competition, snapshot date, source); rows are appended per snapshot run rather than
+      replaced, so the seed is a history. team_sk matches dim_team.team_sk and league_code
+      dim_league.league_code.
 
       Researched, not ingested from the provider, which offers no market value. Empty until a
       snapshot run loads rows.
     config:
       column_types:
         team_sk: int64
+        league_code: string
         as_of_date: date
         market_value_eur: int64
         source_code: string
         prompt_version: string
     columns:
       - name: team_sk
+      - name: league_code
+        description: "{{ doc('league_code') }}"
       - name: as_of_date
       - name: market_value_eur
         description: "Published-style total squad estimate in whole EUR; null when unknown."
@@ -672,14 +676,16 @@ seeds:
         description: "{{ doc('prompt_version') }}"
     tests:
       - not_null_columns:
-          name: not_null_columns_wc_team_market_value_snapshot
+          name: not_null_columns_team_market_value_snapshot
           columns:
             - team_sk
+            - league_code
             - as_of_date
             - source_code
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - team_sk
+            - league_code
             - as_of_date
             - source_code
 

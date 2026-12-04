@@ -288,9 +288,9 @@ Mapping from a typical API-Football subscription list to what this repository in
 
 ---
 
-## WC team market value snapshots (manual / seed)
+## Team market value snapshots (manual / seed)
 
-Published-style **national-team squad market value** estimates (whole EUR) are not provided by API-Football. They are loaded from the dbt seed `wc_team_market_value_snapshot` (columns: `team_sk`, `as_of_date`, `market_value_eur`, `source_code`, `prompt_version`), typically updated twice monthly after external research. `team_sk` is the API-Football national team id (same as `dim_team.team_sk` for `league_code = 'WC'`).
+Published-style **squad market value** estimates (whole EUR) are not provided by API-Football. They are loaded from the dbt seed `team_market_value_snapshot` (columns: `team_sk`, `league_code`, `as_of_date`, `market_value_eur`, `source_code`, `prompt_version`), typically updated twice monthly after external research. `team_sk` is `dim_team.team_sk`; `league_code` is the competition whose squad the estimate values.
 
 Downstream: `fct_team_market_value_snapshot` → `int_team__market_value_latest` → `mart_team_market_value` (metric `market_value_eur`). Automated ingest (e.g. LLM-assisted) may replace the seed later; raw table naming will follow `RAW_{source}_{entity}` when added.
 

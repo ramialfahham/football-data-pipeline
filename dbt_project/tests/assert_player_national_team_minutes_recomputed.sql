@@ -1,5 +1,5 @@
 -- int_player__national_team_minutes against a recount from the core stat lines: every player's
--- minutes for a national team since 1 July 2025 and the team's minutes over its matches with stat
+-- minutes for a national team since 1 July of last split-year season and the team's minutes over its matches with stat
 -- lines, 90 a match, 120 after extra time. Returns every pair that differs or is missing.
 
 with lines as (
@@ -19,7 +19,7 @@ with lines as (
         and f.status_short in ('FT', 'AET', 'PEN')
         and f.goals_home is not null
         and f.goals_away is not null
-        and date(f.kickoff_datetime) >= date '2025-07-01'
+        and date(f.kickoff_datetime) >= (select national_window_start_date from {{ ref('int_season__current') }})
 ),
 
 team_minutes as (

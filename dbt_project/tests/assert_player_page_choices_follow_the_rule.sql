@@ -236,7 +236,7 @@ expected_earned as (
     where
         l.entity_type != 'club'
         and l.minutes > 0
-        and e.last_match_on >= date(extract(year from date_sub(current_date(), interval 6 month)) - 1, 7, 1)
+        and e.last_match_on >= (select national_window_start_date from {{ ref('int_season__current') }})
 ),
 
 national_tab_wrong as (
