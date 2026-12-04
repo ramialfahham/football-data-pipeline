@@ -139,6 +139,57 @@ models:
       - name: label_daylight
         description: "The abbreviation printed in the zone's daylight time, such as CEST; NULL when the zone has no daylight time or no conventional abbreviation."
 
+  - name: dim_metric
+    description: >
+      The metrics the platform defines, published from the `metric_catalogue` seed: what each
+      metric is, how it is shown and which way is better. Grain: (metric_id, entity). The seed
+      also holds each metric's formula, which the metric models are generated from.
+    meta:
+      owner: "data-platform"
+      domain: "football"
+      criticality: "high"
+    config:
+      tags: ["core", "dimension"]
+    tests:
+      - not_null_columns:
+          name: not_null_columns_dim_metric
+          columns:
+            - metric_id
+            - entity
+            - label_i18n_key
+            - description
+            - computation_kind
+            - format
+            - metric_group
+            - metric_group_order
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [metric_id, entity]
+    columns:
+      - name: metric_id
+        description: "The metric's stable id. One id may carry a team and a player definition, so the key is (metric_id, entity)."
+      - name: entity
+        description: "Whether the metric describes a team or a player."
+      - name: label_i18n_key
+        description: "The key of the metric's displayed name in the site's strings."
+      - name: description
+        description: "What the metric means: what it measures and how it is calculated, in plain words."
+      - name: computation_kind
+        description: "How the value is produced: expression (a formula over a leg model), model (computed by its own model), sourced (taken from the provider) or cross_grain (composed across two grains)."
+      - name: format
+        description: "How the metric's value is shown: integer, decimal_0, decimal_1, percent or points_fraction."
+      - name: metric_group
+        description: "The group the metric is listed under."
+      - name: metric_group_order
+        description: "The group's place among the groups."
+      - name: metric_order
+        description: "The metric's place within its group. NULL when the metric is not listed."
+      - name: is_key_metric
+        description: "True for a key metric. On a team row false otherwise; on a player row NULL otherwise."
+      - name: direction
+        description: "Which way is better: higher_better, lower_better or neutral."
+      - name: interpretation
+        description: "How to read the metric's value."
+
   - name: dim_venue
     description: >
       One row per provider venue that a fixture names, with the IANA time zone its kick-offs are

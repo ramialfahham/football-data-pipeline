@@ -18,7 +18,7 @@ catalogue as (
     select
         metric_id,
         direction
-    from {{ ref('metric_catalogue') }}
+    from {{ ref('dim_metric') }}
     where entity = 'team'
 ),
 
