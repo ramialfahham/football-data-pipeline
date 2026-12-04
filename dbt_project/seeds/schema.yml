@@ -224,6 +224,69 @@ seeds:
       - name: phase
         description: "The phase of the competition the round belongs to, as competition_phases names it."
 
+  - name: competition_phase_places
+    description: >
+      What each final place of a phase's table leads to, one row per competition, season, phase and
+      place with an outcome; a row holds only for the season its source names.
+      A continental place is the competition's base allocation: a place passed down because a cup
+      winner already qualified is not one. Hand-authored; only dim_phase_place reads it.
+    config:
+      column_types:
+        season_api_year: int64
+        place: int64
+        decides_title: boolean
+        decides_continental_place: boolean
+        decides_advancement: boolean
+        decides_promotion: boolean
+        decides_relegation: boolean
+        decides_tournament_qualification: boolean
+        via_play_off: boolean
+    tests:
+      - not_null_columns:
+          name: not_null_columns_competition_phase_places
+          columns:
+            - league_code
+            - season_api_year
+            - phase
+            - place
+            - decides_title
+            - decides_continental_place
+            - decides_advancement
+            - decides_promotion
+            - decides_relegation
+            - decides_tournament_qualification
+            - via_play_off
+            - source
+    columns:
+      - name: league_code
+        description: "The competition the phase belongs to."
+      - name: season_api_year
+        description: "The season the row holds for, the one its source names."
+      - name: phase
+        description: "The phase whose table the place is in, as competition_phases names it."
+      - name: place
+        description: "The final place in the phase's table, 1 the top."
+      - name: decides_title
+        description: "true where the place wins the title."
+      - name: decides_continental_place
+        description: "true where the place gives a continental club competition place next season."
+      - name: decides_advancement
+        description: "true where the place goes on to a later stage of the same competition."
+      - name: decides_promotion
+        description: "true where the place goes up a division."
+      - name: decides_relegation
+        description: "true where the place goes down a division."
+      - name: decides_tournament_qualification
+        description: "true where the place gives a national-team tournament place."
+      - name: via_play_off
+        description: "true where the place plays a play-off for the outcome instead of getting it directly."
+      - name: target_competition
+        description: "The competition the place leads to, or whose play-off it enters; empty for the title."
+      - name: target_stage
+        description: "The stage of target_competition the place enters; empty for the title, promotion and relegation."
+      - name: source
+        description: "The official document that states the place for that season: the competition's regulations or the confederation's access list."
+
   - name: competition_phases
     description: >
       What each phase of a competition decides, one row per competition and phase, the phase
