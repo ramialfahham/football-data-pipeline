@@ -23,7 +23,7 @@ with fixtures as (
         round_name,
         fixture_date,
         kickoff_datetime,
-        status_short,
+        is_upcoming,
         home_team_sk,
         away_team_sk
     from {{ ref('fct_fixture') }}
@@ -35,9 +35,7 @@ next_round as (
         season_api_year,
         round_name
     from fixtures
-    where
-        status_short in ('NS', 'TBD')
-        and fixture_date >= current_date()
+    where is_upcoming
     qualify row_number() over (
         partition by league_code
         order by fixture_date asc, kickoff_datetime asc, fixture_sk asc
@@ -82,7 +80,7 @@ chosen as (
     select
         f.league_code,
         f.fixture_sk,
-        f.status_short in ('NS', 'TBD') and f.fixture_date >= current_date() as is_upcoming
+        f.is_upcoming
     from fixtures as f
     inner join next_round as n
         on

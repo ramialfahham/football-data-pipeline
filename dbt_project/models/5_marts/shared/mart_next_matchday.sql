@@ -4,9 +4,7 @@
   block reads it whole; the export filters nothing and decides nothing (GAP-32 closed here —
   the matchday used to be chosen in the export's own query).
 
-  "Upcoming" is a scheduled status (NS / TBD) AND a date on or after the build day: a fixture
-  the provider never advanced past NS but dated in the past is not a next matchday. The build
-  is nightly, so the table is correct as of the morning it was built and the export runs after
+  "Upcoming" is fct_fixture.is_upcoming. The build is nightly, so the table is correct as of the morning it was built and the export runs after
   it in the same run.
 
   A postponed match keeps its original round name, so between a round's end and its
@@ -53,9 +51,7 @@ with upcoming as (
         home_team_sk,
         away_team_sk
     from {{ ref('fct_fixture') }}
-    where
-        status_short in ('NS', 'TBD')
-        and fixture_date >= current_date()
+    where is_upcoming
 ),
 
 -- The round of each competition's earliest upcoming fixture; kickoff then fixture_sk break a

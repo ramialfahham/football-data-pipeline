@@ -21,9 +21,7 @@ with upcoming as (
         fixture_date,
         kickoff_datetime
     from {{ ref('fct_fixture') }}
-    where
-        status_short in ('NS', 'TBD')
-        and fixture_date >= current_date()
+    where is_upcoming
 ),
 
 expected_round as (

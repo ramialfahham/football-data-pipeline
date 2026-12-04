@@ -20,7 +20,7 @@ with fixtures as (
         league_code,
         season_api_year,
         round_name,
-        status_short,
+        is_upcoming,
         fixture_date,
         kickoff_datetime
     from {{ ref('fct_fixture') }}
@@ -34,9 +34,7 @@ played as (
 upcoming as (
     select *
     from fixtures
-    where
-        status_short in ('NS', 'TBD')
-        and fixture_date >= current_date()
+    where is_upcoming
 ),
 
 next_round as (
