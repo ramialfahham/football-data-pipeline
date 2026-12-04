@@ -4,9 +4,7 @@
   block reads it whole; the export filters nothing and decides nothing (GAP-32 closed here —
   the matchday used to be chosen in the export's own query).
 
-  "Upcoming" is a scheduled status (NS / TBD) AND a date on or after the build day: a fixture
-  the provider never advanced past NS but dated in the past is not a next matchday. The build
-  is nightly, so the table is correct as of the morning it was built and the export runs after
+  "Upcoming" is fct_fixture.is_upcoming. The build is nightly, so the table is correct as of the morning it was built and the export runs after
   it in the same run.
 
   A postponed match keeps its original round name, so between a round's end and its
@@ -21,13 +19,17 @@
   matchday starts, then its region rank (Europe first), then its earliest kick-off, then
   league_code. Soonest first, so a cup playing Tuesday sits above the weekend leagues.
 
-  is_match_that_matters flags, per competition, the fixture of the matchday whose two teams
-  have the lowest sum of table positions (1st v 9th beats 5th v 7th); ties go to the earlier
-  kickoff, then fixture_sk. A team's position is its rank in the one standings section it
-  belongs to that season; a team in several sections (a split season) or in none has no
-  position, and a fixture with a missing position is never flagged, so a knockout round has no
-  flag. Chosen here, not in the export: which match matters is a ranking, and rankings live in
-  the warehouse.
+  is_match_that_matters flags, per competition, at most one fixture of the matchday: a match
+  between two top teams. A top team stands on a place whose zone (dim_phase_place, for the phase of
+  the fixture's round) decides the title or, directly, a continental place; in a continental cup's
+  league phase, direct advancement to the next round. Every fixture of the round competes, played
+  or not, on table positions as of the build: the better position of the weaker team wins, then
+  the lower sum of positions, then the earlier kick-off, then fixture_sk. The flag shows only while
+  the chosen fixture is still upcoming, so a round whose chosen match is played has no flag, and
+  so does a round with no match between two top teams. A team's position is its rank in the one
+  standings section it belongs to that season; a team in several sections (a split season) or in
+  none has no position and is no top team. Chosen here, not in the export: which match matters is
+  a ranking, and rankings live in the warehouse.
 
   kickoff_local and kickoff_zone_label are the kick-off on its venue's clock and the label printed
   beside it, as fct_fixture serves them; the page prints both and converts nothing.
@@ -49,9 +51,7 @@ with upcoming as (
         home_team_sk,
         away_team_sk
     from {{ ref('fct_fixture') }}
-    where
-        status_short in ('NS', 'TBD')
-        and fixture_date >= current_date()
+    where is_upcoming
 ),
 
 -- The round of each competition's earliest upcoming fixture; kickoff then fixture_sk break a
@@ -127,6 +127,84 @@ positions as (
     qualify count(*) over (partition by league_code, season_api_year, team_sk) = 1
 ),
 
+top_places as (
+    select
+        p.league_code,
+        p.season_api_year,
+        p.phase,
+        p.place
+    from {{ ref('dim_phase_place') }} as p
+    inner join {{ ref('dim_league') }} as l
+        on p.league_code = l.league_code
+    where
+        not p.via_play_off
+        and (
+            p.decides_title
+            or p.decides_continental_place
+            or (l.competition_type = 'continental_cup' and p.decides_advancement)
+        )
+),
+
+-- Every fixture of the next round, played or not, with both teams' positions where both are top.
+top_matches as (
+    select
+        f.league_code,
+        f.fixture_sk,
+        f.fixture_date,
+        f.kickoff_datetime,
+        h.standing_rank as home_rank,
+        a.standing_rank as away_rank
+    from {{ ref('fct_fixture') }} as f
+    inner join next_round as n
+        on
+            f.league_code = n.league_code
+            and f.season_api_year = n.season_api_year
+            and f.round_name = n.round_name
+    inner join {{ ref('dim_round') }} as r
+        on
+            f.league_code = r.league_code
+            and f.season_api_year = r.season_api_year
+            and f.round_name = r.round_name
+    inner join positions as h
+        on
+            f.league_code = h.league_code
+            and f.season_api_year = h.season_api_year
+            and f.home_team_sk = h.team_sk
+    inner join positions as a
+        on
+            f.league_code = a.league_code
+            and f.season_api_year = a.season_api_year
+            and f.away_team_sk = a.team_sk
+    inner join top_places as th
+        on
+            r.league_code = th.league_code
+            and r.season_api_year = th.season_api_year
+            and r.phase = th.phase
+            and h.standing_rank = th.place
+    inner join top_places as ta
+        on
+            r.league_code = ta.league_code
+            and r.season_api_year = ta.season_api_year
+            and r.phase = ta.phase
+            and a.standing_rank = ta.place
+),
+
+match_that_matters as (
+    select
+        league_code,
+        fixture_sk
+    from top_matches
+    qualify row_number() over (
+        partition by league_code
+        order by
+            greatest(home_rank, away_rank) asc,
+            home_rank + away_rank asc,
+            fixture_date asc,
+            kickoff_datetime asc,
+            fixture_sk asc
+    ) = 1
+),
+
 round_names as (
     select
         league_code,
@@ -136,68 +214,32 @@ round_names as (
         round_number,
         round_letter
     from {{ ref('int_round_names') }}
-),
-
-ranked as (
-    select
-        m.fixture_sk,
-        m.league_code,
-        m.season_api_year,
-        m.round_name,
-        rn.round_label_i18n_key,
-        rn.round_number,
-        rn.round_letter,
-        m.kickoff_datetime,
-        m.kickoff_local,
-        m.kickoff_zone_label,
-        m.fixture_date,
-        m.status_short,
-        m.home_team_sk,
-        m.away_team_sk,
-        o.competition_order,
-        h.standing_rank + a.standing_rank as position_sum
-    from next_matchday as m
-    inner join competition_order as o
-        on m.league_code = o.league_code
-    left join round_names as rn
-        on
-            m.league_code = rn.league_code
-            and m.season_api_year = rn.season_api_year
-            and m.round_name = rn.round_name
-    left join positions as h
-        on
-            m.league_code = h.league_code
-            and m.season_api_year = h.season_api_year
-            and m.home_team_sk = h.team_sk
-    left join positions as a
-        on
-            m.league_code = a.league_code
-            and m.season_api_year = a.season_api_year
-            and m.away_team_sk = a.team_sk
 )
 
 select
-    fixture_sk,
-    league_code,
-    season_api_year,
-    round_name,
-    round_label_i18n_key,
-    round_number,
-    round_letter,
-    kickoff_datetime,
-    kickoff_local,
-    kickoff_zone_label,
-    fixture_date,
-    status_short,
-    home_team_sk,
-    away_team_sk,
-    competition_order,
-    coalesce(
-        position_sum is not null
-        and row_number() over (
-            partition by league_code, (position_sum is null)
-            order by position_sum asc, fixture_date asc, kickoff_datetime asc, fixture_sk asc
-        ) = 1,
-        false
-    ) as is_match_that_matters
-from ranked
+    m.fixture_sk,
+    m.league_code,
+    m.season_api_year,
+    m.round_name,
+    rn.round_label_i18n_key,
+    rn.round_number,
+    rn.round_letter,
+    m.kickoff_datetime,
+    m.kickoff_local,
+    m.kickoff_zone_label,
+    m.fixture_date,
+    m.status_short,
+    m.home_team_sk,
+    m.away_team_sk,
+    o.competition_order,
+    t.fixture_sk is not null as is_match_that_matters
+from next_matchday as m
+inner join competition_order as o
+    on m.league_code = o.league_code
+left join round_names as rn
+    on
+        m.league_code = rn.league_code
+        and m.season_api_year = rn.season_api_year
+        and m.round_name = rn.round_name
+left join match_that_matters as t
+    on m.fixture_sk = t.fixture_sk

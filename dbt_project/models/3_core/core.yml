@@ -347,6 +347,56 @@ models:
       - name: away_goals_rule
         description: True when a two-legged tie of the phase that is level on aggregate goes to the team with more goals in its away leg, in the round's season.
 
+  - name: dim_phase_place
+    description: >
+      What each final place of a phase's table leads to in a season: the title, a continental
+      place, advancement to a later stage, promotion, relegation or a tournament place, directly or
+      through a play-off (the competition_phase_places seed). A season without rows has no places
+      here, and a place with no outcome has no row. A place is the rank in each of the phase's
+      tables, so a phase played in several tables gives every table the same places. Joins
+      dim_round on (league_code, season_api_year, phase) and dim_competition_season on
+      (league_code, season_api_year). Grain: (league_code, season_api_year, phase, place).
+    config:
+      tags: ["core", "dimension"]
+    tests:
+      - not_null_columns:
+          name: not_null_columns_dim_phase_place
+          columns:
+            - league_code
+            - season_api_year
+            - phase
+            - place
+      - dbt_utils.unique_combination_of_columns:
+          name: phase_places_do_not_overlap
+          combination_of_columns: [league_code, season_api_year, phase, place]
+    columns:
+      - name: league_code
+        description: "{{ doc('league_code') }}"
+      - name: season_api_year
+        description: "{{ doc('season_api_year') }}"
+      - name: phase
+        description: The phase of the competition whose table the place is in, as dim_round names it.
+      - name: place
+        description: The final place in the phase's table, 1 the top.
+      - name: decides_title
+        description: True when the place wins the competition's title.
+      - name: decides_continental_place
+        description: True when the place gives a place in a continental club competition next season, by the competition's base allocation.
+      - name: decides_advancement
+        description: True when the place goes on to a later stage of the same competition.
+      - name: decides_promotion
+        description: True when the place goes up a division.
+      - name: decides_relegation
+        description: True when the place goes down a division.
+      - name: decides_tournament_qualification
+        description: True when the place gives a place in a national-team tournament.
+      - name: via_play_off
+        description: True when the place does not get its outcome directly but plays a play-off for it.
+      - name: target_competition
+        description: The competition the place leads to, or whose play-off it enters; NULL for the title.
+      - name: target_stage
+        description: The stage of target_competition the place enters; NULL for the title and for promotion or relegation.
+
   - name: dim_league
     description: "Canonical competition dimension, for leagues, cups and tournaments alike. Grain: league_api_id, one row per league_code. Provider fields come from base_apif__league_entity (latest season row per league_api_id); our own classification comes from the competition_registry and competition_types seeds. This is the only model that reads the competition_registry seed: every other model reads competition facts here. Surrogate key is the API integer directly."
     meta:

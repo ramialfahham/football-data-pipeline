@@ -2596,8 +2596,7 @@ models:
       Every competition's next matchday: one row per upcoming fixture in the round of that
       competition's earliest fixture not yet started. Grain: fixture_sk.
 
-      Upcoming means a scheduled status (NS or TBD) and a date on or after the build day, so a
-      fixture left at NS in the past is excluded. Every competition with an upcoming fixture is
+      Upcoming means fct_fixture.is_upcoming. Every competition with an upcoming fixture is
       present, cups and tournaments included; nothing is capped here. A postponed match keeps its
       original round name, so a rescheduled straggler can be a one-match matchday until it is
       played.
@@ -2673,7 +2672,7 @@ models:
               to: ref('dim_team')
               field: team_sk
       - name: is_match_that_matters
-        description: "True on at most one fixture per competition: the one of the matchday whose two teams have the lowest sum of table positions, ties to the earlier kickoff then fixture_sk. A position is a team's rank in the one standings section it belongs to that season; where either side has none (a knockout round, a split season) no fixture of that competition is flagged."
+        description: "True on at most one fixture per competition: the match of the round between two top teams, a top team standing on a place whose zone (dim_phase_place) decides the title or, directly, a continental place, or in a continental cup's league phase direct advancement. Every fixture of the round competes, played or not: the better position of the weaker team first, then the lower sum of positions, then the earlier kick-off, then fixture_sk. True only while that fixture is upcoming; a round without a match between two top teams has none. A position is a team's rank in the one standings section it belongs to that season."
         tests:
           - accepted_values:
               values: [true, false]
@@ -2966,7 +2965,7 @@ models:
               values: [true, false]
               quote: false
       - name: is_match_that_matters
-        description: "mart_next_matchday's flag on the one fixture of the next round whose two teams have the lowest sum of table positions; false on every other row."
+        description: "mart_next_matchday's flag on the match between two top teams of the next round, while it is upcoming; false on every other row."
         tests:
           - accepted_values:
               values: [true, false]
