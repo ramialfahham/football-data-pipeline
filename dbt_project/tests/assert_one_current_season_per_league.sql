@@ -66,7 +66,7 @@ seasons_missing_player_stats as (
     from {{ ref('fct_fixture') }} as f
     left join matches_with_player_stats as s
         on f.fixture_sk = s.fixture_sk
-    where f.status_short in ('FT', 'AET', 'PEN') and s.fixture_sk is null
+    where f.is_played and s.fixture_sk is null
     group by f.season_sk
 ),
 

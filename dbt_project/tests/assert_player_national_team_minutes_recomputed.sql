@@ -16,7 +16,7 @@ with lines as (
         on s.league_code = c.league_code
     where
         c.entity_type = 'national'
-        and f.status_short in ('FT', 'AET', 'PEN')
+        and f.is_played
         and f.goals_home is not null
         and f.goals_away is not null
         and date(f.kickoff_datetime) >= date '2025-07-01'

@@ -121,7 +121,7 @@ fixtures as (
     select
         fixture_id,
         league_code,
-        status_short,
+        is_finished,
         cast(home_team_id as int64) as home_team_id,
         cast(away_team_id as int64) as away_team_id,
         goals_home,
@@ -192,7 +192,7 @@ team_matches as (
         home_team_id as team_id
     from fixtures
     where
-        status_short in ('FT', 'AET', 'PEN', 'AWD', 'WO') and goals_home is not null and goals_away is not null
+        is_finished and goals_home is not null and goals_away is not null
         and home_team_id is not null and away_team_id is not null
     union all
     select
@@ -201,7 +201,7 @@ team_matches as (
         away_team_id
     from fixtures
     where
-        status_short in ('FT', 'AET', 'PEN', 'AWD', 'WO') and goals_home is not null and goals_away is not null
+        is_finished and goals_home is not null and goals_away is not null
         and home_team_id is not null and away_team_id is not null
 ),
 
@@ -210,7 +210,7 @@ in_context as (
         l.*,
         if(l.team_id = f.home_team_id, f.away_team_id, f.home_team_id) as opponent_team_id,
         if(l.team_id = f.home_team_id, f.goals_home, f.goals_away) as goals_for,
-        f.status_short in ('FT', 'AET', 'PEN', 'AWD', 'WO') and f.goals_home is not null and f.goals_away is not null
+        f.is_finished and f.goals_home is not null and f.goals_away is not null
             as is_finished,
         me.fixture_id is not null as match_has_events,
         mm.fixture_id is not null as match_has_a_misfiled_event,

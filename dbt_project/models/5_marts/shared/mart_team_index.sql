@@ -101,8 +101,8 @@ fixtures as (
         away_team_sk,
         goals_home,
         goals_away,
-        date(fixture_date) as fixture_date,
-        status_short in ('FT', 'AET', 'PEN', 'AWD', 'WO') as is_finished
+        is_finished,
+        date(fixture_date) as fixture_date
     from {{ ref('fct_fixture') }}
 ),
 

@@ -6,7 +6,7 @@
 select fixture_sk
 from {{ ref('fct_fixture') }}
 where
-    status_short in ('FT', 'AET', 'PEN')
+    is_played
     and goals_home is not null
     and goals_away is not null
     and (

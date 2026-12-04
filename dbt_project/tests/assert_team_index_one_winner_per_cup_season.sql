@@ -29,7 +29,7 @@ finals as (
             and f.round_name = r.round_name
     where r.round_stage_kind = 'final'
     group by f.league_code, f.season_api_year
-    having logical_and(f.status_short in ('FT', 'AET', 'PEN', 'AWD', 'WO'))
+    having logical_and(f.is_finished)
 ),
 
 counted_competitions as (

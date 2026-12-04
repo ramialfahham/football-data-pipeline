@@ -194,7 +194,7 @@ latest_played_season as (
         league_code as played_league_code,
         max(season_api_year) as latest_played_season
     from {{ ref('fct_fixture') }}
-    where status_short in ('FT', 'AET', 'PEN')
+    where is_played
     group by league_code
 ),
 
@@ -203,7 +203,7 @@ seasons_missing_player_stats as (
     from {{ ref('fct_fixture') }} as f
     left join matches_with_player_stats as s
         on f.fixture_sk = s.fixture_sk
-    where f.status_short in ('FT', 'AET', 'PEN') and s.fixture_sk is null
+    where f.is_played and s.fixture_sk is null
     group by f.season_sk
 ),
 

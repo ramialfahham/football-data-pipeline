@@ -47,7 +47,7 @@ fixtures as (
         league_code,
         season_api_year,
         round_name,
-        status_short in ('FT', 'AET', 'PEN', 'AWD', 'WO') as is_finished
+        is_finished
     from {{ ref('fct_fixture') }}
 ),
 
