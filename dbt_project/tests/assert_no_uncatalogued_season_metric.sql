@@ -55,7 +55,7 @@
 {% endif %}
 
 with catalogue as (
-    select entity, metric_id from {{ ref('metric_catalogue') }}
+    select entity, metric_id from {{ ref('dim_metric') }}
 ),
 
 model_metric_columns as (

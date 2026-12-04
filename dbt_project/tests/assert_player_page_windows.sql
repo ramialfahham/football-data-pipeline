@@ -56,7 +56,7 @@ lower_better_ranks as (
         'lower_better rank 1 is not the lowest' as failure,
         concat(b.league_code, ' ', b.season_api_year, ' ', b.position_group, ' ', b.metric_key) as grain
     from {{ ref('mart_player_competition_benchmarks') }} as b
-    inner join {{ ref('metric_catalogue') }} as c
+    inner join {{ ref('dim_metric') }} as c
         on b.metric_key = c.metric_id and c.entity = 'player'
     where c.direction = 'lower_better'
     group by b.league_code, b.season_api_year, b.position_group, b.metric_key

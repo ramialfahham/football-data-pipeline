@@ -26,7 +26,7 @@ catalogue as (
     select
         metric_id,
         format
-    from {{ ref('metric_catalogue') }}
+    from {{ ref('dim_metric') }}
     where entity = 'player'
 ),
 
