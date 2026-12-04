@@ -40,7 +40,7 @@ fixtures as (
         fixture_date,
         kickoff_datetime,
         round_name,
-        status_short
+        is_upcoming
     from {{ ref('fct_fixture') }}
 ),
 
@@ -76,9 +76,7 @@ standing_context as (
 upcoming_candidates as (
     select *
     from fixtures
-    where
-        status_short in ('NS', 'TBD')
-        and fixture_date >= current_date()
+    where is_upcoming
 ),
 
 next_round as (
