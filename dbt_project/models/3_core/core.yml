@@ -222,6 +222,13 @@ models:
       - name: region_name_i18n_key
         description: "i18n key for the translated region label. English resolves from region_name, not through this."
         tests: [unique]
+      - name: region_rank
+        description: "Hand-set rank across the regions, UEFA 1 through OFC 7: orders regions where nothing more specific separates them."
+        tests: [unique]
+      - name: top_club_competition
+        description: "The league_code of the region's top club competition, whose results rank the region's clubs. NULL for FIFA and Oceania."
+      - name: continental_championship
+        description: "The league_code of the region's championship for national teams, whose latest edition ranks the region's national teams. NULL for FIFA and Oceania."
 
   - name: dim_round
     description: >
@@ -358,6 +365,12 @@ models:
         tests:
           - accepted_values:
               values: ['club', 'national']
+      - name: display_group
+        description: "The navigation group of the competition's type: leagues, cups, continental-club or national-teams. NULL when the type is not browsable."
+      - name: competition_type_label_en
+        description: "The English name of the competition's type, the heading shown above a group of competitions."
+      - name: competition_type_label_i18n_key
+        description: "The i18n key of the competition type's translated heading."
       - name: parent_competition
         description: "The league_code of the competition this one leads to or belongs under: a qualifier's tournament (WCQEU to WC), a domestic cup's league (DFBP to BL1). NULL when it has none."
         tests:
