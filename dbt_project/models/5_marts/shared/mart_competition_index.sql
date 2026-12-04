@@ -79,7 +79,7 @@ last_fixture as (
         league_code,
         max(kickoff_datetime) as last_kickoff_datetime
     from import_fct_fixture
-    where kickoff_datetime < current_timestamp()
+    where is_finished
     group by league_code
 ),
 

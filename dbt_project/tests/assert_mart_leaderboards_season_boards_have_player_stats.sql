@@ -24,5 +24,5 @@ inner join served
     on f.season_sk = served.season_sk
 left join with_stats
     on f.fixture_sk = with_stats.fixture_sk
-where f.status_short in ('FT', 'AET', 'PEN') and with_stats.fixture_sk is null
+where f.is_played and with_stats.fixture_sk is null
 group by f.season_sk

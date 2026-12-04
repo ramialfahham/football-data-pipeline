@@ -92,7 +92,7 @@ models:
       - name: next_kickoff_datetime
         description: "Earliest upcoming fixture kickoff for this league_code. NULL when nothing is scheduled."
       - name: last_kickoff_datetime
-        description: "Most recent past fixture kickoff for this league_code. NULL when nothing has ever been played."
+        description: "Kickoff of this league_code's most recent finished match. NULL when none has finished."
       - name: current_round_label_i18n_key
         description: "The copy key that names the round the competition's next matchday is in, the competition's own name for it (int_round_names). NULL when nothing is scheduled."
       - name: current_round_number
