@@ -1,27 +1,21 @@
 {#
-  A player's minutes for a national team since the national-team window start
-  (int_season__current), beside the team's own minutes over
+  A player's minutes for a national team since 1 July 2025, beside the team's own minutes over
   the same matches: the length of each of its matches with player data, 90, or 120 after extra
   time. A regular played at least a third of the team's minutes.
 
   Grain: (player_sk, team_sk).
 #}
 
-with window_start as (
-    select national_window_start_date from {{ ref('int_season__current') }}
-),
-
-legs as (
+with legs as (
     select
-        l.player_sk,
-        l.team_sk,
-        l.fixture_sk,
-        l.minutes
-    from {{ ref('int_legs__player_match') }} as l
-    cross join window_start as w
+        player_sk,
+        team_sk,
+        fixture_sk,
+        minutes
+    from {{ ref('int_legs__player_match') }}
     where
-        l.entity_type = 'national'
-        and date(l.kickoff_datetime) >= w.national_window_start_date
+        entity_type = 'national'
+        and date(kickoff_datetime) >= date '{{ var("national_team_regulars_since") }}'
 ),
 
 matches as (

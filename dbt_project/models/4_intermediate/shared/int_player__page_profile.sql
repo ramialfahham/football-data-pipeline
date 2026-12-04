@@ -177,9 +177,8 @@ national_team as (
 
 current_seasons as (
     select
-        split_year_season,
-        calendar_year_season
-    from {{ ref('int_season__current') }}
+        extract(year from date_sub(current_date(), interval 6 month)) as split_year_season,
+        extract(year from current_date()) as calendar_year_season
 ),
 
 national_legs as (

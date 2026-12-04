@@ -9,10 +9,8 @@
 
 with current_seasons as (
     select
-        split_year_season,
-        calendar_year_season,
-        national_window_start_date
-    from {{ ref('int_season__current') }}
+        extract(year from date_sub(current_date(), interval 6 month)) as split_year_season,
+        extract(year from current_date()) as calendar_year_season
 ),
 
 edition_ends as (
@@ -38,7 +36,7 @@ matches_played as (
     where
         s.minutes_played > 0
         and case
-            when s.page_tab = 'national_team' then e.last_match_on >= c.national_window_start_date
+            when s.page_tab = 'national_team' then e.last_match_on >= date(c.split_year_season - 1, 7, 1)
             when m.season_type = 'split_year' then m.split_year_season >= c.split_year_season - 1
             else m.calendar_year_season >= c.calendar_year_season - 1
         end

@@ -87,8 +87,8 @@ exception below; `scripts/check_layer_contract.py` enforces this on every layer.
 - **The one exception: `incremental` on a `3_core` fact whose source delivers only a per-run
   delta** (the latest fixtures), because a full rebuild from that source would lose the history. A
   fact whose source holds the full history stays a table rebuilt in full every night:
-  `fct_fixture`, `fct_fixture_event`, `fct_standings`,
-  `fct_team_market_value_snapshot`, and `fct_fixture_player_stats` and `fct_fixture_team_stats`,
+  `fct_fixture`, `fct_fixture_event`, `fct_standings`, and `fct_fixture_player_stats` and
+  `fct_fixture_team_stats`,
   whose base keeps every match's latest line, so a change to the cleaning reaches every match.
 - No ephemeral models.
 
@@ -267,7 +267,6 @@ Canonical fact inventory for this project:
 | `fct_fixture_player_stats` | `(fixture_sk, team_sk, player_sk)` | `base_apif__fixture_players_checked` (from `base_apif__fixture_players`), `base_apif__fixture_players_from_lineups` | `player_statistics_json[0]` flattened into measures; for a played team match without it, or a sheet player with a card and no stat line, the team sheet and match events. |
 | `fct_fixture_event` | `event_sk` hashed over full staging grain | `base_apif__fixture_events_checked` (from `base_apif__fixture_events` and `base_apif__lineups`) | What counts as a goal is `is_goal`, defined once in `base_apif__fixture_events`; a scorer or assister off the pitch on the line-up is withheld in `base_apif__fixture_events_checked`. |
 | `fct_fixture_lineup` | `(fixture_sk, team_sk, player_sk)` | `base_apif__lineups` (with seed `fixture_lineup_corrections`) | Starters and bench from each team's latest line-up or a researched one, with the substitutions paired from the match events and the match's line-up state. |
-| `fct_team_market_value_snapshot` | `(team_sk, league_code, as_of_date, source_code)` | seed `team_market_value_snapshot` | Seed-loaded squad market-value snapshots of a competition's teams (EUR). |
 
 Every fact carries `league_code` so it is safe to union across leagues.
 
@@ -323,7 +322,6 @@ Canonical mart inventory (exhaustive) for this project:
 | `mart_player_index` | player_sk | The Players page: every player with a Player page and the orders the page shows, World's best and players by nation. Reads `mart_player_profile` and `mart_team_index` in its own layer. |
 | `mart_standings` | (league_code, season_api_year, group_name, team_sk) | The league's official standings row, the provider's except where corrected to the league's figures (rank, points, W/D/L, goals scored and conceded, goal difference, form) plus `table_kind`, the section's kind (league / group / conference / split_round / ranking) resolved from its name through the `standings_table_kinds` seed. Teams level on points stand in the league's tie-break order where our table equals the provider's (`int_standings__official_rank`). |
 | `mart_competition_season_summary` | (league_code, season_api_year) | The season's headline tallies over finished matches: matches, goals, goals per match, home/away/draw split, the biggest-margin and most-goals fixtures, the longest unbeaten and winless runs with their holders. Composes `int_legs__team_match`; results tallied at competition grain, not catalogue metrics. |
-| `mart_team_market_value` | (team_sk, league_code) | A team's latest squad market value in a competition. |
 | `mart_team_profile` | (team_sk, season_sk) | v2 team profile: full-season metrics, streaks. |
 | `mart_player_profile` | (player_sk, season_sk) | v2 player profile rollup. |
 | `mart_team_window_metrics` | (fixture_sk, team_sk) | A team's metrics over a window, for the match whose page shows them: its form before an upcoming match, the match alone once played. |

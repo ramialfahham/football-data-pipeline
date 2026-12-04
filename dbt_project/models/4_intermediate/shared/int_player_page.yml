@@ -39,7 +39,7 @@ models:
 
   - name: int_player__national_team_minutes
     description: >
-      A player's minutes for a national team since 1 July of last split-year season, beside the team's own minutes over
+      A player's minutes for a national team since 1 July 2025, beside the team's own minutes over
       the same matches: the length of each of its matches with player data, 90, or 120 after extra
       time. A regular played at least a third of the team's minutes. Grain: (player_sk, team_sk).
     config:
@@ -72,12 +72,12 @@ models:
               to: ref('dim_team')
               field: team_sk
       - name: national_team_minutes
-        description: "The player's minutes for the team since 1 July of last split-year season; 0 when his matches carry no minutes."
+        description: "The player's minutes for the team since 1 July 2025; 0 when his matches carry no minutes."
         tests:
           - dbt_utils.accepted_range:
               min_value: 0
       - name: national_team_match_minutes
-        description: "The team's minutes since 1 July of last split-year season over its matches with player data: 90 a match, 120 after extra time."
+        description: "The team's minutes since 1 July 2025 over its matches with player data: 90 a match, 120 after extra time."
         tests:
           - dbt_utils.accepted_range:
               min_value: 90
@@ -557,25 +557,3 @@ models:
         description: "{{ doc('offsides_per90') }}"
       - name: goals_against_per90
         description: "{{ doc('goals_against_per90') }}"
-
-  - name: int_season__current
-    description: >
-      The seasons the build date falls in, one row: the split-year season (it starts on 1 July),
-      the calendar-year season, and the start of the national-team window, 1 July of last
-      split-year season.
-    config:
-      tags: ["intermediate", "football", "player"]
-    tests:
-      - not_null_columns:
-          name: not_null_columns_int_season__current
-          columns:
-            - split_year_season
-            - calendar_year_season
-            - national_window_start_date
-    columns:
-      - name: split_year_season
-        description: "The split-year season the build date falls in, named by its starting year."
-      - name: calendar_year_season
-        description: "The calendar-year season the build date falls in."
-      - name: national_window_start_date
-        description: "1 July of last split-year season: national-team matches on or after it count as this season or last."
