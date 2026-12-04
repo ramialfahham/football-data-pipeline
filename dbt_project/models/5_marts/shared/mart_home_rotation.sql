@@ -21,12 +21,12 @@
   slot's leagues, in their last completed season. The Home boards are the home_boards seed;
   home_boards lists those shown for the row's field.
 
-  The draw: one slot per build among the slots in season whose Top players and Top teams each have
-  a board to show, each with probability its weight over the sum of those weights. It takes the
-  slot with the smallest -ln(u) / weight, u uniform, which is that weighted draw. The table is the
-  build's draw, so every reader sees the same slot. is_shown_on_home marks the drawn slot's leagues
-  that are in season, on their 'current' rows; when no slot can be drawn it marks the fallback
-  slot's 'fallback' rows.
+  The draw: one slot per build among the slots in season with at least one Home board to show,
+  each with probability its weight over the sum of those weights. It takes the slot with the
+  smallest -ln(u) / weight, u uniform, which is that weighted draw. The table is the build's draw,
+  so every reader sees the same slot. is_shown_on_home marks the drawn slot's leagues that are in
+  season, on their 'current' rows; when no slot can be drawn it marks the fallback slot's
+  'fallback' rows. A block with no board in home_boards is left out of the page.
 
   Grain: (league_code, board_role). league_code discriminates the competition and is not a
   BigQuery partition or cluster key.
@@ -165,8 +165,7 @@ field_boards as (
     select
         board_role,
         slot,
-        array_agg(metric_key order by metric_key) as home_boards,
-        count(distinct block) = 2 as both_blocks_have_a_board
+        array_agg(metric_key order by metric_key) as home_boards
     from boards
     group by board_role, slot
 ),
@@ -178,7 +177,7 @@ drawable_slots as (
     from gated
     inner join field_boards
         on gated.board_role = field_boards.board_role and gated.slot = field_boards.slot
-    where gated.slot_is_in_season and field_boards.both_blocks_have_a_board
+    where gated.slot_is_in_season
 ),
 
 -- One row whatever the number of drawable slots, read once below, so the draw is made once.

@@ -2685,8 +2685,8 @@ models:
     description: >
       Which league sits in which Home slot, in which season, whether the slot is in season, and
       which leagues and boards Home's Top players and Top teams show this build. Each build draws
-      one slot, by weight, over the slots in season whose two blocks each have a board to show,
-      and both blocks show it. Home's boards follow the ranking rule of every board: a board is
+      one slot, by weight, over the slots in season with at least one Home board to show, and
+      both blocks show it; a block with no board is left out. Home's boards follow the ranking rule of every board: a board is
       shown only when every league of its field has its leader on it. Grain: (league_code,
       board_role).
 
@@ -2752,7 +2752,7 @@ models:
       - name: home_boards
         description: "The Home boards shown for this row's field: those on which every league of the field has its leader. The field is the slot's in-season leagues on 'current' rows and the fallback slot's leagues on 'fallback' rows; empty on a row outside a field."
       - name: is_shown_on_home
-        description: "Whether Home's Top players and Top teams show this league in this row's season this build: the drawn slot's leagues in season on their 'current' rows, or, when no slot can be drawn, the fallback slot's 'fallback' rows. A slot can be drawn when it is in season and Top players and Top teams each have a board in home_boards. The slot is drawn once per build, each such slot with probability its weight over the sum of their weights."
+        description: "Whether Home's Top players and Top teams show this league in this row's season this build: the drawn slot's leagues in season on their 'current' rows, or, when no slot can be drawn, the fallback slot's 'fallback' rows. A slot can be drawn when it is in season and has at least one board in home_boards. The slot is drawn once per build, each such slot with probability its weight over the sum of their weights."
 
   - name: mart_competition_fixtures
     description: >
