@@ -46,9 +46,7 @@ with upcoming as (
         season_api_year,
         kickoff_datetime
     from {{ ref('fct_fixture') }}
-    where
-        status_short in ('NS', 'TBD')
-        and fixture_date >= current_date()
+    where is_upcoming
 ),
 
 competitions as (

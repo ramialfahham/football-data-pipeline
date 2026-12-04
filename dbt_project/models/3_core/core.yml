@@ -788,6 +788,7 @@ models:
             - kickoff_zone_label
             - is_finished
             - is_played
+            - is_upcoming
             - is_awarded_result
             - is_shootout
             - is_table_shootout
@@ -918,6 +919,8 @@ models:
           - dbt_utils.expression_is_true:
               expression: "= false or is_finished"
               name: fixture_played_is_finished
+      - name: is_upcoming
+        description: "True when the match has not kicked off at build time: not started with its kickoff still ahead, or its time still to be set and its date today or later. A match past its kickoff that has not started is awaiting its result, not upcoming."
       - name: is_awarded_result
         description: "True where the match was decided off the pitch, a technical loss or a walkover. It counts for points and goals and never has a stat line."
         tests:

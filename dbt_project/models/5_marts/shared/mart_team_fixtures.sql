@@ -11,8 +11,8 @@
   frontend. upcoming_order and result_order order the same rows across all of a
   team's competitions, for lists that mix them.
 
-  Rows exist for every fixture; ranks are populated only for scheduled (NS/TBD,
-  dated today or later) and finished-with-leg fixtures. Live / postponed / cancelled rows carry null
+  Rows exist for every fixture; ranks are populated only for upcoming (fct_fixture.is_upcoming)
+  and finished-with-leg fixtures. Live / postponed / cancelled rows carry null
   ranks (no honest place in "next" or "recent results").
 
   No slug column: the published fixture URL identity is a separate product
@@ -33,6 +33,7 @@ with fixtures as (
         kickoff_zone_label,
         round_name,
         status_short,
+        is_upcoming,
         home_team_sk,
         away_team_sk
     from {{ ref('fct_fixture') }}
@@ -74,6 +75,7 @@ sides as (
         kickoff_zone_label,
         round_name,
         status_short,
+        is_upcoming,
         home_team_sk as team_sk,
         away_team_sk as opponent_team_sk,
         true as is_home
@@ -88,6 +90,7 @@ sides as (
         kickoff_zone_label,
         round_name,
         status_short,
+        is_upcoming,
         away_team_sk as team_sk,
         home_team_sk as opponent_team_sk,
         false as is_home
@@ -105,6 +108,7 @@ joined as (
         s.kickoff_zone_label,
         s.round_name,
         s.status_short,
+        s.is_upcoming,
         s.is_home,
         s.opponent_team_sk,
         t.team_name as opponent_name,
@@ -118,9 +122,7 @@ joined as (
         -- has_result = a tested result leg exists (int_legs requires FT/AET/PEN with
         -- non-null scores). This — not raw status — is the honest "show in recent
         -- results" population; a finished fixture with null scores has no leg.
-        l.fixture_sk is not null as has_result,
-        -- a scheduled fixture whose date has passed is stale, never the next match
-        s.status_short in ('NS', 'TBD') and date(s.kickoff_datetime) >= current_date() as is_upcoming
+        l.fixture_sk is not null as has_result
     from sides as s
     left join teams as t
         on s.opponent_team_sk = t.team_sk
