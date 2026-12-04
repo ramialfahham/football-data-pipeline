@@ -44,9 +44,7 @@ upcoming as (
     from {{ ref('fct_fixture') }} as f
     left join {{ ref('dim_league') }} as reg
         on f.league_code = reg.league_code
-    where
-        f.status_short in ('NS', 'TBD')
-        and f.fixture_date >= current_date()
+    where f.is_upcoming
 ),
 
 sides as (

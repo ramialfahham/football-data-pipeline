@@ -3219,7 +3219,7 @@ models:
       - name: has_result
         description: "True when a finished result is attached to this fixture. It is NOT the opposite of is_upcoming: a postponed, abandoned or cancelled fixture is false on both, so test the flag you mean rather than negating the other one."
       - name: is_upcoming
-        description: "True when the fixture is still to be played - the provider has it as not started or its date is still to be confirmed, and its date is today or later. It is NOT the opposite of has_result: a postponed or abandoned fixture is false on both."
+        description: "fct_fixture's is_upcoming: the match has not kicked off. It is NOT the opposite of has_result: a postponed or abandoned fixture, or one past its kickoff and awaiting its result, is false on both."
       - name: upcoming_rank
         description: "1 for this team's next fixture in this competition-season, 2 for the one after, and so on by kickoff time. NULL for any fixture that is not upcoming, so the ranks run 1..n over upcoming fixtures alone with no gaps."
       - name: recency_rank

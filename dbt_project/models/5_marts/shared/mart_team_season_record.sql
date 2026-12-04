@@ -23,9 +23,7 @@ with upcoming as (
         league_code,
         season_api_year
     from {{ ref('fct_fixture') }}
-    where
-        status_short in ('NS', 'TBD')
-        and fixture_date >= current_date()
+    where is_upcoming
 ),
 
 sides as (

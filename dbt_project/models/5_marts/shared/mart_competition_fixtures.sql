@@ -67,6 +67,7 @@ with fixtures as (
         fixture_date,
         status_short,
         is_awarded_result,
+        is_upcoming,
         goals_home,
         goals_away,
         shootout_home,
@@ -99,14 +100,14 @@ team_next as (
             home_team_sk as team_sk,
             kickoff_datetime
         from fixtures
-        where status_short in ('NS', 'TBD') and kickoff_datetime > current_timestamp()
+        where is_upcoming
         union all
         select
             fixture_sk,
             away_team_sk as team_sk,
             kickoff_datetime
         from fixtures
-        where status_short in ('NS', 'TBD') and kickoff_datetime > current_timestamp()
+        where is_upcoming
     )
     qualify row_number() over (partition by team_sk order by kickoff_datetime asc, fixture_sk asc) = 1
 ),
