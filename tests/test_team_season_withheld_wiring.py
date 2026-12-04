@@ -498,7 +498,7 @@ def test_the_published_table_test_leaves_out_only_the_withheld_team_seasons():
     assert (
         "t.published_rank - countif(w.team_sk is not null and w.published_rank < t.published_rank) "
         "as published_place, "
-        "t.rebuilt_rank - countif(w.team_sk is not null and w.rebuilt_rank < t.rebuilt_rank) "
+        "t.rebuilt_rank - countif(w.team_sk is not null and w.rebuilt_order < t.rebuilt_order) "
         "as rebuilt_place from section_teams as t left join section_teams as w on "
         "t.league_code = w.league_code and t.season_api_year = w.season_api_year "
         "and t.group_name = w.group_name and t.ingested_at = w.ingested_at and w.is_withheld group by"
@@ -524,42 +524,51 @@ def test_the_answer_key_of_the_published_table_comparison_runs_the_macro_on_its_
     text = _sql(TESTS / "assert_published_table_mismatches_answer_key.sql")
     assert _stays_at_error(text)
     assert "{{ published_table_mismatches('compared') }}" in text
-    assert "in ('C:3', 'D:3', 'M:2', 'Q:1', 'R:1') as is_withheld from compared_rows" in text
+    assert "in ('C:3', 'D:3', 'M:2', 'Q:1', 'R:1', 'S:2', 'T:2') as is_withheld from compared_rows" in text
     assert (
         "expected as ( select * from unnest([ struct('B' as group_name, 1 as team_sk), ('B', 2), ('D', 1), "
-        "('D', 2), ('H', 2), ('I2', 1), ('I2', 2), ('K', 4), ('L', 2), ('O', 1), ('P', 1) ]) )"
+        "('D', 2), ('H', 2), ('I2', 1), ('I2', 2), ('K', 4), ('L', 2), ('O', 1), ('P', 1), "
+        "('T', 1), ('T', 4) ]) )"
     ) in text
     assert (
-        "('XX', 2025, 'P', timestamp('2025-01-16'), 1, 1, 3, 9, 9, false, true), "
-        "('XX', 2025, 'P', timestamp('2025-01-16'), 2, 2, cast(null as int64), 9, 9, false, true), "
-        "('XX', 2025, 'P', timestamp('2025-01-16'), 3, 3, cast(null as int64), 9, 9, false, true), "
-        "('XX', 2025, 'P', timestamp('2025-01-16'), 4, 4, 4, 3, 3, false, true), "
-        "('XX', 2025, 'Q', timestamp('2025-01-17'), 1, 1, 3, 9, 3, false, true), "
-        "('XX', 2025, 'Q', timestamp('2025-01-17'), 2, 2, 1, 6, 6, false, true), "
-        "('XX', 2025, 'Q', timestamp('2025-01-17'), 3, 3, 2, 3, 3, false, true), "
-        "('XX', 2025, 'R', timestamp('2025-01-18'), 1, 1, 1, 9, 3, false, true), "
-        "('XX', 2025, 'R', timestamp('2025-01-18'), 2, 1, 2, 9, 9, false, true), "
-        "('XX', 2025, 'R', timestamp('2025-01-18'), 3, 3, 3, 3, 3, false, true) ]) ),"
+        "('XX', 2025, 'P', timestamp('2025-01-16'), 1, 1, 3, 3, 9, 9, false, true), "
+        "('XX', 2025, 'P', timestamp('2025-01-16'), 2, 2, cast(null as int64), 1, 9, 9, false, true), "
+        "('XX', 2025, 'P', timestamp('2025-01-16'), 3, 3, cast(null as int64), 1, 9, 9, false, true), "
+        "('XX', 2025, 'P', timestamp('2025-01-16'), 4, 4, 4, 4, 3, 3, false, true), "
+        "('XX', 2025, 'Q', timestamp('2025-01-17'), 1, 1, 3, 3, 9, 3, false, true), "
+        "('XX', 2025, 'Q', timestamp('2025-01-17'), 2, 2, 1, 1, 6, 6, false, true), "
+        "('XX', 2025, 'Q', timestamp('2025-01-17'), 3, 3, 2, 2, 3, 3, false, true), "
+        "('XX', 2025, 'R', timestamp('2025-01-18'), 1, 1, 1, 1, 9, 3, false, true), "
+        "('XX', 2025, 'R', timestamp('2025-01-18'), 2, 1, 2, 2, 9, 9, false, true), "
+        "('XX', 2025, 'R', timestamp('2025-01-18'), 3, 3, 3, 3, 3, 3, false, true), "
+        "('XX', 2025, 'S', timestamp('2025-01-19'), 1, 1, 1, 1, 9, 9, false, true), "
+        "('XX', 2025, 'S', timestamp('2025-01-19'), 2, 2, cast(null as int64), 2, 6, 5, false, true), "
+        "('XX', 2025, 'S', timestamp('2025-01-19'), 3, 3, cast(null as int64), 2, 6, 6, false, true), "
+        "('XX', 2025, 'S', timestamp('2025-01-19'), 4, 4, 4, 4, 3, 3, false, true), "
+        "('XX', 2025, 'T', timestamp('2025-01-20'), 1, 1, 4, 4, 9, 9, false, true), "
+        "('XX', 2025, 'T', timestamp('2025-01-20'), 2, 2, cast(null as int64), 2, 6, 5, false, true), "
+        "('XX', 2025, 'T', timestamp('2025-01-20'), 3, 3, cast(null as int64), 2, 6, 6, false, true), "
+        "('XX', 2025, 'T', timestamp('2025-01-20'), 4, 4, 1, 1, 3, 3, false, true) ]) ),"
     ) in text
     assert (
-        "('XX', 2025, 'L', timestamp('2025-01-12'), 2, 2, 2, 6, 5, false, true), "
-        "('XX', 2025, 'L', timestamp('2025-01-12'), 3, 3, 3, 3, 3, false, true), "
-        "('XX', 2025, 'M', timestamp('2025-01-13'), 1, 1, 1, 9, 9, false, true), "
-        "('XX', 2025, 'M', timestamp('2025-01-13'), 2, 2, 2, 6, 5, false, true), "
+        "('XX', 2025, 'L', timestamp('2025-01-12'), 2, 2, 2, 2, 6, 5, false, true), "
+        "('XX', 2025, 'L', timestamp('2025-01-12'), 3, 3, 3, 3, 3, 3, false, true), "
+        "('XX', 2025, 'M', timestamp('2025-01-13'), 1, 1, 1, 1, 9, 9, false, true), "
+        "('XX', 2025, 'M', timestamp('2025-01-13'), 2, 2, 2, 2, 6, 5, false, true), "
     ) in text
     assert (
-        "('XX', 2025, 'N', timestamp('2025-01-14'), 2, 2, 2, 6, 5, false, false), "
+        "('XX', 2025, 'N', timestamp('2025-01-14'), 2, 2, 2, 2, 6, 5, false, false), "
     ) in text
-    assert "('XX', 2025, 'O', timestamp('2025-01-15'), 1, cast(null as int64), 1, 9, 8, false, true), " in text
+    assert "('XX', 2025, 'O', timestamp('2025-01-15'), 1, cast(null as int64), 1, 1, 9, 8, false, true), " in text
     assert (
-        "('XX', 2025, 'K', timestamp('2025-01-11'), 2, 2, 3, 6, 6, true, true), "
-        "('XX', 2025, 'K', timestamp('2025-01-11'), 3, 3, 4, 6, 6, true, true), "
-        "('XX', 2025, 'K', timestamp('2025-01-11'), 4, 4, 2, 4, 4, false, true), "
+        "('XX', 2025, 'K', timestamp('2025-01-11'), 2, 2, 3, 3, 6, 6, true, true), "
+        "('XX', 2025, 'K', timestamp('2025-01-11'), 3, 3, 4, 4, 6, 6, true, true), "
+        "('XX', 2025, 'K', timestamp('2025-01-11'), 4, 4, 2, 2, 4, 4, false, true), "
     ) in text
     assert (
-        "('XX', 2025, 'J', timestamp('2025-01-10'), 1, cast(null as int64), 3, 9, 9, false, true), "
-        "('XX', 2025, 'J', timestamp('2025-01-10'), 2, 1, 1, 9, 9, false, true), "
-        "('XX', 2025, 'J', timestamp('2025-01-10'), 3, 2, 2, 6, 6, false, true), "
+        "('XX', 2025, 'J', timestamp('2025-01-10'), 1, cast(null as int64), 3, 3, 9, 9, false, true), "
+        "('XX', 2025, 'J', timestamp('2025-01-10'), 2, 1, 1, 1, 9, 9, false, true), "
+        "('XX', 2025, 'J', timestamp('2025-01-10'), 3, 2, 2, 2, 6, 6, false, true), "
     ) in text
     assert (
         "from found as f full outer join expected as e on f.group_name = e.group_name and f.team_sk = e.team_sk "

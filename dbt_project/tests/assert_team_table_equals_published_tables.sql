@@ -12,9 +12,11 @@
   (team_seasons_off_standings, derived here from the legs, never from the flag) is left out. Every
   other team is a row where its rebuilt points or its rebuilt place differ from the published ones
   (published_table_mismatches). A team's place is its rank less the withheld teams ranked above it,
-  so a withheld team's points cannot move the places of the others. A withheld team does not decide
-  whether a published section is comparable: the other teams' played counts do. One row per such
-  team, and one per rebuilt league-season with no comparable published table.
+  a withheld team ranked on the rebuilt side by its place under the league's rule (place_by_rules)
+  even where it has no table position, so a withheld team's points cannot move the places of the
+  others. A withheld team does not decide whether a published section is comparable: the other
+  teams' played counts do. One row per such team, and one per rebuilt league-season with no
+  comparable published table.
 #}
 {{ config(store_failures = true, severity = 'error') }}
 
@@ -218,6 +220,7 @@ compared as (
         c.points as published_points,
         r.played as rebuilt_played,
         r.table_position as rebuilt_rank,
+        r.place_by_rules as rebuilt_order,
         r.table_points as rebuilt_points,
         coalesce(r.is_place_not_compared, false) as is_place_not_compared,
         logical_and(w.team_sk is not null or r.played is not null and c.played = r.played) over (
