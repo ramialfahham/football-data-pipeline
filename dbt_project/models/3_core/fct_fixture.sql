@@ -119,6 +119,11 @@ select
     status_elapsed,
     is_finished,
     is_played,
+    coalesce(
+        (status_short = 'NS' and kickoff_datetime > current_timestamp())
+        or (status_short = 'TBD' and fixture_date >= current_date()),
+        false
+    ) as is_upcoming,
     is_awarded_result,
     is_shootout,
     round_name,
