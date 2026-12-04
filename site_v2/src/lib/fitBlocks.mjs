@@ -10,7 +10,8 @@
 // teams' meetings. A Deserved points table first sizes its number tracks for both forms, each head
 // wrapping between words over its numbers. The match header's names have three sizes: they take the first at which each team
 // holds its name, its longest word with the chevron inside its space. A card block has three forms: it takes the first of one row and three across where every card
-// holds its number and its longest word.
+// holds its number and its longest word. A table's head labels take 11px in place of 12px only where
+// 12px leaves a head's longest word outside its column or the head row outside the table.
 
 /** The width of a text's longest word, given a function that measures one word. */
 export function longestWord(text, measure) {
@@ -238,8 +239,27 @@ function start() {
     return { one: colsOne, two: `1.5rem minmax(0, 1fr) ${px(tracks)}` };
   };
   const setCols = (block, cols) => block.style.setProperty("--cols", cols);
+  const headsHold = (block) => {
+    const head = block.querySelector(":scope > .ctab-head");
+    if (!head) return true;
+    return head.scrollWidth <= head.clientWidth + 0.5 && [...head.querySelectorAll(":scope > .h:not(.rk, .nmh)")]
+      .filter(shown).every((h) => {
+        const s = getComputedStyle(h);
+        const room = h.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+        return longestWord(h.textContent, wordWidth(h)) <= room + 0.5;
+      });
+  };
   const fit = (block, kind) => {
     if (!shown(block)) return;
+    if (kind === "table") {
+      block.classList.remove("heads-step");
+      lay(block, kind);
+      if (headsHold(block)) return;
+      block.classList.add("heads-step");
+    }
+    lay(block, kind);
+  };
+  const lay = (block, kind) => {
     const tracks = kind === "table" && block.classList.contains("dpt") ? sizeDeserved(block) : null;
     if (kind === "names") {
       for (const form of ["fit-one", "fit-two"]) {

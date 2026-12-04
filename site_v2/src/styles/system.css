@@ -94,6 +94,41 @@ img { max-width: 100%; }
 .fxgroup .dh, .mast .status-word, .vs, .formrow .scope, .gset > .sechead .eyebrow {
   font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .12em;
 }
+/* Text */
+.fxrow .side .nm, .fxrow .side .g, .board .nm, .ctab .tm .nm, .comp-name, .pname .nm, .tc .tc-name, .ropp,
+.frow .fl, .frow .fvv, .chart-name, .ctab.yoyt .n.prev, .lede p, .h2h-rec { font-size: 15px; font-weight: 400; color: var(--ink); }
+/* Number: ink; the accent only for the better of two values */
+.fxrow .when .t, .fxrow .side .g.winner, .rscore, .cchip, .ctab .n.pts, .brow .v b, .frow .fvv b, .tc .tc-right,
+.tc .tc-rank2, .tc .tc-nums b, .pstat b, .ctab.dpm .n.dpm-v, .ctab.yoyt .n.now, .cmp-val, .rs-val, .h2h-rec b { font-size: 15px; font-weight: 700; color: var(--ink); }
+.cmp-val.chart-better { color: var(--chart-better); }
+/* Big number: 30px on a card; the match header's score 20px on a phone, 30px wide */
+.kpi-v, .mp .mast .vs.score { font-size: 30px; font-weight: 700; color: var(--ink); text-transform: none; letter-spacing: 0; }
+.mp .mast .team .sg { font-size: 20px; font-weight: 700; color: var(--ink); }
+.mp .mast .vs.score, .mp .mast .team .sg { font-weight: 400; }
+.mp .mast .vs.score .winner, .mp .mast .team .sg.winner { font-weight: 700; }
+.mp .mast .vs.score .dash { color: var(--muted); }
+/* Supporting */
+.crumb, .mast .kick, .stand, .mast .venue, .wmeta, .caption, .cmp-val .sub, .colhead .formation, .rmeta, .resrow .pk,
+.h2h-rec .nm, .h2h-meta, .h2h-last, .tid .meta, .fxrow .when .d, .fxrow .resline, .bsub, .bnote, .fxgroup > .gh .cnt,
+.ctab .n, .mp .mast .resline, .rs-val small, .searchbox .sph, .brow .v, .fmeta, .flinks a, .flinks span { font-size: 13px; font-weight: 400; color: var(--muted); }
+/* Caption */
+.ctab .tm .ent .sub, .board .sub, .pname .ps, .comp-region, .tc .tc-ctx, .frow .sub, .fxrow .when .rowtz, .ropp .ha,
+.pstat, .tc .tc-nums, .chart-legend, .cmp-label > .chart-tick { font-size: 12px; font-weight: 400; color: var(--muted); }
+/* Label */
+.ctab .h, .ctab .rk, .brow .rk, .cmp-head .h, .kpi-l, .win-note { font-size: 12px; font-weight: 700; color: var(--muted); }
+/* A table's head labels take 11px only where 12px leaves a head's longest word outside its column or
+   the head row outside the table (fitBlocks.mjs). */
+.ctab.heads-step .ctab-head .h:not(.rk) { font-size: 11px; }
+/* Control: ink-2 at rest, ink where on */
+.fx .seg .seg-btn, .fx .tab, .mainnav a, .mainnav span, .drawer a, .drawer span, .fold-ctl, .fx a.fold-ctl, .tsw-lbl, .seg.sel .sel-in option { font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.fx .seg.sel .sel-in { font-size: 13px; font-weight: 700; color: var(--ink); }
+/* Tag */
+.nexttag, .fxrow .topmatch, .stag, .pill, .res {
+  font-size: 11px; font-weight: 700; color: var(--pill-ink); text-transform: uppercase; letter-spacing: .04em;
+}
+/* Bold inside a line: the line's size */
+.stand b, .wmeta b, .h2h-last b, .lede b, .rlist.pm .resrow .rm-p b { font-weight: 700; color: var(--ink); }
+.mast .kick b, .tid .meta b, .fxrow .resline b, .mp .mast .resline b, .resrow .rpen b { font-weight: 700; color: var(--muted); }
 
 section { margin-top: 36px; }
 .sechead { display: flex; align-items: baseline; gap: 12px; }
@@ -107,36 +142,33 @@ section { margin-top: 36px; }
 :is(.sechead, .bsub) + .fxgroup > .fxrow:first-child,
 :is(.sechead, .bsub) + .facts > .frow:first-child { padding-top: 0; }
 .sechead + .split .colhead:first-child { margin-top: 0; }
-.win-note { font-size: 11px; font-weight: 700; color: var(--muted); }
 
-.crumb { font-size: 13px; color: var(--muted); padding: 16px 0 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.crumb { padding: 16px 0 0; display: flex; gap: 8px; flex-wrap: wrap; }
 .crumb .sep { opacity: .4; }
+.crumb .here { color: var(--ink); }
 /* The page title: a menu page's heading, an entity header's name, the match header's team names. */
 .crumb + h1 { line-height: 1.2; margin: 16px 0; }
 
 /* ---- masthead ---- */
 .mast { text-align: center; padding: 12px 0 24px; border-bottom: 1px solid var(--line); }
 .mast .status-word { margin-top: 12px; }
-.mast .kick { font-size: 13px; color: var(--muted); margin-top: 8px; --facts-justify: center; }
-.mast .kick b { color: var(--muted); font-weight: 700; }
+.mast .kick { margin-top: 8px; --facts-justify: center; }
 .teams { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin-top: 24px; }
 .team { display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; }
 .crest { width: 52px; height: 52px; display: grid; place-items: center; color: var(--ink); font-weight: 700; font-size: 15px; overflow: hidden; }
 .crest img { width: 100%; height: 100%; object-fit: contain; }
 .tname { line-height: 1.05; text-wrap: balance; }
-.stand { font-size: 13px; color: var(--muted); --facts-justify: center; }
-.stand b { color: var(--ink); font-weight: 700; }
-.mast .venue { font-size: 13px; color: var(--muted); margin-top: 16px; }
+.stand { --facts-justify: center; }
+.mast .venue { margin-top: 16px; }
 
 /* ---- lede (about, at top) ---- */
 .lede { margin-top: 24px; }
-.lede p { font-size: 15px; line-height: 1.66; margin: 0; color: var(--muted); }
-.lede b { color: var(--ink); font-weight: 700; }
+.lede p { line-height: 1.66; margin: 0; }
 
 /* ---- segment (JS-free radio toggle) ---- */
 .seg-in { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .seg { display: flex; background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; padding: 0; margin-top: 0; }
-.seg .seg-btn { flex: 1; font: inherit; font-size: 13px; font-weight: 700; color: var(--muted); padding: 8px 12px; border-radius: 8px; cursor: pointer; white-space: nowrap; text-align: center; user-select: none; }
+.seg .seg-btn { flex: 1; font: inherit; padding: 8px 12px; border-radius: 8px; cursor: pointer; white-space: nowrap; text-align: center; user-select: none; }
 /* active label + which window shows — driven by the checked radio */
 .win { display: none; }
 #seg-w1:checked ~ .win-w1,
@@ -149,19 +181,17 @@ section { margin-top: 36px; }
 .formrow .side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .formrow .home { align-items: flex-end; }
 .formrow .away { align-items: flex-start; }
-.wmeta { font-size: 13px; color: var(--muted); }
-.wmeta b { color: var(--ink); font-weight: 700; }
 /* The result chip: one W, D or L on the result colour, one fixed width everywhere. */
 .pills { display: flex; gap: 4px; }
-.pill { width: 24px; height: 24px; border-radius: 4px; display: grid; place-items: center; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--pill-ink); font-variant-numeric: tabular-nums; }
+.pill { width: 24px; height: 24px; border-radius: 4px; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
 .pill.W { background: var(--win); }
 .pill.D { background: var(--draw); }
 .pill.L { background: var(--loss); }
 /* A competition's W, D and L counts: the result chip, then its count. */
 .cchips { display: flex; gap: 12px; }
-.cchip { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cchip { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
 .formrow .scope { text-align: center; max-width: 12ch; }
-.caption { font-size: 13px; color: var(--muted); text-align: center; margin: 16px 0 4px; }
+.caption { text-align: center; margin: 16px 0 4px; }
 
 /* ============================================================ *
  *  COMPARISON — 3 columns: home value / centred name+bar / away  *
@@ -171,56 +201,50 @@ section { margin-top: 36px; }
 .cmp-head,
 .cmp-row { display: grid; grid-template-columns: 1fr 1.5fr 1fr; align-items: center; gap: 12px; }
 .cmp-head { padding-bottom: 8px; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
-.cmp-head .h { font-size: 11px; font-weight: 700; color: var(--muted); text-align: center; letter-spacing: .04em; }
+.cmp-head .h { text-align: center; }
 .cmp-row { padding: 12px 0; }
 .cmp-mid { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
 .cmp-label { line-height: 1.25; text-align: center; }
 .cmp-label > span { display: block; }
-.cmp-val { font-size: var(--chart-text-value); font-weight: 700; color: var(--chart-team); font-variant-numeric: tabular-nums; text-align: center; }
-.cmp-val.chart-better { color: var(--chart-better); }
-.cmp-val .sub { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.cmp-val { font-variant-numeric: tabular-nums; text-align: center; }
+.cmp-val .sub { display: block; }
 
 /* ---- two-column sections ---- */
 .split { display: grid; grid-template-columns: 1fr; gap: 12px 24px; margin-top: 4px; }
 @container (min-width: 560px) { .split { grid-template-columns: 1fr 1fr; } }
 .colhead { margin: 12px 0 0; }
-.colhead .formation { display: block; font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; }
-.res { width: 24px; height: 24px; border-radius: 4px; display: grid; place-items: center; font-weight: 700; font-size: 11px; color: var(--pill-ink); }
+.colhead .formation { display: block; }
+.res { width: 24px; height: 24px; border-radius: 4px; display: grid; place-items: center; }
 .res.W { background: var(--win); }
 .res.D { background: var(--draw); }
 .res.L { background: var(--loss); }
-.rscore { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
-.ropp { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
-.ropp .ha { color: var(--muted); font-weight: 700; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; margin-left: 4px; }
-.rmeta { color: var(--muted); white-space: nowrap; font-size: 13px; text-align: right; --facts-justify: flex-end; }
+.rscore { font-variant-numeric: tabular-nums; text-align: right; }
+.ropp { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ropp .ha { margin-left: 4px; }
+.rmeta { white-space: nowrap; text-align: right; --facts-justify: flex-end; }
 .noclick .rscore,
 .noclick .ropp { opacity: .55; }
 
 .pphoto { width: 34px; height: 34px; display: grid; place-items: center; font-weight: 700; font-size: 11px; color: var(--muted); overflow: hidden; }
 .pphoto img { width: 100%; height: 100%; object-fit: cover; }
 .pname { min-width: 0; }
-.pname .nm { font-size: 15px; font-weight: 400; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pname .ps { font-size: 13px; color: var(--muted); }
-.pstat { font-size: 11px; color: var(--muted); white-space: nowrap; text-align: right; --facts-justify: flex-end; font-variant-numeric: tabular-nums; }
-.pstat b { color: var(--ink); font-weight: 700; }
+.pname .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pstat { white-space: nowrap; text-align: right; --facts-justify: flex-end; font-variant-numeric: tabular-nums; }
 .facts-line { display: inline-flex; flex-wrap: wrap; column-gap: 12px; row-gap: 0; justify-content: var(--facts-justify, flex-start); }
 .facts-line > * { max-width: 100%; min-width: 0; }
 
 /* ---- h2h ---- */
 .h2h-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.h2h-rec { font-size: 15px; }
-.h2h-rec b { font-size: 20px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.h2h-rec b { font-variant-numeric: tabular-nums; }
 .h2h-rec b.cw { color: var(--win); }
 .h2h-rec b.cl { color: var(--loss); }
-.h2h-rec .nm { color: var(--muted); font-size: 13px; }
-.h2h-meta { font-size: 13px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.h2h-meta { text-align: right; font-variant-numeric: tabular-nums; }
 .h2h-bar { display: flex; height: 10px; border-radius: 4px; overflow: hidden; gap: 2px; background: var(--track); }
 .h2h-bar span { display: block; height: 100%; border-radius: 4px; }
 .h2h-bar .w { background: var(--win); }
 .h2h-bar .d { background: var(--draw); }
 .h2h-bar .l { background: var(--loss); }
-.h2h-last { margin-top: 12px; font-size: 13px; color: var(--muted); }
-.h2h-last b { color: var(--ink); font-weight: 700; }
+.h2h-last { margin-top: 12px; }
 .h2h-list { margin-top: 12px; }
 
 /* ---- links ---- */
@@ -236,25 +260,21 @@ section { margin-top: 36px; }
  *  ENTITY HEADER AND TABS — the team page's header and tab bar.      *
  * ================================================================ */
 
-/* breadcrumb current page */
-.crumb .here { color: var(--ink); }
-
 /* team masthead */
 .thead { display: flex; align-items: center; gap: 16px; padding: 16px 0; }
 .thead .crest { flex: none; }
 .tid { min-width: 0; flex: 1; }
 .tid h1 { line-height: 1.05; margin: 0; text-wrap: balance; }
-.tid .meta { font-size: 13px; color: var(--muted); margin-top: 4px; }
-.tid .meta b { color: var(--muted); font-weight: 700; }
+.tid .meta { margin-top: 4px; }
 
 /* tabs — JS-free radio toggle (same pattern as the fixture `.seg-in` control): the
    checked `#tab-*` radio drives both the active label and which `.page` panel shows.
    No client script → works with JavaScript disabled, keyboard-reachable via the radio
-   group. One form on every page: 13px bold, the tab you are on in ink with the 2px line the
-   site header's menu draws, every other tab muted. */
+   group. One form on every page: the Control style, the tab you are on in ink with the 2px line the
+   site header's menu draws. */
 .tab-in { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--line); }
-.fx .tab { font-size: 13px; font-weight: 700; color: var(--muted); padding: 12px 8px; cursor: pointer; white-space: nowrap; user-select: none; }
+.fx .tab { padding: 12px 8px; cursor: pointer; white-space: nowrap; user-select: none; }
 .fx .tab:hover { color: var(--ink); }
 #tab-overview:checked ~ .tabs .tab[for="tab-overview"],
 #tab-matches:checked ~ .tabs .tab[for="tab-matches"],
@@ -305,12 +325,12 @@ section { margin-top: 36px; }
 .brand .logo { display: block; }
 .brand .logo .pv { fill: var(--logo-green); }
 .mainnav { display: none; align-items: center; gap: 2px; margin-left: 4px; }
-.mainnav a, .mainnav span { font-size: 13px; font-weight: 700; color: var(--muted); padding: 8px; border-radius: 8px; }
+.mainnav a, .mainnav span { padding: 8px; border-radius: 8px; }
 .mainnav a:hover { color: var(--ink); background: var(--surface); }
 .header-actions { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: 0 1 auto; }
 .iconbtn, .searchbox, .gpanel { border: 1px solid var(--line); border-radius: 8px; }
 .iconbtn, .searchbox { height: 38px; background: var(--sunk); color: var(--muted); }
-.searchbox { display: none; align-items: center; gap: 8px; padding: 0 12px; font-size: 13px; width: 248px; }
+.searchbox { display: none; align-items: center; gap: 8px; padding: 0 12px; width: 248px; }
 .searchbox .ico { stroke: currentColor; fill: none; stroke-width: 2; flex: none; }
 .sph { min-width: 0; white-space: nowrap; }
 .iconbtn { width: 38px; display: grid; place-items: center; position: relative; cursor: pointer; }
@@ -330,8 +350,7 @@ section { margin-top: 36px; }
 .drawer { display: none; border-top: 1px solid var(--line); background: var(--surface); }
 .drawer.open { display: block; }
 .drawer a, .drawer span {
-  display: block; font-size: 15px; font-weight: 700; color: var(--muted);
-  padding: 12px 16px; border-bottom: 1px solid var(--line);
+  display: block; padding: 12px 16px; border-bottom: 1px solid var(--line);
 }
 .drawer a:last-child, .drawer span:last-child { border-bottom: 0; }
 /* The menu marks the page's section as the tab bar marks its tab: ink and bold, the 2px line in the
@@ -358,9 +377,8 @@ section { margin-top: 36px; }
 .fx.legacy-width .header-in, .fx.legacy-width .footer-in { max-width: 1100px; }
 .site-footer .brand { font-size: 17px; align-self: center; }
 .flinks { display: flex; flex-wrap: wrap; gap: 8px 16px; }
-.flinks a, .flinks span { font-size: 13px; color: var(--muted); }
 .flinks a:hover { color: var(--ink); }
-.fmeta { margin-left: auto; --facts-justify: flex-end; font-size: 13px; color: var(--muted); }
+.fmeta { margin-left: auto; --facts-justify: flex-end; }
 
 /* nav inline + hamburger/drawer hidden once there's room for the full nav */
 /* The menu stands in the header row when the row holds it in the page's language, otherwise the
@@ -474,32 +492,27 @@ a.cnm .nm { text-decoration: none; }
    it. `overflow-wrap: normal` keeps the minimum width at the longest word, so a name wraps at a
    space and can never collapse into a column of letters when the score competes for the space. */
 .fxrow .side .nm {
-  font-size: 15px; color: var(--ink);
   white-space: normal; overflow: visible; text-overflow: clip;
   overflow-wrap: normal; word-break: normal; hyphens: none; line-height: 1.25;
 }
 .fxrow .when { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.fxrow .when .t { display: block; font-size: 15px; font-weight: 700; color: var(--ink); }
-.fxrow .when .d { font-size: 13px; color: var(--muted); }
+.fxrow .when .t { display: block; }
 /* The venue's zone under the kick-off, on every unplayed row: a quiet suffix, the way a flight
    schedule does it, because it repeats down a single-country list. */
-.fxrow .when .rowtz { display: block; font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; margin-top: 2px; }
-/* A played row is the next-match row plus a score at the end of each side; the winner by tone and
-   weight, never by hue — green stays "better value", red stays the Loss pill. */
-.fxrow .side .g { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
-.fxrow .side .g.winner { color: var(--ink); font-weight: 700; }
+.fxrow .when .rowtz { display: block; margin-top: 2px; }
+/* A played row is the next-match row plus a score at the end of each side; the winner by weight,
+   never by hue — green stays "better value", red stays the Loss pill. */
+.fxrow .side .g { margin-left: auto; font-variant-numeric: tabular-nums; }
 /* A match decided on penalties: the score before the shoot-out under the sides, at the names' edge,
    and the penalties marker under the shoot-out. */
-.fxrow .resline { display: flex; gap: 8px; font-size: 13px; color: var(--muted); }
+.fxrow .resline { display: flex; gap: 8px; }
 .fxrow .resline::before { content: ""; padding-left: 24px; }
-.fxrow .resline b { color: var(--muted); font-weight: 700; }
 .fxrow .resline .pk { margin-left: auto; }
 /* The tag: Next on the picker's title, Top match on the flagged row before the kick-off, a match's
    status where its kick-off would stand. One style. */
 .nexttag, .fxrow .topmatch, .stag {
   display: inline-block; padding: 2px 8px; border-radius: 4px; background: var(--accent);
-  color: var(--pill-ink, #fff); font-size: 11px; font-weight: 700; letter-spacing: .04em;
-  text-transform: uppercase; white-space: nowrap;
+  white-space: nowrap;
 }
 .nexttag { margin-left: 8px; }
 /* The tag stands before the kick-off while the names keep their space beside it (fitBlocks.mjs marks
@@ -527,7 +540,6 @@ a.cnm .nm { text-decoration: none; }
 .fold-ctl {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 12px 0; cursor: pointer; grid-column: 1 / -1;
-  font-size: 13px; font-weight: 700; color: var(--muted);
 }
 .fold-ctl .chev { transform: rotate(90deg); }
 .fold-in:checked ~ .fold-ctl .chev { transform: rotate(-90deg); }
@@ -535,7 +547,6 @@ a.cnm .nm { text-decoration: none; }
 .fold-in:checked ~ .fold-ctl .opened { display: inline; }
 .fold-in:focus-visible ~ .fold-ctl { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
 /* The fold's control as a link to the page that lists the rest: the chevron points to it. */
-.fx a.fold-ctl { color: var(--muted); }
 a.fold-ctl .chev { transform: none; }
 /* A grid of player rows opening a block: its first line sits at the block heading's gap. */
 .tblock > .sechead + div:not([class]) > .comp-grid { margin-top: -8px; }
@@ -575,7 +586,7 @@ a.fold-ctl .chev { transform: none; }
   padding: 8px 0; border-bottom: 1px solid var(--line);
 }
 .brow:last-child { border-bottom: 0; }
-.brow .rk { font-size: 13px; font-weight: 700; color: var(--muted); text-align: right; }
+.brow .rk { text-align: right; }
 
 /* ONE LINE IF IT FITS, STACKED IF NOT — decided PER BOARD, never per row ("they all stack
    together or not"). flex-wrap decides it per ROW, which rendered one board with rows
@@ -599,15 +610,13 @@ a.fold-ctl .chev { transform: none; }
    shrink below its min-content width, so without it a long name widens the row instead of
    wrapping inside it. */
 .board .nm {
-  min-width: 0; font-size: 15px; font-weight: 400; color: var(--ink);
+  min-width: 0;
   white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word;
   line-height: 1.25;
 }
-.board .sub { min-width: 0; font-size: 13px; color: var(--muted); overflow-wrap: break-word; }
+.board .sub { min-width: 0; overflow-wrap: break-word; }
 /* Right-aligned, matching .pstat. */
-.brow .v { font-size: 15px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
-/* the number the board is ordered by: bold 15px in the accent, as every ordered-by number */
-.brow .v b { color: var(--accent); font-weight: 700; font-size: 15px; }
+.brow .v { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ROW TARGET (site_architecture.md §3 "Navigation"): the whole row is the link, so the whole row
    responds — never the name inside it. ⚠ The mock underlined .nm on hover; that predates the
@@ -663,11 +672,11 @@ a.brow:focus-visible { outline-offset: -2px; }
 .seg.sel { position: relative; padding: 0; }
 .seg.sel .sel-in {
   appearance: none; -webkit-appearance: none; width: 100%; border: 0; background: transparent;
-  font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); padding: 12px 36px 12px 12px;
+  font: inherit; padding: 12px 36px 12px 12px;
   border-radius: 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .seg.sel .sel-in:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.seg.sel .sel-in option { color: var(--ink); background: var(--surface); }
+.seg.sel .sel-in option { background: var(--surface); }
 .searchbox .ico, .seg.sel .chev { width: 15px; height: 15px; }
 .seg.sel .chev { position: absolute; right: 12px; top: 50%; color: var(--muted);
   transform: translateY(-50%) rotate(90deg); pointer-events: none; }
@@ -682,7 +691,7 @@ a.brow:focus-visible { outline-offset: -2px; }
     box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
   }
   .seg.sel .sel-in option {
-    background: transparent; color: var(--muted); font-size: 13px; font-weight: 700; padding: 8px 12px;
+    background: transparent; padding: 8px 12px;
     border-radius: 8px; cursor: pointer;
   }
   .seg.sel .sel-in option::checkmark { display: none; }
@@ -708,9 +717,9 @@ a.brow:focus-visible { outline-offset: -2px; }
 }
 .comp-meta { display: block; min-width: 0; }
 .comp-name {
-  display: block; font-size: 15px; font-weight: 400; color: var(--ink);
+  display: block;
 }
-.comp-region { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.comp-region { display: block; margin-top: 2px; }
 /* The row is a link: hover and active come from the shared row-link rule above `a.brow`; the ring
    is drawn inside for the same reason (the grid gap is 8px; a 4px outward ring would touch the
    neighbour). */
@@ -721,7 +730,7 @@ a.comp-row:focus-visible { outline-offset: -2px; }
    (the region rules below hide the other regions' views) and hides the region groups. */
 .teamindex .comp-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(280px, calc((100% - 8px) / 2))), 1fr)); }
 .comp-grid .colhead { grid-column: 1 / -1; margin: 8px 0 0; }
-.fxgroup > .gh .cnt { font-size: 13px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.fxgroup > .gh .cnt { white-space: nowrap; }
 .tblock > :is(.tview-all, .tview-region) > .comp-grid { margin-top: -8px; }
 .tview-region { display: none; }
 .seg-in[name="region-filter"]:not([value=""]):checked ~ .categories .tview-region { display: block; }
@@ -795,7 +804,7 @@ a.comp-row:focus-visible { outline-offset: -2px; }
 /* The tab bar as links to standalone pages: the active tab is marked by class, not by a radio,
    and a tab whose page is not built yet is a label without a link. */
 .comp-tabs .tab[aria-disabled="true"] { cursor: default; }
-.fx .comp-tabs .tab[aria-disabled="true"]:hover { color: var(--muted); }
+.fx .comp-tabs .tab[aria-disabled="true"]:hover { color: var(--ink-2); }
 /* The tab bar fits its tabs in one row at 375px in every language: the tabs share the width
    equally, and a label that needs more than its share takes it (min-width stays auto). */
 .comp-tabs .tab { flex: 1 1 0; text-align: center; padding-inline: 4px; }
@@ -831,7 +840,7 @@ a.comp-row:focus-visible { outline-offset: -2px; }
 .fx .ctab-section + .ctab-section { margin-top: 36px; }
 .ctab-section > .gh { margin-bottom: 12px; }
 .ctab-section > .gh .nm { line-height: 1.2; }
-.ctab { margin-top: 0; --cols: 2rem minmax(0, 1fr) 2.3rem 0 0 0 0 2.8rem 3rem; }
+.ctab { margin-top: 0; --cols: 2rem minmax(0, 1fr) 2.3rem 0 0 0 0 2.8rem 3.2rem; }
 .ctab-head, .ctab-row { display: grid; grid-template-columns: var(--cols); align-items: center; column-gap: 0; }
 .ctab .n, .ctab .h { padding-left: 8px; }
 /* The head's rule over the rows, then a 1px line between rows, as every list draws them. */
@@ -849,18 +858,16 @@ a.comp-row:focus-visible { outline-offset: -2px; }
 .ctab-head > :nth-child(9), .ctab-row > :nth-child(9) { grid-column: 9; }
 .ctab .wdl { display: none; }
 @container (min-width: 470px) {
-  .ctab { --cols: 2rem minmax(0, 1fr) 2.3rem 2.3rem 2.3rem 2.3rem 3.9rem 2.8rem 3rem; }
+  .ctab { --cols: 2rem minmax(0, 1fr) 2.3rem 2.3rem 2.3rem 2.3rem 3.9rem 2.8rem 3.2rem; }
   .ctab .wdl { display: block; }
 }
-.ctab .h { font-size: 11px; font-weight: 700; letter-spacing: 0; line-height: 1.25; color: var(--muted); text-align: right; }
-.ctab .rk { font-size: 13px; font-weight: 700; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; padding-right: 8px; }
+.ctab .h { line-height: 1.25; text-align: right; }
+.ctab .rk { text-align: right; font-variant-numeric: tabular-nums; padding-right: 8px; }
 .ctab .h.rk { text-align: right; }
-.ctab .n { font-size: 13px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
-/* the number that matters on a league table: points, in the accent */
-.ctab .n.pts { font-size: 15px; font-weight: 700; color: var(--accent); }
+.ctab .n { text-align: right; font-variant-numeric: tabular-nums; }
 .ctab .tm { display: flex; align-items: center; gap: 8px; min-width: 0; }
 /* the name never truncates: system.css ellipsises .nm elsewhere, a table row wraps instead */
-.ctab .tm .nm { min-width: 0; font-size: 15px; font-weight: 400; color: var(--ink); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: normal; line-height: 1.25; }
+.ctab .tm .nm { min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: normal; line-height: 1.25; }
 /* A row whose names do not keep their longest word on one line takes two lines: rank, crest and
    name, then every number under its own head. fitBlocks.mjs marks each table fit-one or fit-two
    per language; without the script a narrow table takes two lines. */
@@ -876,9 +883,9 @@ a.comp-row:focus-visible { outline-offset: -2px; }
 }
 
 /* The block explainer: one sentence under a block name. */
-.bsub { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); text-wrap: pretty; }
+.bsub { margin: 0; line-height: 1.45; text-wrap: pretty; }
 /* Two more table kinds, each one fixed track list. `.dpt`: the Overview's deserved points table
-   (# / club / four metrics named in full); the ordered-by number keeps the accent. fitBlocks.mjs
+   (# / club / four metrics named in full). fitBlocks.mjs
    sizes its tracks for each form, the narrow rows' rank 1.5rem; a head wraps between words.
    Without the script the tracks below stand. */
 .ctab.dpt, .ctab.dpt.ctab { --cols: 2rem minmax(0, 1fr) repeat(4, minmax(3.6rem, 4.6rem)); }
@@ -891,25 +898,22 @@ a.comp-row:focus-visible { outline-offset: -2px; }
    A player's row carries the club under the name. */
 .ctab.rkt, .ctab.rkt.ctab { --cols: 2rem minmax(0, 1fr) 3.6rem; margin-top: 0; }
 .ctab .tm .ent { display: flex; flex-direction: column; min-width: 0; }
-.ctab .tm .ent .sub { font-size: 13px; color: var(--muted); line-height: 1.2; }
+.ctab .tm .ent .sub { line-height: 1.2; }
 .ctab.rkt .ctab-head .nmh { text-align: left; padding-left: 0; grid-column: 1 / 3; }
 .ctab.rkt .ctab-head .rk { display: none; }
 .ctab.rkt .ctab-head .nmh .bt { display: inline-flex; align-items: center; gap: 4px; }
 /* A small aside beside a heading. No page emits one: the board's direction note it was written
    for is gone. The design mocks, which embed this file whole, still annotate with it. */
-.bnote { font-size: 13px; color: var(--muted); margin-left: 8px; }
+.bnote { margin-left: 8px; }
 
 /* The fact row: label / value / context. Wide: the label left, value and context right-aligned;
    a phone stacks the label over the value, which stays right-aligned. Only the value is weighted. */
 .facts { margin-top: 0; container-type: inline-size; }
 .frow { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--line); color: inherit; }
 .frow:last-child { border-bottom: 0; }
-.frow .fl { font-size: 15px; color: var(--ink); line-height: 20px; }
+.frow .fl { line-height: 20px; }
 .frow .fv { min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: right; }
-.frow .fvv { font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums; line-height: 20px; }
-/* the value is the number the row is about: bold 15px in the accent, as every ordered-by number */
-.frow .fvv b { font-weight: 700; font-size: 15px; color: var(--accent); }
-.frow .sub { font-size: 13px; color: var(--muted); }
+.frow .fvv { font-variant-numeric: tabular-nums; line-height: 20px; }
 .nb { white-space: nowrap; }
 /* A block of fact rows stacks only when its longest row does not fit on one line: fitBlocks.mjs
    marks the block fit-one or fit-two per language. Without the script a narrow block stacks. */
@@ -957,17 +961,13 @@ a.comp-row:focus-visible { outline-offset: -2px; }
 }
 /* A played match: the final score where "vs" stands, the winner by weight. Under 700px the teams
    stack and each team's goals close its line, as the match row's sides do. */
-.mp .mast .vs.score { font-size: 30px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--ink); }
-.mp .mast .vs.score .dash { color: var(--muted); }
-.mp .mast .vs.score .winner, .mp .mast .team .sg.winner { font-weight: 700; }
 .mp .mast .team .sg { display: none; }
 @media (max-width: 699.98px) {
   .mp .mast .teams.played .team { grid-template-columns: auto 1fr auto; }
-  .mp .mast .team .sg { display: block; grid-column: 3; grid-row: 1 / span 2; align-self: center; font-weight: 400; color: var(--ink); }
+  .mp .mast .team .sg { display: block; grid-column: 3; grid-row: 1 / span 2; align-self: center; }
 }
 /* The line under the score: after penalties, the score after extra time; on an award, how it came about. */
-.mp .mast .resline { font-size: 13px; color: var(--muted); margin-top: 12px; }
-.mp .mast .resline b { color: var(--muted); font-weight: 700; }
+.mp .mast .resline { margin-top: 12px; }
 
 /* The comparison element: one head row of each team's name, in the Column head style, over its
    pills; each metric group under the chart family's group heading; a row is number / name / number
@@ -991,7 +991,7 @@ a.comp-row:focus-visible { outline-offset: -2px; }
 .tsw:not(:checked) ~ * .nonkey { display: none; }
 .tsw { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .tsw-lbl { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0;
-           font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer; }
+           cursor: pointer; }
 .tsw-track { position: relative; width: 36px; height: 20px; border-radius: 8px; background: var(--sunk);
              border: 1px solid var(--line); flex: 0 0 auto; }
 .tsw-knob { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
@@ -1023,17 +1023,16 @@ a.comp-row:focus-visible { outline-offset: -2px; }
    off. On one line the competition and date take at most 45% of the row, so a long competition
    cannot cover the name. A row narrower than 420px keeps an 8px column gap, so a long word fits. */
 .resrow { display: grid; grid-template-columns: 24px 42px 1fr; grid-template-areas: "res score opp" ". . meta";
-          column-gap: 8px; row-gap: 2px; align-items: center; align-content: start; padding: 8px 0; font-size: 13px; }
+          column-gap: 8px; row-gap: 2px; align-items: center; align-content: start; padding: 8px 0; }
 /* In a result row the chip and the score keep to the first line when the name wraps. */
 .resrow .pill { grid-area: res; align-self: start; }
-.resrow .rscore { grid-area: score; font-size: 15px; }
+.resrow .rscore { grid-area: score; }
 .resrow:not(.meet):not(.scorer) .rscore { align-self: start; line-height: 24px; }
-.resrow .ropp { grid-area: opp; font-size: 15px; white-space: normal; overflow: visible; text-overflow: clip; }
+.resrow .ropp { grid-area: opp; white-space: normal; overflow: visible; text-overflow: clip; }
 .resrow .rmeta { grid-area: meta; text-align: left; --facts-justify: flex-start; white-space: normal; }
 /* A shoot-out's penalties marker under its score; the score before it among the facts. */
-.resrow .pk { grid-column: 1 / 3; grid-row: 2; justify-self: end; align-self: start; color: var(--muted); }
+.resrow .pk { grid-column: 1 / 3; grid-row: 2; justify-self: end; align-self: start; }
 .resrow.meet .pk { grid-column: 1; }
-.resrow .rpen b { color: var(--muted); font-weight: 700; }
 /* Home or away sits after the name on one line and opens the second line on two.
    Before fitBlocks marks a list, the width decides. */
 .resrow .ropp > .ha { display: none; }
@@ -1084,10 +1083,9 @@ a.comp-row:focus-visible { outline-offset: -2px; }
          column-gap: 8px; row-gap: 2px; align-items: center; align-content: start; padding: 8px 0; }
 .plrow .pphoto { grid-area: photo; }
 .plrow .pname { display: contents; }
-.plrow .pname .nm { grid-area: name; font-size: 15px; font-weight: 400; color: var(--ink); white-space: normal; overflow: visible; text-overflow: clip; }
-.plrow .pname .ps { grid-area: pos; font-size: 13px; color: var(--muted); }
-.plrow .pstat { grid-area: stat; align-self: center; text-align: right; --facts-justify: flex-end; font-size: 11px; white-space: normal; }
-.plrow .pstat b { font-size: 15px; }
+.plrow .pname .nm { grid-area: name; white-space: normal; overflow: visible; text-overflow: clip; }
+.plrow .pname .ps { grid-area: pos; }
+.plrow .pstat { grid-area: stat; align-self: center; text-align: right; --facts-justify: flex-end; white-space: normal; }
 @container (max-width: 279.98px) { .plrow { grid-template-areas: "photo name name" "photo pos stat"; } }
 
 /* ---- team page ---- */
@@ -1101,13 +1099,12 @@ a.lrow.tc, div.lrow.tc { padding-block: 12px; }
 .tc .tcin { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto;
   grid-template-areas: "crest name right" ". extra extra"; column-gap: 12px; row-gap: 8px; align-items: center; }
 .tc .tc-crest { grid-area: crest; }
-.tc .tc-name { grid-area: name; font-size: 15px; font-weight: 400; color: var(--ink); min-width: 0; }
-.tc .tc-ctx { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
-.tc .tc-right { grid-area: right; font-size: 15px; font-weight: 700; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tc .tc-name { grid-area: name; min-width: 0; }
+.tc .tc-ctx { display: block; }
+.tc .tc-right { grid-area: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tc .tc-extra { grid-area: extra; display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
-.tc .tc-rank2 { display: none; font-size: 15px; font-weight: 700; color: var(--ink); }
-.tc .tc-nums { margin-left: auto; --facts-justify: flex-end; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.tc .tc-nums b { font-size: 15px; font-weight: 700; color: var(--ink); }
+.tc .tc-rank2 { display: none; }
+.tc .tc-nums { margin-left: auto; --facts-justify: flex-end; font-variant-numeric: tabular-nums; }
 @container (max-width: 340px) {
   .tc .tcin { grid-template-areas: "crest name name" ". extra extra"; }
   .tc .tc-right { display: none; }
@@ -1127,7 +1124,6 @@ a.lrow.tc, div.lrow.tc { padding-block: 12px; }
 /* Deserved points: the team's four values as a two-column table, then the scatter plot. */
 .ctab.dpm, .ctab.dpm.ctab { --cols: minmax(0, 1fr) 4.2rem; }
 .ctab.dpm .ctab-head .nmh { text-align: left; padding-left: 0; }
-.ctab.dpm .n.dpm-v { font-size: 15px; font-weight: 700; color: var(--ink); }
 
 /* ============================================================ *
  *  CHARTS — the theme every chart reads. Its look values are    *
@@ -1141,7 +1137,7 @@ a.lrow.tc, div.lrow.tc { padding-block: 12px; }
   --chart-other: color-mix(in srgb, var(--ink) 24%, transparent);      /* every other team's mark */
   --chart-better: var(--accent);                                       /* the better value of two */
   --chart-dot-team: 10px; --chart-dot-other: 6px; --chart-halo: 2px; --chart-bar: 5px;
-  --chart-text-tick: 11px; --chart-text: 13px; --chart-text-name: 15px; --chart-text-value: 15px;
+  --chart-text-tick: 12px; --chart-text: 12px;
 }
 .chart { container-type: inline-size; }
 .chart .chart-narrow { display: none; }
@@ -1151,7 +1147,7 @@ a.lrow.tc, div.lrow.tc { padding-block: 12px; }
   .chart .rs-row { grid-template-columns: minmax(0, 1fr) 4.2rem; row-gap: 8px; }
   .chart .rs-row .rs-band { grid-column: 1 / -1; grid-row: 2; }
 }
-.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--chart-text); color: var(--chart-line); margin: 2px 0 8px; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 2px 0 8px; }
 .chart-key { display: inline-flex; align-items: center; gap: 4px; }
 .chart-line { display: inline-block; }
 .chart-line.chart-ref { width: 22px; border-top: 1.5px solid var(--chart-line); }
@@ -1165,7 +1161,7 @@ a.lrow.tc, div.lrow.tc { padding-block: 12px; }
 .chart-tick { fill: var(--chart-axis); color: var(--chart-axis); font-size: var(--chart-text-tick); }
 .chart-note { fill: var(--chart-line); font-size: var(--chart-text); }
 .chart-label { fill: var(--chart-team); font-size: var(--chart-text); }
-.chart-name { font-size: var(--chart-text-name); font-weight: 700; color: var(--chart-team); line-height: 1.3; text-align: start; text-wrap: pretty; }
+.chart-name { line-height: 1.3; text-align: start; text-wrap: pretty; }
 .chart-dot { display: inline-block; border-radius: 50%; r: calc(var(--chart-dot-other) / 2);
   width: var(--chart-dot-other); height: var(--chart-dot-other); fill: var(--chart-other); background: var(--chart-other); }
 .chart-dot.chart-me { r: calc(var(--chart-dot-team) / 2); width: var(--chart-dot-team); height: var(--chart-dot-team);
@@ -1187,19 +1183,17 @@ a.lrow.tc, div.lrow.tc { padding-block: 12px; }
 .rs-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 4.6rem; column-gap: 12px; align-items: center;
   padding: 12px 0; border-bottom: 1px solid var(--line); }
 .rs-band { position: relative; height: 14px; margin: 8px 0 16px; }
-.rs-val { align-self: start; text-align: right; font-size: var(--chart-text-value); font-weight: 700; color: var(--chart-team); font-variant-numeric: tabular-nums; line-height: 1.25; }
-.rs-val small { display: block; font-size: var(--chart-text); font-weight: 400; color: var(--muted); }
+.rs-val { align-self: start; text-align: right; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.rs-val small { display: block; }
 
 /* Compared with last season: a table of this season, last season and the trend; ▲ in the accent when
    better, ▼ in the loss red when worse, "–" when equal. */
 .ctab.yoyt, .ctab.yoyt.ctab { --cols: minmax(0, 1fr) 4.2rem 4.2rem 3.2rem; margin-top: 0; }
-@container (min-width: 420px) { .ctab.yoyt, .ctab.yoyt.ctab { --cols: minmax(0, 1fr) 4.6rem 4.6rem 3rem; } }
+@container (min-width: 420px) { .ctab.yoyt, .ctab.yoyt.ctab { --cols: minmax(0, 1fr) 4.6rem 4.6rem 3.2rem; } }
 .ctab.yoyt .ctab-head { align-items: start; }
 .ctab.yoyt .ctab-head .h { white-space: normal; }
 .ctab.yoyt .h.tr { text-align: center; }
-.ctab.yoyt .n.now { font-size: 15px; font-weight: 700; color: var(--ink); }
-.ctab.yoyt .n.prev { font-size: 15px; color: var(--muted); }
-.ctab.yoyt .n.tr { font-size: 13px; text-align: center; padding-left: 0; }
+.ctab.yoyt .n.tr { text-align: center; padding-left: 0; }
 .ctab.yoyt .tr.up { color: var(--accent); }
 .ctab.yoyt .tr.down { color: var(--loss); }
 .ctab.yoyt .tr.flat { color: var(--muted); }
@@ -1213,14 +1207,12 @@ a.lrow.tc, div.lrow.tc { padding-block: 12px; }
 .kpis.fit-one .kpi-row[data-n="6"] { --cols: 6; }
 .kpi { container: kpi / inline-size; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .kpi-in { display: grid; justify-items: center; text-align: center; padding: 12px; row-gap: 8px; }
-.kpi-v { font-size: 30px; font-weight: 700; line-height: 1; color: var(--ink); }
+.kpi-v { line-height: 1; }
 .kpi-t { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.kpi-l { font-size: 15px; font-weight: 700; line-height: 1.25; color: var(--ink); }
+.kpi-l { line-height: 1.25; }
 .kpis.fit-two .kpi-in { padding-inline: 8px; }
 .kpis.narrow .kpi-row { gap: 8px; }
 .kpis.tight .kpi-in { padding: 8px 4px; }
-.kpis.tight .kpi-l { font-size: 13px; }
-.mp .mast .team .sg, .kpis.tight .kpi-v { font-size: 20px; }
 
 /* A comparison shows the panel of its filter. */
 .cmp-p { display: none; }
@@ -1243,7 +1235,6 @@ a.lrow.tc, div.lrow.tc { padding-block: 12px; }
 .rlist.pm .resrow { grid-template-columns: 24px auto 1fr; grid-template-areas: "res score opp" ". meta meta"; }
 .rlist.pm .resrow .rmeta { text-align: left; --facts-justify: flex-start; }
 .rlist.pm .resrow .rm-c, .rlist.pm .resrow .rm-p { display: flex; }
-.rlist.pm .resrow .rm-p b { color: var(--ink); font-weight: 700; }
 /* A match decided on penalties keeps its marker under the score, so its facts start after the score. */
 .rlist.pm:not(.fit-one) .resrow:has(> .pk) { grid-template-areas: "res score opp" ". . meta"; }
 .rlist.pm.fit-one .resrow { grid-template-columns: 24px 42px 1fr auto; grid-template-areas: "res score opp meta"; }
