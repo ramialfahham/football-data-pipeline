@@ -8,6 +8,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 CATALOGUE = REPO / "dbt_project" / "seeds" / "metric_catalogue.csv"
+with (REPO / "dbt_project" / "seeds" / "home_boards.csv").open(newline="", encoding="utf-8") as _f:
+    HOME_BOARDS = list(csv.DictReader(_f))
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 import export_site_data as export  # noqa: E402
@@ -15,8 +17,8 @@ import export_site_data as export  # noqa: E402
 SURFACES = {
     "Rankings team": (export._COMPETITION_TEAM_BOARDS, "team"),
     "Rankings player": (export._COMPETITION_PLAYER_BOARDS, "player"),
-    "Home team": (export._HOME_TEAM_BOARDS, "team"),
-    "Home player": (export._HOME_PLAYER_BOARDS, "player"),
+    "Home team": (tuple(r["metric_key"] for r in HOME_BOARDS if r["block"] == "team"), "team"),
+    "Home player": (tuple(r["metric_key"] for r in HOME_BOARDS if r["block"] == "player"), "player"),
     "Match leaders": (export._MATCH_PLAYER_BOARDS, "player"),
     "Players to watch": (export._MATCH_WATCH_BOARDS, "player"),
     "Statistics team": (export._STATISTICS_TEAM_BOARDS, "team"),

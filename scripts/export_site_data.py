@@ -151,22 +151,7 @@ _STATISTICS_TEAM_BOARDS = (
     "cards_yellow", "cards_red", "fouls_per_match", "offsides_per_match",
 )
 STATISTICS_COMPETITIONS_SEED_PATH = "dbt_project/seeds/statistics_competitions.csv"
-# The HOME page's Top players boards: four boards, one metric each, carried in the catalogue's order.
-# ⚠ SEPARATE from _STATISTICS_PLAYER_BOARDS above, which serves the per-league leaderboards payload —
-# a different consumer with a different board set. Sharing one list would couple two surfaces that
-# have changed independently (the home set was cut from nine boards to four while the leaderboards
-# set was not).
-# ⚠ These are the MART's keys. #40's own table lists the CATALOGUE ids (`goals`, `passes_total`);
-# the mart suffixes them `_player`. The board's NAME is its catalogue `label_i18n_key`'s entry in strings.ts.
-_HOME_PLAYER_BOARDS = ("goals_player", "assists_player", "passes_player", "passes_key_player")
-# The HOME page's Top teams boards: four boards carried in the catalogue's order, locked alongside
-# the player set. These are `mart_team_leaderboards`' own `metric_key` values and the catalogue's team
-# `metric_id`s — the same string, unlike the player boards where the mart suffixes `_player`.
-# ⚠ They do NOT share a number format: goals and shots on goal are `decimal_1`, passes and duels are
-# `decimal_0`. The format travels with each board from the catalogue for that reason.
-_HOME_TEAM_BOARDS = (
-    "goals_per_match", "shots_on_goal_per_match", "passes_per_match", "duels_per_match",
-)
+# The HOME page's boards are the dbt seed `home_boards`; `mart_home_rotation` serves those shown.
 # Top 7 per board, raised from 5, and applying to Top teams as well.
 _HOME_BOARD_ROWS = 7
 
@@ -2429,7 +2414,7 @@ def _in_catalogue_order(boards: tuple[str, ...], entity: str,
 
 
 def _board_catalogue(
-    boards: tuple[str, ...] = _HOME_PLAYER_BOARDS,
+    boards: tuple[str, ...],
     entity: str = "player",
     seed_path: str = CATALOGUE_SEED_PATH,
 ) -> dict[str, dict[str, str]]:
@@ -2514,7 +2499,7 @@ def shape_home_top_players(rows: list[dict], meta: dict, label_keys: dict[str, s
     season is a SERVED column — picking it here would be the window selection #846 moved out of
     this file.
     """
-    by_board: dict[str, list[dict]] = {key: [] for key in _HOME_PLAYER_BOARDS}
+    by_board: dict[str, list[dict]] = {key: [] for key in label_keys}
     for row in rows:
         key = row.get("metric_key")
         if key not in by_board:
@@ -2533,7 +2518,7 @@ def shape_home_top_players(rows: list[dict], meta: dict, label_keys: dict[str, s
         })
 
     boards = []
-    for key in _in_catalogue_order(_HOME_PLAYER_BOARDS, "player"):
+    for key in _in_catalogue_order(tuple(label_keys), "player"):
         # NO SORTING HERE, DELIBERATELY. The rows arrive in the order the query asked the warehouse
         # for, and this preserves it — "the page renders the order it is served". An earlier
         # version of this file deduped and sorted in Python; that was ranking in the consumption
@@ -2581,7 +2566,7 @@ def shape_home_top_teams(rows: list[dict], meta: dict, catalogue: dict[str, dict
     A BOARD WITH NO ROWS IS OMITTED ENTIRELY, and if none survives the block does not render at all
     — the same rule as the player block.
     """
-    by_board: dict[str, list[dict]] = {key: [] for key in _HOME_TEAM_BOARDS}
+    by_board: dict[str, list[dict]] = {key: [] for key in catalogue}
     for row in rows:
         key = row.get("metric_key")
         if key not in by_board:
@@ -2600,7 +2585,7 @@ def shape_home_top_teams(rows: list[dict], meta: dict, catalogue: dict[str, dict
         })
 
     boards = []
-    for key in _in_catalogue_order(_HOME_TEAM_BOARDS, "team"):
+    for key in _in_catalogue_order(tuple(catalogue), "team"):
         entries = by_board[key]
         if not entries:
             continue
@@ -2723,7 +2708,8 @@ def fetch_landing_payload(client) -> dict:
     # ⚠ No `metric_key` leg is needed: the rows arrive interleaved across boards and the shaper
     # buckets them, so each board still receives its own rows in the served order.
     # ⚠ The slot is DRAWN IN THE MART, once per build (#101): both blocks join the same rows, so
-    # they show the same slot, and this file draws nothing.
+    # they show the same slot, and this file draws nothing. `home_boards` is the mart's list of the
+    # boards every league of the slot has its leader on; a board missing a league is withheld.
     top_player_rows = _query(client, f"""
         select l.metric_key, l.league_code, l.sort_value,
                l.player_sk, l.player_name,
@@ -2732,9 +2718,9 @@ def fetch_landing_payload(client) -> dict:
         inner join `{GCP_PROJECT}.{MARTS_DATASET}.mart_home_rotation` as r
             on l.league_code = r.league_code and l.season_api_year = r.season_api_year
         where r.is_shown_on_home
+          and l.metric_key in unnest(r.home_boards)
           and l.window_type = 'season_to_date'
           and l.league_leader_order = 1
-          and l.metric_key in ({", ".join(f"'{k}'" for k in _HOME_PLAYER_BOARDS)})
         order by l.board_leader_order
     """)
 
@@ -2750,8 +2736,8 @@ def fetch_landing_payload(client) -> dict:
         inner join `{GCP_PROJECT}.{MARTS_DATASET}.mart_home_rotation` as r
             on t.league_code = r.league_code and t.season_api_year = r.season_api_year
         where r.is_shown_on_home
+          and t.metric_key in unnest(r.home_boards)
           and t.league_leader_order = 1
-          and t.metric_key in ({", ".join(f"'{k}'" for k in _HOME_TEAM_BOARDS)})
         order by t.board_leader_order
     """)
 
@@ -2765,10 +2751,10 @@ def fetch_landing_payload(client) -> dict:
 
     return shape_landing_payload(
         upcoming,
-        shape_home_top_players(top_player_rows, meta, _board_catalogue()),
-        shape_home_top_teams(
-            top_team_rows, meta, _board_catalogue(_HOME_TEAM_BOARDS, "team")
-        ),
+        shape_home_top_players(top_player_rows, meta, _board_catalogue(
+            tuple(dict.fromkeys(r["metric_key"] for r in top_player_rows)), "player")),
+        shape_home_top_teams(top_team_rows, meta, _board_catalogue(
+            tuple(dict.fromkeys(r["metric_key"] for r in top_team_rows)), "team")),
         ", ".join(fallback_labels) or None,
     )
 

@@ -4,7 +4,6 @@ import csv
 
 from scripts import export_site_data
 from scripts.export_site_data import (
-    _HOME_TEAM_BOARDS,
     CATALOGUE_SEED_PATH,
     _board_catalogue,
     _competitions_index,
@@ -193,8 +192,13 @@ _LEAGUE_META = {
     "BL1": {"name": "Bundesliga"},
 }
 
+with open("dbt_project/seeds/home_boards.csv", encoding="utf-8") as _f:
+    _HOME_BOARDS = list(csv.DictReader(_f))
+_HOME_PLAYER_BOARDS = tuple(r["metric_key"] for r in _HOME_BOARDS if r["block"] == "player")
+_HOME_TEAM_BOARDS = tuple(r["metric_key"] for r in _HOME_BOARDS if r["block"] == "team")
+
 # Read from the real catalogue seed so the label mechanism cannot drift from it.
-_LABEL_KEYS = _board_catalogue()
+_LABEL_KEYS = _board_catalogue(_HOME_PLAYER_BOARDS, "player")
 _TEAM_CATALOGUE = _board_catalogue(_HOME_TEAM_BOARDS, "team")
 
 

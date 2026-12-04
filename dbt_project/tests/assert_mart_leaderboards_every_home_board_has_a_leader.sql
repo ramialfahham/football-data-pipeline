@@ -19,13 +19,6 @@
 
 {{ config(store_failures = true) }}
 
-{% set home_boards = [
-    'goals_player',
-    'assists_player',
-    'passes_player',
-    'passes_key_player',
-] %}
-
 with import_mart_leaderboards as (
     select * from {{ ref('mart_leaderboards') }}
     where window_type = 'season_to_date'
@@ -82,13 +75,10 @@ expected as (
     select
         e.league_code,
         e.season_api_year,
-        metric_key
+        b.metric_key
     from drawable_leagues as e
-    cross join unnest([
-        {% for key in home_boards %}
-        '{{ key }}'{% if not loop.last %},{% endif %}
-        {% endfor %}
-    ]) as metric_key
+    cross join {{ ref('home_boards') }} as b
+    where b.block = 'player'
 ),
 
 actual as (
@@ -100,9 +90,9 @@ actual as (
     where
         rank = 1
         and metric_key in (
-            {% for key in home_boards %}
-            '{{ key }}'{% if not loop.last %},{% endif %}
-            {% endfor %}
+            select b.metric_key
+            from {{ ref('home_boards') }} as b
+            where b.block = 'player'
         )
 )
 

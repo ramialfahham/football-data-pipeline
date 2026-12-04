@@ -249,17 +249,13 @@ def test_copy_gate_sees_the_player_metric_namespace_too():
     """`_METRIC_ENTRY_RE` must see `playerMetrics.*`, not only `metrics.*.label`; board labels come from the catalogue."""
     import csv
     import pathlib
-    import re as _re
 
     gate = _copy_gate()
     root = pathlib.Path(__file__).resolve().parents[1]
 
-    block = _re.search(
-        r"_HOME_PLAYER_BOARDS\s*=\s*\(([^)]*)\)",
-        (root / "scripts" / "export_site_data.py").read_text(encoding="utf-8"))
-    assert block, "could not find _HOME_PLAYER_BOARDS in scripts/export_site_data.py"
-    board_ids = _re.findall(r'"([a-z0-9_]+)"', block.group(1))
-    assert len(board_ids) >= 4, f"parsed only {len(board_ids)} board ids — the tuple regex broke"
+    with open(root / "dbt_project" / "seeds" / "home_boards.csv", encoding="utf-8") as f:
+        board_ids = [r["metric_key"] for r in csv.DictReader(f) if r["block"] == "player"]
+    assert len(board_ids) >= 4, f"read only {len(board_ids)} Home player boards from home_boards.csv"
 
     with open(root / "dbt_project" / "seeds" / "metric_catalogue.csv", encoding="utf-8") as f:
         catalogue = [r for r in csv.DictReader(f) if r.get("entity") == "player"]
