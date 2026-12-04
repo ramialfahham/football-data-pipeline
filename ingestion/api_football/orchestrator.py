@@ -141,6 +141,7 @@ def _load_api_football(request):
         # tables before the loops, so hoisting it for the whole run is safe.
         coaches_last_ingest = latest_ingest_per_league(ctx.client, raw_table("COACHES"))
         transfers_last_ingest = latest_ingest_per_league(ctx.client, raw_table("TRANSFERS"))
+        standings_last_ingest = latest_ingest_per_league(ctx.client, raw_table("STANDINGS"))
         # Latest fixtures and league payloads, one read per table for every competition.
         selected_codes = [comp.league_code for comp in selected]
         try:
@@ -181,6 +182,7 @@ def _load_api_football(request):
                     current_season=comp.current_season,
                     history_seasons=comp.history_seasons,
                     season_type=comp.season_type,
+                    standings_last_ingest=standings_last_ingest.get(comp.league_code),
                 )
                 if poll_result is not None:
                     idle_results.append(poll_result)

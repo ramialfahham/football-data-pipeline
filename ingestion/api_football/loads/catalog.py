@@ -18,8 +18,6 @@ def fetch_catalog_persist_and_plan(
     current_season: int | None = None,
     history_seasons: int | None = None,
     season_type: str = "split_year",
-    *,
-    poll_mode: bool = False,
 ) -> tuple[list[int], int, dict[str, bool]]:
     """Returns ``(seasons_list, reference_season, coverage_flags)`` after persisting /leagues."""
     league_catalog = fetch_json("/leagues", ctx.headers, params={"id": league_id})
@@ -51,13 +49,10 @@ def fetch_catalog_persist_and_plan(
         season_type=season_type,
     )
     reference_season = max(seasons_list)
-    if poll_mode:
-        seasons_list = [reference_season]
     cov = _coverage_for_season(league_catalog, reference_season)
     print(
         f"[api-football] league={league_code} seasons_to_ingest={seasons_list} "
-        f"coverage_ref_season={reference_season}"
-        f"{' poll_mode=1' if poll_mode else ''}",
+        f"coverage_ref_season={reference_season}",
         flush=True,
     )
     return seasons_list, reference_season, cov
