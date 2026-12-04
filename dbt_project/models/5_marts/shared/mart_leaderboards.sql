@@ -214,7 +214,7 @@ catalogue as (
         metric_id,
         direction,
         format
-    from {{ ref('metric_catalogue') }}
+    from {{ ref('dim_metric') }}
     where entity = 'player'
 ),
 
