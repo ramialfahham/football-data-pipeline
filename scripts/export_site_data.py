@@ -2510,8 +2510,9 @@ def shape_home_top_players(rows: list[dict], meta: dict, label_keys: dict[str, s
     ⚠ That is invisible to the reader BY DESIGN, so it is invisible to us too:
     `assert_mart_leaderboards_every_home_board_has_a_leader` is what notices, not the page.
 
-    Selection only: `elite`, current season, rank 1. `is_current_season` is a SERVED column —
-    picking the season here would be the window selection #846 moved out of this file.
+    Selection only: the leagues and seasons `mart_home_rotation` shows this build, rank 1. The
+    season is a SERVED column — picking it here would be the window selection #846 moved out of
+    this file.
     """
     by_board: dict[str, list[dict]] = {key: [] for key in _HOME_PLAYER_BOARDS}
     for row in rows:
@@ -2617,6 +2618,7 @@ def shape_landing_payload(
     upcoming: list[dict],
     top_players: list[dict] | None = None,
     top_teams: list[dict] | None = None,
+    fallback_season: str | None = None,
 ) -> dict:
     """landing.json — the home modules, in the order the spec composes them.
 
@@ -2655,6 +2657,8 @@ def shape_landing_payload(
         payload["top_players"] = top_players
     if top_teams:
         payload["top_teams"] = top_teams
+    if fallback_season and (top_players or top_teams):
+        payload["fallback_season"] = fallback_season
     return payload
 
 
@@ -2663,7 +2667,8 @@ def fetch_landing_payload(client) -> dict:
 
     Next matches reads `mart_next_matchday` joined to `mart_competition_fixtures`, with the
     competitions' names and crests from `mart_competition_index`; the boards read
-    `mart_leaderboards` and `mart_team_leaderboards`.
+    `mart_leaderboards` and `mart_team_leaderboards` at the leagues and seasons
+    `mart_home_rotation` shows this build.
     """
     meta = {
         c["league_code"]: {
@@ -2698,9 +2703,9 @@ def fetch_landing_payload(client) -> dict:
     """)
     upcoming = group_upcoming_fixtures(fixtures, meta)
 
-    # Top players (#40). One player per league across the `elite` group, current season only.
-    # ⚠ Every part of the selection AND the order is a SERVED column: the row's own season's
-    # `competition_group`, `is_current_season` and `league_leader_order` from the mart. The WHERE filters
+    # Top players (#40). One player per league across the leagues and seasons the build's drawn slot
+    # shows. ⚠ Every part of the selection AND the order is a SERVED column: `is_shown_on_home` from
+    # `mart_home_rotation` and `league_leader_order` from the board mart. The WHERE filters
     # facts and the ORDER BY reads them back in the ruled order; neither computes anything. Picking
     # the season in Python is what #846 moved out of this file, and picking the league's
     # representative is what the ranking ruling moved out of it.
@@ -2717,18 +2722,18 @@ def fetch_landing_payload(client) -> dict:
     # filter inherit the right order for free.
     # ⚠ No `metric_key` leg is needed: the rows arrive interleaved across boards and the shaper
     # buckets them, so each board still receives its own rows in the served order.
-    # ⚠ `competition_group = 'elite'` is a LITERAL, and deliberately temporary: #101 decided the
-    # group is chosen per nightly build by weighted random over the in-season groups, and wiring
-    # that is its own MR. Until then the block renders the group named as the default.
+    # ⚠ The slot is DRAWN IN THE MART, once per build (#101): both blocks join the same rows, so
+    # they show the same slot, and this file draws nothing.
     top_player_rows = _query(client, f"""
         select l.metric_key, l.league_code, l.sort_value,
                l.player_sk, l.player_name,
                l.team_name, l.team_slug, l.team_logo_url
         from `{GCP_PROJECT}.{MARTS_DATASET}.mart_leaderboards` as l
-        where l.window_type = 'season_to_date'
-          and l.is_current_season
+        inner join `{GCP_PROJECT}.{MARTS_DATASET}.mart_home_rotation` as r
+            on l.league_code = r.league_code and l.season_api_year = r.season_api_year
+        where r.is_shown_on_home
+          and l.window_type = 'season_to_date'
           and l.league_leader_order = 1
-          and l.competition_group = 'elite'
           and l.metric_key in ({", ".join(f"'{k}'" for k in _HOME_PLAYER_BOARDS)})
         order by l.board_leader_order
     """)
@@ -2742,12 +2747,21 @@ def fetch_landing_payload(client) -> dict:
         select t.metric_key, t.league_code, t.sort_value,
                t.team_sk, t.team_name, t.team_slug, t.team_logo_url
         from `{GCP_PROJECT}.{MARTS_DATASET}.mart_team_leaderboards` as t
-        where t.is_current_season
+        inner join `{GCP_PROJECT}.{MARTS_DATASET}.mart_home_rotation` as r
+            on t.league_code = r.league_code and t.season_api_year = r.season_api_year
+        where r.is_shown_on_home
           and t.league_leader_order = 1
-          and t.competition_group = 'elite'
           and t.metric_key in ({", ".join(f"'{k}'" for k in _HOME_TEAM_BOARDS)})
         order by t.board_leader_order
     """)
+
+    # The season the boards show when no slot is in season, which the intros then name.
+    fallback_labels = [row["season_label"] for row in _query(client, f"""
+        select distinct season_label
+        from `{GCP_PROJECT}.{MARTS_DATASET}.mart_home_rotation`
+        where is_shown_on_home and board_role = 'fallback'
+        order by season_label
+    """)]
 
     return shape_landing_payload(
         upcoming,
@@ -2755,6 +2769,7 @@ def fetch_landing_payload(client) -> dict:
         shape_home_top_teams(
             top_team_rows, meta, _board_catalogue(_HOME_TEAM_BOARDS, "team")
         ),
+        ", ".join(fallback_labels) or None,
     )
 
 
