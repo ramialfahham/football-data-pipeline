@@ -27,5 +27,8 @@ with import_confederations as (
 select
     confederation as region_key,
     label_en as region_name,
-    label_i18n_key as region_name_i18n_key
+    label_i18n_key as region_name_i18n_key,
+    region_rank,
+    top_club_competition,
+    continental_championship
 from import_confederations

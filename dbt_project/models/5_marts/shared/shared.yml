@@ -49,7 +49,7 @@ models:
         description: "{{ doc('competition_type') }}"
         tests:
           - relationships:
-              to: ref('competition_types')
+              to: ref('dim_league')
               field: competition_type
       - name: entity_type
         description: "{{ doc('entity_type') }}"
@@ -59,19 +59,19 @@ models:
       - name: slug
         description: "From dim_league.slug — the row's link target."
       - name: category_label_en
-        description: "From competition_types.label_en — the category heading text."
+        description: "From dim_league.competition_type_label_en — the category heading text."
       - name: category_label_i18n_key
-        description: "From competition_types.label_i18n_key — the category heading's i18n key."
+        description: "From dim_league.competition_type_label_i18n_key — the category heading's i18n key."
       - name: confederation
         description: "From dim_league.confederation — also a page filter axis."
         tests:
           - relationships:
-              to: ref('confederations')
-              field: confederation
+              to: ref('dim_region')
+              field: region_key
       - name: tier
         description: "The league's level in its country in its latest season, from dim_competition_season: 1 for the top flight. NULL for every competition that is not a domestic league."
       - name: region_rank
-        description: "From confederations.region_rank — the one hand-set ordering input."
+        description: "From dim_region.region_rank — the one hand-set ordering input."
       - name: competition_name
         description: >
           From dim_league.league_name. NULL when the competition has never been ingested.
@@ -3969,7 +3969,7 @@ models:
   - name: mart_team_index
     description: >
       The Teams page: one row per team with a Team page, with the orders the page shows.
-      Top clubs: each region's top club competition (confederations) over its last five finished
+      Top clubs: each region's top club competition (dim_region) over its last five finished
       seasons, a season being finished once its final is played. A club scores its furthest round
       per season: 1 league or group phase, 2 round of 32, knockout play-off or round of 16,
       3 quarter-final, 4 semi-final, 5 final, 6 winner; qualifying rounds score nothing. Clubs are
@@ -4050,12 +4050,12 @@ models:
         description: "The team's region: its country's confederation, from dim_country. NULL only for a team whose country belongs to no confederation."
         tests:
           - relationships:
-              to: ref('confederations')
-              field: confederation
+              to: ref('dim_region')
+              field: region_key
       - name: region_rank
-        description: "The region's place in the platform's region order, from confederations.region_rank. NULL when region_key is NULL."
+        description: "The region's place in the platform's region order, from dim_region.region_rank. NULL when region_key is NULL."
       - name: region_label_i18n_key
-        description: "The copy key that names the region, from confederations.label_i18n_key. NULL when region_key is NULL."
+        description: "The copy key that names the region, from dim_region.region_name_i18n_key. NULL when region_key is NULL."
       - name: league_code
         description: "The domestic league the club plays in this season, the top tier when it plays in two; NULL for a national team or a club in no covered league."
         tests:
@@ -4197,8 +4197,8 @@ models:
         description: "The player's region: the confederation of the country of his nationality, from dim_country. NULL without a nationality or for a country in no confederation."
         tests:
           - relationships:
-              to: ref('confederations')
-              field: confederation
+              to: ref('dim_region')
+              field: region_key
       - name: national_team_rank
         description: "The place of the nation's national team in the world, from mart_team_index. NULL when the nation has no team there."
       - name: nation_order
