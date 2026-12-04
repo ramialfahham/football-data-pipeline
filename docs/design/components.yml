@@ -3,8 +3,9 @@
 # their short form, every other term in full. The format is #243's.
 # scripts/check_component_registry.py validates this file, generates the element table of
 # docs/wireframes/block_standard.md from it and counts its gaps. The sets hold the fixed values of
-# docs/design/design_standard.md that system.css uses: the seven text styles (page title, group
-# heading, block heading, item title, primary, secondary, small label) and their state colours.
+# docs/design/design_standard.md that system.css uses: the text styles (Title, Block heading, Group
+# heading, Sub-heading, Column head, Small heading, Text, Number, Big number, Supporting, Caption,
+# Label, Control, Tag) and their state colours.
 # A part's `gap` names a known gap; the check's GAPS says what each means.
 sets:
   text:
@@ -12,17 +13,16 @@ sets:
     11-700-muted: {size: 11px, weight: 700, colour: muted}
     11-700-muted-caps: {size: 11px, weight: 700, colour: muted, case: upper}
     11-700-pill-ink-caps: {size: 11px, weight: 700, colour: pill-ink, case: upper}
+    12-700-muted-caps: {size: 12px, weight: 700, colour: muted, case: upper}
     13-400-ink: {size: 13px, weight: 400, colour: ink}
     13-400-muted: {size: 13px, weight: 400, colour: muted}
     13-700-ink: {size: 13px, weight: 700, colour: ink}
-    13-700-ink-caps: {size: 13px, weight: 700, colour: ink, case: upper}
     13-700-muted: {size: 13px, weight: 700, colour: muted}
-    13-700-muted-caps: {size: 13px, weight: 700, colour: muted, case: upper}
+    14-700-ink: {size: 14px, weight: 700, colour: ink}
     15-400-ink: {size: 15px, weight: 400, colour: ink}
     15-700-accent: {size: 15px, weight: 700, colour: accent}
     15-700-ink: {size: 15px, weight: 700, colour: ink}
-    18-700-ink: {size: 18px, weight: 700, colour: ink}
-    18-700-muted: {size: 18px, weight: 700, colour: muted}
+    17-700-ink: {size: 17px, weight: 700, colour: ink}
     20-700-ink: {size: 20px, weight: 700, colour: ink}
     30-400-ink: {size: 30px, weight: 400, colour: ink}
     30-400-muted: {size: 30px, weight: 400, colour: muted}
@@ -151,9 +151,10 @@ components:
     used-on: [every page]
     parts:
       block: {class: section, selector: section, element: Block, rule: "36px above each block; every content block has a name; a block with nothing to show is absent", measured: "margin-top=36px", ruled-on: "#129 binding rules"}
-      heading: {class: eyebrow, selector: ".sechead .eyebrow", text: 13-700-muted-caps, element: Block heading, rule: "the block's name: 13px capitals, bold, muted, over a 1px rule", measured: "font-size=13px; font-weight=700; text-transform=uppercase; color=muted", ruled-on: "#129 binding rules (13px, from 11)"}
+      heading: {class: eyebrow, selector: ".sechead .eyebrow", text: 20-700-ink, element: Block heading, rule: "the block's name in the Block heading style: 20px bold ink, 17px below 700px, over a 2px line", measured: "font-size=20px [>=700px]; font-size=17px [<700px]; font-weight=700; text-transform=none; color=ink", ruled-on: "#230"}
       heading-gap: {class: sechead, element: Block heading gap, rule: "the block owns the space between its parts: 12px between every two of them, the name's rule and the explainer included; no part brings margin of its own, and a list opening the block carries no top padding; the name starts at the block's left edge", measured: "gap(next)=12px; left-edge=section", ruled-on: "#129 binding rules; #127 correction 3; the design standard"}
     wide: "name over its rule, explainer, content"
+    narrow: {below: w700, form: "the name at 17px"}
   explainer:
     name: Explainer
     file: site_v2/src/components/ui/Explainer.astro
@@ -175,19 +176,20 @@ components:
     links-to: [competition page, nation page]
     used-on: [Home, Matches, Competition pages, Team page, Teams page, match page, Players, Player page]
     parts:
-      head: {class: gh, selector: ".fxgroup:not(.rkgroup) > .gh", element: Competition group head, rule: "the level-1 heading over a competition's match rows: crest, name and chevron when it links, name and count on an index page; 18px bold, a 2px line under it, 36px above the group; on Home, inside the Next matches block, it keeps its line", measured: "border-bottom-width=2px; left-edge=section", ruled-on: "#50; #129; 2026-09-17 (\"Home with line\"); the design standard"}
-      name: {class: nm, selector: ".fxgroup:not(.rkgroup) > .gh .nm", text: 18-700-ink, element: Competition group name, rule: 18px bold ink, measured: "font-size=18px; font-weight=700; color=ink", ruled-on: "#50; the design standard"}
+      head: {class: gh, selector: ".fxgroup:not(.rkgroup) > .gh", element: Competition group head, rule: "the level-1 heading over a competition's match rows: crest, name and chevron when it links, name and count on an index page; the Group heading style, a 1px line under it, 36px above the group; on Home, inside the Next matches block, it keeps its line", measured: "border-bottom-width=1px; left-edge=section", ruled-on: "#50; #129; 2026-09-17 (\"Home with line\"); the design standard; #230"}
+      name: {class: nm, selector: ".fxgroup:not(.rkgroup) > .gh .nm", text: 17-700-ink, element: Competition group name, rule: "the Group heading style: 17px bold ink, 15px below 700px", measured: "font-size=17px [>=700px]; font-size=15px [<700px]; font-weight=700; color=ink", ruled-on: "#50; #230"}
       count: {class: cnt, selector: ".fxgroup > .gh .cnt", text: 13-400-muted, element: Group count, rule: "the team count at the right of a group head: 13px muted", measured: "font-size=13px; font-weight=400; color=muted", ruled-on: the Teams page review}
-      metric-head: {class: gh, selector: ".rkgroup > .gh", element: Metric group heading, rule: "the level-1 heading over a metric group's boards or rows: the competition group head's size, without its line; 12px to what follows", measured: "border-bottom-width=0px; gap(next)=12px; left-edge=section", ruled-on: "#129 Rankings; 2026-09-17 (\"Rankings without\"); the design standard"}
-      metric-name: {class: nm, selector: ".rkgroup > .gh .nm", text: 18-700-ink, element: Metric group name, rule: "18px bold ink, a clear step over the 15px board names", measured: "font-size=18px; font-weight=700; color=ink", ruled-on: "#129 Rankings; the design standard"}
+      metric-head: {class: gh, selector: ".rkgroup > .gh", element: Metric group heading, rule: "the level-1 heading over a metric group's boards or rows: the competition group head, its 1px line under it; 12px to what follows", measured: "border-bottom-width=1px; gap(next)=12px; left-edge=section", ruled-on: "#129 Rankings; #230"}
+      metric-name: {class: nm, selector: ".rkgroup > .gh .nm", text: 17-700-ink, element: Metric group name, rule: "the Group heading style, a clear step over the 14px board names", measured: "font-size=17px [>=700px]; font-size=15px [<700px]; font-weight=700; color=ink", ruled-on: "#129 Rankings; #230"}
       logo: {class: clogo, gap: mock-css}
     wide: "crest / name / chevron / count; a competition's head links to the competition page, a nation's to the nation page; a metric group's head will link to its Statistics board"
+    narrow: {below: w700, form: "the name at 15px"}
   date-heading:
     name: Date heading
     file: site_v2/src/components/ui/DateHeading.astro
     used-on: [Home, Competition matchdays, Team page, match page, Player page]
     parts:
-      date: {class: dh, selector: ".fxgroup .dh", text: 13-700-muted-caps, element: Date heading, rule: "the date once per day, over its rows, in the block heading's style: 13px bold capitals, muted", measured: "font-size=13px; font-weight=700; text-transform=uppercase; color=muted", ruled-on: "#127 (2026-09-14); #50; the design standard"}
+      date: {class: dh, selector: ".fxgroup .dh", text: 12-700-muted-caps, element: Date heading, rule: "the date once per day, over its rows, in the Small heading style: 12px bold capitals, muted", measured: "font-size=12px; font-weight=700; text-transform=uppercase; color=muted", ruled-on: "#127 (2026-09-14); #50; the design standard"}
     wide: the day's date over its rows
   match-row:
     name: Match row
@@ -235,7 +237,7 @@ components:
     file: site_v2/src/components/competition/RankingBoard.astro
     used-on: [Competition rankings, Home]
     parts:
-      name: {class: nm, selector: ".ctab.rkt .ctab-head .nmh .bt .nm", text: 15-700-ink, element: Board name, rule: "a board is a single-value table; its name sits in the head row with the chevron, in the item title style: 15px bold ink, not capitals, at the block's left edge", measured: "font-size=15px; font-weight=700; color=ink; text-transform=none", ruled-on: "#129 board rules; #127 correction 1; the design standard"}
+      name: {class: nm, selector: ".ctab.rkt .ctab-head .nmh .bt .nm", text: 14-700-ink, element: Board name, rule: "a board is a single-value table; its name sits in the head row with the chevron, in the Sub-heading style: 14px bold ink, not capitals, at the block's left edge", measured: "font-size=14px; font-weight=700; color=ink; text-transform=none", ruled-on: "#129 board rules; #127 correction 1; the design standard"}
       name-cell: {class: nmh, selector: ".ctab.rkt .ctab-head .nmh", element: Board name cell, rule: "at the block's left edge", measured: "left-edge=section", ruled-on: "#127 correction 3"}
       title: {class: bt}
       sub-line: {class: sub, selector: ".board .ent .sub"}
@@ -248,15 +250,15 @@ components:
     used-on: [match page]
     parts:
       board: {class: board}
-      name: {class: bt, selector: ".board > .bt", text: 15-700-ink, element: Board name over two columns, rule: "the name of a board in two team columns: the board name's style, 15px bold ink, 8px over the column heads", measured: "font-size=15px; font-weight=700; color=ink; text-transform=none; left-edge=section", ruled-on: "the match page review; the design standard"}
+      name: {class: bt, selector: ".board > .bt", text: 14-700-ink, element: Board name over two columns, rule: "the name of a board in two team columns: the board name's style, 14px bold ink, 8px over the column heads", measured: "font-size=14px; font-weight=700; color=ink; text-transform=none; left-edge=section", ruled-on: "the match page review; the design standard"}
     wide: "the board's name over the two teams' columns of player rows"
   standings:
     name: Standings table
     file: site_v2/src/components/competition/StandingsTable.astro
     used-on: [Competition overview]
     parts:
-      group-head: {class: gh, selector: ".ctab-section > .gh", element: Table group heading, rule: "the heading over one table of a group stage (\"Group A\"): the metric group heading's form, 18px bold. It has no line of its own; the table head's rule is under it", measured: "border-bottom-width=0px; left-edge=section", ruled-on: "#129 Table; the design standard"}
-      group-name: {class: nm, selector: ".ctab-section > .gh .nm", text: 18-700-ink, element: Table group name, rule: 18px bold ink, measured: "font-size=18px; font-weight=700; color=ink", ruled-on: "#129 Table; the design standard"}
+      group-head: {class: gh, selector: ".ctab-section > .gh", element: Table group heading, rule: "the heading over one table of a group stage (\"Group A\"): the Sub-heading style, 14px bold. It has no line of its own; the table head's rule is under it", measured: "border-bottom-width=0px; left-edge=section", ruled-on: "#129 Table; the design standard"}
+      group-name: {class: nm, selector: ".ctab-section > .gh .nm", text: 14-700-ink, element: Table group name, rule: "the Sub-heading style, 14px bold ink", measured: "font-size=14px; font-weight=700; color=ink", ruled-on: "#129 Table; #230"}
       goal-difference: {class: gd, selector: ".ctab .n.gd", text: 13-400-muted, breaks: never}
       wdl-head: {class: wdl, selector: ".ctab-head .h.wdl", text: 11-700-muted, breaks: never}
       wdl: {class: wdl, selector: ".ctab .n.wdl", text: 13-400-muted, breaks: never}
@@ -321,12 +323,13 @@ components:
     used-on: [match page]
     parts:
       team-link: {class: team, selector: ".mast a.team", element: Header team link, rule: "a team in the match header leads to its team page: one link with the chevron at rest, never underlined; its name and chevron inside its box", measured: "text-decoration-line=none; fits", ruled-on: "the match page review; the narrow-screen fix"}
-      competition: {class: gh, selector: ".mast .mcomp > .gh", element: Match header competition head, rule: "the competition group head opening the match header: a heading link to the competition's page, the 2px line under it", measured: "border-bottom-width=2px", ruled-on: the match page review}
+      competition: {class: gh, selector: ".mast .mcomp > .gh", element: Match header competition head, rule: "the competition group head opening the match header: a heading link to the competition's page, the 1px line under it", measured: "border-bottom-width=1px", ruled-on: "the match page review; #230"}
+      competition-name: {class: nm, selector: ".mast .mcomp > .gh .nm", text: 17-700-ink, element: Match header competition name, rule: "the Group heading style: 17px bold ink, 15px below 700px", measured: "font-size=17px [>=700px]; font-size=15px [<700px]; font-weight=700; color=ink", ruled-on: "#230"}
       score: {class: score, selector: ".mast .vs.score", text: 30-400-ink, element: Match header score, rule: "a played match's final score where \"vs\" stands, regular weight, ink; from 700px only, below which each team's goals close its line", measured: "font-weight=400; color=ink", ruled-on: the played match page review}
       winner: {class: winner, selector: ".mast .winner", gap: style-varies, element: Match header winner, rule: "the winning side's goals by weight, never by hue", measured: "font-weight=700", ruled-on: the played match page review}
       team-goals: {class: sg, selector: ".mast .team .sg", gap: style-varies, element: Match header team goals, rule: "under 700px a team's goals close its line, 20px ink like the team's name, the winner's bold", measured: "font-size=20px; color=ink", ruled-on: "the played match page review; the design standard"}
       result-line: {class: resline, selector: ".mast .resline", text: 13-400-muted, element: Match header result line, rule: "the line under the score, 13px muted: after penalties the score after extra time, its numbers bold; on an award, how it came about", measured: "font-size=13px; color=muted", ruled-on: the played match page review}
-      status-word: {class: status-word, selector: ".mast .status-word", text: 13-700-muted-caps}
+      status-word: {class: status-word, selector: ".mast .status-word", text: 12-700-muted-caps}
       kick-off: {class: kick, selector: ".mast .kick", text: 13-400-muted, breaks: between words}
       dash: {class: dash, selector: ".mast .dash", text: 30-400-muted, breaks: never}
       hidden-label: {class: vh}
@@ -424,7 +427,7 @@ components:
     file: [site_v2/src/components/fixture/SplitSection.astro, site_v2/src/components/fixture/MatchLineups.astro]
     used-on: [match page]
     parts:
-      column-head: {class: colhead, selector: ".rcol .colhead", text: 13-700-muted-caps, element: Column head, rule: "a list column's name in the block heading's style, 13px bold capitals muted; one fact may follow on a second 13px muted line (a team's formation); a second head inside the column opens its second list, 12px under the first", measured: "font-size=13px; font-weight=700; text-transform=uppercase; color=muted", ruled-on: "the played match page review; the design standard"}
+      column-head: {class: colhead, selector: ".rcol .colhead", text: 13-700-muted, element: Column head, rule: "a list column's name in the Column head style, 13px bold muted; one fact may follow on a second 13px muted line (a team's formation); a second head inside the column opens its second list, 12px under the first", measured: "font-size=13px; font-weight=700; text-transform=none; color=muted", ruled-on: "the played match page review; #230"}
       formation: {class: formation, selector: ".rcol .colhead .formation", text: 13-400-muted}
       columns: {class: rsplit}
       sheets: {class: sheets}
@@ -508,7 +511,7 @@ components:
     used-on: [match page]
     parts:
       element: {class: cmp, element: Comparison element, rule: "two teams' numbers on one metric list: each metric's name start-aligned on its own line, then the two values with the bar between them; drawn by `fixture/MetricComparison.astro`", measured: fits, ruled-on: "the played match page review; the design standard"}
-      team-name: {class: h, selector: ".cmp .formhead .h", text: 13-400-muted, element: Comparison team name, rule: "each team's name over its column, in the chart legend's style", measured: "font-size=13px; font-weight=400; color=muted", ruled-on: the chart theme}
+      team-name: {class: h, selector: ".cmp .formhead .h", text: 13-700-muted, element: Comparison team name, rule: "each team's name over its column, in the Column head style", measured: "font-size=13px; font-weight=700; color=muted", ruled-on: "#230"}
       parts: {class: cmp-row, selector: ".cmp .cmp-team, .cmp-home, .cmp-away, .cmp-row, .cmp-val, .cmp-mid, .cmp-label", element: Comparison parts, rule: "the comparison element's parts, drawn by `fixture/MetricComparison.astro` and `fixture/MetricRow.astro`", measured: fits, ruled-on: the match page review}
       switched-off: {class: nonkey, element: Switched-off row, rule: a row or group heading that Show all metrics hides while off, measured: fits, ruled-on: the match page review}
       better-value: {class: chart-better, selector: ".cmp-val.chart-better", text: 15-700-accent, element: Comparison better value, rule: "the better team's value", measured: "color=accent", ruled-on: the match page review}
@@ -549,8 +552,8 @@ components:
     used-on: [Competition matchdays, Matches]
     parts:
       block: {class: md, selector: ".md > section", element: Schedule block, rule: "the Matchdays tab's only block, under its round's picker line: its name, then the date heading per day and the match rows; one round's block on screen at a time, no script", measured: "visible=1; margin-top=36px", ruled-on: "#129 Matchdays"}
-      picker: {class: mdstep, selector: ".mdnav .mdstep", element: Matchday picker, rule: "its own full-width line under the tab bar: ‹ MATCHDAY N › with the Next tag, the arrows pinned to the edges, the title centred, a 2px line under; where the title and the Next tag do not fit on one line, the tag takes its own line under the title; one matchday on screen at a time; no script", measured: "visible=1; border-bottom-width=2px", ruled-on: "#129 Matchdays"}
-      title: {class: num, selector: ".mdstep .mdtitle .num", text: 13-700-ink-caps, element: Picker title, rule: 13px bold capitals ink, measured: "font-size=13px; font-weight=700; text-transform=uppercase; color=ink", ruled-on: "#129 Matchdays"}
+      picker: {class: mdstep, selector: ".mdnav .mdstep", element: Matchday picker, rule: "its own full-width line under the tab bar: ‹ Matchday N › with the Next tag, the arrows pinned to the edges, the title centred, a 1px line under; where the title and the Next tag do not fit on one line, the tag takes its own line under the title; one matchday on screen at a time; no script", measured: "visible=1; border-bottom-width=1px", ruled-on: "#129 Matchdays; #230"}
+      title: {class: num, selector: ".mdstep .mdtitle .num", text: 14-700-ink, element: Picker title, rule: "the Sub-heading style, 14px bold ink", measured: "font-size=14px; font-weight=700; text-transform=none; color=ink", ruled-on: "#129 Matchdays; #230"}
       arrow: {class: step, selector: ".mdstep .step", element: Picker arrow, rule: a 34px target at each edge, measured: "min-box=34px", ruled-on: "#129 Matchdays"}
       inner: {class: md-in}
       next: {class: next}
@@ -641,7 +644,7 @@ components:
     never-split: [Matchday 9, 28 July 1993, Saint-Germain, "0–0"]
 
 rules:
-  Name in whole words: {selector: ".ctab .tm .nm, .fxrow .side .nm, p.bsub.cmp-p, .cmp-p .chart-legend", rule: "a team name wraps only between words; no word splits or runs past the name's space; in the Finnish Player intro and legend the team name stays with the hyphen that joins it to its Finnish compound; below 700px the match header's names take 20px, 18px or 15px. A step down comes only where the larger size leaves a team's longest word and chevron outside its space. The crest stays 52px", measured: whole-words, ruled-on: the narrow-screen fix}
+  Name in whole words: {selector: ".ctab .tm .nm, .fxrow .side .nm, p.bsub.cmp-p, .cmp-p .chart-legend", rule: "a team name wraps only between words; no word splits or runs past the name's space; in the Finnish Player intro and legend the team name stays with the hyphen that joins it to its Finnish compound; below 700px the match header's names take 20px, 17px or 15px. A step down comes only where the larger size leaves a team's longest word and chevron outside its space. The crest stays 52px", measured: whole-words, ruled-on: the narrow-screen fix}
   Legacy board value: {selector: ".brow .v b", rule: "the legacy Home mocks' boards: the value follows the ordered-by number", measured: "font-size=15px; font-weight=700; color=accent", ruled-on: "#129 binding rules"}
   Fitted block: {selector: ".header-in, .ctab, :has(> .frow), .fbar, .selbar, .fxrow:has(.topmatch), .fxrow:has(> .stag), .rlist.pm, .rlist:has(.resrow:not(.meet, .goal, .scorer)), .rsplit > .rcol:has(.resrow:not(.meet, .goal, .scorer)), .rlist:has(.resrow.meet:not(.goal))", rule: "a block with a narrow form carries its measured form, fit-one or fit-two, once the page has loaded", measured: fit-marked, ruled-on: the narrow-screen fix}
   Row link: {selector: "a.ctab-row, a.fxrow, a.frow, a.brow, a.comp-row", rule: "a row that leads somewhere is one link, the whole row; one hover tint for every row link, ink at 11%; the press tint `sunk`; no underline inside a row", measured: "hover(background-color)=ink@11%; press(background-color)=sunk; text-decoration-line=none", ruled-on: "#129 binding rules; #52; #127 (2026-09-14)"}

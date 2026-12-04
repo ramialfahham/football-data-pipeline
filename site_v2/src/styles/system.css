@@ -14,10 +14,10 @@
  *  HIERARCHY = TONE + WEIGHT + SIZE (never hue). Three rungs:        *
  *    1 --ink bold    → numbers that matter (values/scores/stats)     *
  *    2 --ink regular → entity names (players, teams)                 *
- *    3 --muted       → labels/metadata (metric names, positions,     *
- *                      dates, section + group headers)               *
- *  FIXED VALUES (docs/design/design_standard.md): TYPE 11/13/15/18/  *
- *  20/30, WEIGHT 400/700, CORNERS 4/8, SPACING 2-48, 36px per block. *
+ *    3 --muted       → labels/metadata (positions, dates, column    *
+ *                      heads)                                        *
+ *  FIXED VALUES (docs/design/design_standard.md): TYPE 11/12/13/14/  *
+ *  15/17/20/30, WEIGHT 400/700, CORNERS 4/8, SPACING 2-48, 36px per block. *
  *  Dark is default; light = the token swap below.                    *
  * ================================================================ */
 
@@ -69,10 +69,35 @@ img { max-width: 100%; }
 .fx .seg-in:focus-visible ~ .fbar > .seg:not(.sel) { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 .inner { max-width: 960px; margin: 0 auto; padding: 0 16px 48px; }
 .num { font-variant-numeric: tabular-nums; }
-.eyebrow, .mast .status-word { font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+
+/* ---- text styles ----
+   The site's only text rules (docs/design/design_standard.md): every element takes one style here by
+   its selector and sets no size, weight, colour or case of its own. Phone first; from 700px only
+   Title, Block heading and Group heading grow. */
+/* Title */
+.crumb + h1, .tid h1, .tname { font-size: 20px; font-weight: 700; color: var(--ink); }
+/* Block heading */
+.eyebrow { font-size: 17px; font-weight: 700; color: var(--ink); }
+/* Group heading */
+.fxgroup > .gh .nm, .mcomp > .gh .nm { font-size: 15px; font-weight: 700; color: var(--ink); }
+@media (min-width: 700px) {
+  .crumb + h1, .tid h1, .tname { font-size: 30px; }
+  .eyebrow { font-size: 20px; }
+  .fxgroup > .gh .nm, .mcomp > .gh .nm { font-size: 17px; }
+  .mp .mast .vs.score { display: flex; align-items: center; gap: 8px; }
+}
+/* Sub-heading */
+.bt, .ctab.rkt .ctab-head .nmh .bt .nm, .ctab-section > .gh .nm, .mdstep .mdtitle .num { font-size: 14px; font-weight: 700; color: var(--ink); }
+/* Column head */
+.colhead, .cmp .formhead .h { font-size: 13px; font-weight: 700; color: var(--muted); }
+/* Small heading */
+.fxgroup .dh, .mast .status-word, .vs, .formrow .scope, .gset > .sechead .eyebrow {
+  font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .12em;
+}
+
 section { margin-top: 36px; }
 .sechead { display: flex; align-items: baseline; gap: 12px; }
-.sechead::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.sechead:not(.gset > *) { padding-bottom: 8px; border-bottom: 2px solid var(--div); }
 /* The block owns the space between its parts: 12px between every two of them, and no part, its
    heading and explainer included, brings margin of its own. A hidden radio is not a part. A list
    opening the block after its heading or explainer loses its first row's top padding. */
@@ -86,9 +111,8 @@ section { margin-top: 36px; }
 
 .crumb { font-size: 13px; color: var(--muted); padding: 16px 0 0; display: flex; gap: 8px; flex-wrap: wrap; }
 .crumb .sep { opacity: .4; }
-/* The page title: a menu page's heading, an entity header's name, the match header's team names;
-   20px, and 30px from 700px (with the match header's wide form below). */
-.crumb + h1 { font-size: 20px; font-weight: 700; line-height: 1.2; margin: 16px 0; }
+/* The page title: a menu page's heading, an entity header's name, the match header's team names. */
+.crumb + h1 { line-height: 1.2; margin: 16px 0; }
 
 /* ---- masthead ---- */
 .mast { text-align: center; padding: 12px 0 24px; border-bottom: 1px solid var(--line); }
@@ -99,8 +123,7 @@ section { margin-top: 36px; }
 .team { display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; }
 .crest { width: 52px; height: 52px; display: grid; place-items: center; color: var(--ink); font-weight: 700; font-size: 15px; overflow: hidden; }
 .crest img { width: 100%; height: 100%; object-fit: contain; }
-.tname { font-size: 20px; font-weight: 700; line-height: 1.05; text-wrap: balance; }
-.vs { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.tname { line-height: 1.05; text-wrap: balance; }
 .stand { font-size: 13px; color: var(--muted); --facts-justify: center; }
 .stand b { color: var(--ink); font-weight: 700; }
 .mast .venue { font-size: 13px; color: var(--muted); margin-top: 16px; }
@@ -137,7 +160,7 @@ section { margin-top: 36px; }
 /* A competition's W, D and L counts: the result chip, then its count. */
 .cchips { display: flex; gap: 12px; }
 .cchip { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
-.formrow .scope { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); text-align: center; max-width: 12ch; }
+.formrow .scope { text-align: center; max-width: 12ch; }
 .caption { font-size: 13px; color: var(--muted); text-align: center; margin: 16px 0 4px; }
 
 /* ============================================================ *
@@ -160,7 +183,7 @@ section { margin-top: 36px; }
 /* ---- two-column sections ---- */
 .split { display: grid; grid-template-columns: 1fr; gap: 12px 24px; margin-top: 4px; }
 @container (min-width: 560px) { .split { grid-template-columns: 1fr 1fr; } }
-.colhead { font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 12px 0 0; }
+.colhead { margin: 12px 0 0; }
 .colhead .formation { display: block; font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; }
 .res { width: 24px; height: 24px; border-radius: 4px; display: grid; place-items: center; font-weight: 700; font-size: 11px; color: var(--pill-ink); }
 .res.W { background: var(--win); }
@@ -220,7 +243,7 @@ section { margin-top: 36px; }
 .thead { display: flex; align-items: center; gap: 16px; padding: 16px 0; }
 .thead .crest { flex: none; }
 .tid { min-width: 0; flex: 1; }
-.tid h1 { font-size: 20px; font-weight: 700; line-height: 1.05; margin: 0; text-wrap: balance; }
+.tid h1 { line-height: 1.05; margin: 0; text-wrap: balance; }
 .tid .meta { font-size: 13px; color: var(--muted); margin-top: 4px; }
 .tid .meta b { color: var(--muted); font-weight: 700; }
 
@@ -278,7 +301,7 @@ section { margin-top: 36px; }
   max-width: 960px; margin: 0 auto; padding: 0 16px;
   height: 58px; display: flex; align-items: center; gap: 12px;
 }
-.brand { display: flex; align-items: center; font-size: 18px; color: var(--ink); flex: none; }
+.brand { display: flex; align-items: center; font-size: 20px; color: var(--ink); flex: none; }
 .brand .logo { display: block; }
 .brand .logo .pv { fill: var(--logo-green); }
 .mainnav { display: none; align-items: center; gap: 2px; margin-left: 4px; }
@@ -333,7 +356,7 @@ section { margin-top: 36px; }
 /* A page whose new design is not yet approved keeps the earlier widths. */
 .fx.legacy-width .inner { max-width: 680px; }
 .fx.legacy-width .header-in, .fx.legacy-width .footer-in { max-width: 1100px; }
-.site-footer .brand { font-size: 15px; align-self: center; }
+.site-footer .brand { font-size: 17px; align-self: center; }
 .flinks { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .flinks a, .flinks span { font-size: 13px; color: var(--muted); }
 .flinks a:hover { color: var(--ink); }
@@ -376,10 +399,9 @@ section { margin-top: 36px; }
  * every comparable fixture list uses. Names are sentence case at 15px: the first version of this
  * block wrapped each group in `.mgroup`, whose uppercase/letter-spaced/centred/muted rules INHERIT,
  * so every team name rendered as heading chrome. */
-/* LEVEL 1 — the competition group head over match rows (the #50 standard): more space above, a
-   26px logo, an 18px name and a full-weight rule, so a change of competition is noticed while
-   scrolling. The metric group heading (`.rkgroup`) and a table's group heading share the size
-   and the air and carry no line: there the lines belong to the tables' heads. */
+/* LEVEL 1 — the group head over rows (the #50 standard): more space above, a 26px logo, the Group
+   heading style and its 1px rule, so a change of competition is noticed while scrolling. The metric
+   group heading (`.rkgroup`) is the same head. */
 .fxgroup { margin-top: 36px; }
 .fxgroup:first-of-type { margin-top: 12px; }
 .fx section > .fxgroup ~ .fxgroup { margin-top: 36px; }
@@ -387,23 +409,20 @@ section { margin-top: 36px; }
 .fx [data-matchday] .fxgroup:not([hidden]):not(.fxgroup:not([hidden]) ~ .fxgroup) { margin-top: 12px; }
 .fxgroup > .gh, .mcomp > .gh {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
-  padding-bottom: 8px; border-bottom: 2px solid var(--div);
+  padding-bottom: 8px; border-bottom: 1px solid var(--div);
 }
-.fxgroup > .gh .nm, .mcomp > .gh .nm { font-size: 18px; font-weight: 700; color: var(--ink); line-height: 1.2; }
+.fxgroup > .gh .nm, .mcomp > .gh .nm { line-height: 1.2; }
 .fxgroup > .gh .cnm, .mcomp > .gh .cnm { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .fxgroup > .gh .cnm .chev, .mcomp > .gh .cnm .chev { margin-left: 2px; }
 .clogo { width: 26px; height: 26px; flex: 0 0 auto; display: grid; place-items: center; color: var(--muted); }
 .clogo svg { width: 26px; height: 26px; display: block; }
-.rkgroup > .gh { border-bottom: 0; padding-bottom: 0; margin-bottom: 12px; }
+.rkgroup > .gh { margin-bottom: 12px; }
 /* A row opening a metric group carries no space of its own: 12px from the heading to its first line. */
 .rkgroup > .gh + :is(.rs-row, .cmp-row),
 .tsw:not(:checked) ~ * .rkgroup > :is(.rs-row, .cmp-row):nth-child(2 of :not(.nonkey)) { padding-top: 0; }
-/* LEVEL 2 — the date, once per day inside the group, never repeated down a column: the block
-   heading's style. */
-.fxgroup .dh {
-  font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
-  color: var(--muted); padding: 12px 0 0;
-}
+/* LEVEL 2 — the date, once per day inside the group, never repeated down a column: the Small
+   heading style. */
+.fxgroup .dh { padding: 12px 0 0; }
 
 /* HEADING LINK — a section heading that leads to the thing the section is about
    (docs/site_architecture.md §3 "Navigation", the header+row rule; GitLab #52).
@@ -541,7 +560,6 @@ a.fold-ctl .chev { transform: none; }
 /* The board head mirrors .fxgroup > .gh, which Next matches already uses on this page, so the two
    blocks read as siblings rather than introducing a per-page treatment. */
 .bhd { padding-bottom: 8px; border-bottom: 1px solid var(--div); }
-.bt { font-size: 15px; font-weight: 700; color: var(--ink); }
 
 /* ⚠ The track list is written out WHOLE and read with a single var() as the ENTIRE value:
    `repeat(var(--n), …)` is invalid CSS, because the repeat count must be a literal integer and a
@@ -702,10 +720,7 @@ a.comp-row:focus-visible { outline-offset: -2px; }
    grid; the group head's count sits at its right. A top list has one view for all regions and one per region; a region filter swaps them
    (the region rules below hide the other regions' views) and hides the region groups. */
 .teamindex .comp-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(280px, calc((100% - 8px) / 2))), 1fr)); }
-/* An index's category head keeps its case: a long German category word does not fit a 280px screen
-   in capitals. */
 .comp-grid .colhead { grid-column: 1 / -1; margin: 8px 0 0; }
-.comp-grid .colhead, .comp-category > .colhead { text-transform: none; letter-spacing: 0; }
 .fxgroup > .gh .cnt { font-size: 13px; font-weight: 400; color: var(--muted); white-space: nowrap; }
 .tblock > :is(.tview-all, .tview-region) > .comp-grid { margin-top: -8px; }
 .tview-region { display: none; }
@@ -794,9 +809,9 @@ a.comp-row:focus-visible { outline-offset: -2px; }
 .md:has(> .md-in:checked) > .mdnav, .md:has(> .md-in:checked) > section { display: block; }
 .fx .md-in:focus-visible + .mdnav { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 .mdnav { margin-top: 24px; }
-.mdstep { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 2px solid var(--div); }
+.mdstep { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--div); }
 .mdstep .mdtitle { flex: 1; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
-.mdstep .mdtitle .num { font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink); text-align: center; }
+.mdstep .mdtitle .num { text-align: center; }
 /* The title takes the short form where the long one does not fit (fitBlocks.mjs marks .mdstep fit-one
    where it does); without the script the short form shows. */
 .mdstep [data-long] { display: none; }
@@ -815,7 +830,7 @@ a.comp-row:focus-visible { outline-offset: -2px; }
 .ctab-section { margin-top: 0; }
 .fx .ctab-section + .ctab-section { margin-top: 36px; }
 .ctab-section > .gh { margin-bottom: 12px; }
-.ctab-section > .gh .nm { font-size: 18px; font-weight: 700; color: var(--ink); line-height: 1.2; }
+.ctab-section > .gh .nm { line-height: 1.2; }
 .ctab { margin-top: 0; --cols: 2rem minmax(0, 1fr) 2.3rem 0 0 0 0 2.8rem 3rem; }
 .ctab-head, .ctab-row { display: grid; grid-template-columns: var(--cols); align-items: center; column-gap: 0; }
 .ctab .n, .ctab .h { padding-left: 8px; }
@@ -880,7 +895,6 @@ a.comp-row:focus-visible { outline-offset: -2px; }
 .ctab.rkt .ctab-head .nmh { text-align: left; padding-left: 0; grid-column: 1 / 3; }
 .ctab.rkt .ctab-head .rk { display: none; }
 .ctab.rkt .ctab-head .nmh .bt { display: inline-flex; align-items: center; gap: 4px; }
-.ctab.rkt .ctab-head .nmh .bt .nm { font-size: 15px; font-weight: 700; color: var(--ink); letter-spacing: 0; text-transform: none; }
 /* A small aside beside a heading. No page emits one: the board's direction note it was written
    for is gone. The design mocks, which embed this file whole, still annotate with it. */
 .bnote { font-size: 13px; color: var(--muted); margin-left: 8px; }
@@ -934,7 +948,7 @@ a.comp-row:focus-visible { outline-offset: -2px; }
                     text-align: left; padding: 12px 4px; }
   .mp .mast .team .crest { grid-row: span 2; }
   .mp .mast .team .tname { font-size: 15px; text-wrap: pretty; }
-  .mp .mast .teams.fit-two .tname { font-size: 18px; }
+  .mp .mast .teams.fit-two .tname { font-size: 17px; }
   .mp .mast .teams.fit-one .tname { font-size: 20px; }
   .mp .mast .team .stand { grid-column: 2; --facts-justify: flex-start; }
 }
@@ -944,10 +958,6 @@ a.comp-row:focus-visible { outline-offset: -2px; }
 /* A played match: the final score where "vs" stands, the winner by weight. Under 700px the teams
    stack and each team's goals close its line, as the match row's sides do. */
 .mp .mast .vs.score { font-size: 30px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--ink); }
-@media (min-width: 700px) {
-  .mp .mast .vs.score { display: flex; align-items: center; gap: 8px; }
-  .crumb + h1, .tid h1, .tname { font-size: 30px; }
-}
 .mp .mast .vs.score .dash { color: var(--muted); }
 .mp .mast .vs.score .winner, .mp .mast .team .sg.winner { font-weight: 700; }
 .mp .mast .team .sg { display: none; }
@@ -959,14 +969,13 @@ a.comp-row:focus-visible { outline-offset: -2px; }
 .mp .mast .resline { font-size: 13px; color: var(--muted); margin-top: 12px; }
 .mp .mast .resline b { color: var(--muted); font-weight: 700; }
 
-/* The comparison element: one head row of each team's name, in the chart legend's style, over its
+/* The comparison element: one head row of each team's name, in the Column head style, over its
    pills; each metric group under the chart family's group heading; a row is number / name / number
    with the chart bar the full width beneath. */
-.cmp .formhead { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; margin: 2px 0 8px; }
+.cmp .formhead { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; margin: 2px 0 8px; }
 .cmp .formhead .cmp-team { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .cmp .formhead .cmp-team.cmp-home { align-items: flex-start; text-align: left; }
 .cmp .formhead .cmp-team.cmp-away { align-items: flex-end; text-align: right; }
-.cmp .formhead .h { font-size: var(--chart-text); font-weight: 400; color: var(--chart-line); }
 .cmp .formhead .pills { width: 100%; max-width: 140px; }
 .cmp .formhead .cmp-away .pills { justify-content: flex-end; }
 .cmp .cmp-row { grid-template-columns: 4.6ch 1fr 4.6ch; grid-template-areas: "lab lab lab" "home bar away"; column-gap: 12px; row-gap: 8px; }

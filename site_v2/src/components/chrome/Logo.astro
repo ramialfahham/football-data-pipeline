@@ -2,7 +2,7 @@
 // The MatchPivot logo: the mark and the outlined wordmark "matchPivot" as one inline SVG, in
 // `currentColor`, so the mark and "match" take the `--ink` of the theme the page is in; "Pivot"
 // (the wordmark's `.pv` path) takes `--logo-green` from system.css. Header and footer both render
-// this component; the size comes from the font size of the context, the SVG is 1.5em tall.
+// this component; the size comes from the font size of the context, the SVG is 1.35em tall.
 // The geometry lives in src/assets/logo/*.svg, the one source of every use of the logo.
 import { BRAND } from "../../i18n/strings";
 import { localeHref } from "../../lib/href";
@@ -29,7 +29,7 @@ const inner = placed(markRaw, 0, BOX) + placed(wordmarkRaw, BOX + GAP, wordW);
   <svg
     class="logo"
     viewBox={`0 0 ${total} ${BOX}`}
-    width={`${(total / BOX * 1.5).toFixed(3)}em`}
+    width={`${(total / BOX * 1.35).toFixed(3)}em`}
     aria-hidden="true"
     focusable="false"
     set:html={inner}
