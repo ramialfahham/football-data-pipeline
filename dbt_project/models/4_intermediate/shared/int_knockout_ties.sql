@@ -37,10 +37,11 @@ fixtures as (
         f.away_team_sk,
         f.goals_home,
         f.goals_away,
-        f.status_short,
+        f.is_shootout,
+        f.is_awarded_result,
         f.winner_team_sk,
         f.kickoff_datetime,
-        f.status_short in ('FT', 'AET', 'PEN', 'AWD', 'WO')
+        f.is_finished
         and f.goals_home is not null
         and f.goals_away is not null as is_played
     from {{ ref('fct_fixture') }} as f
@@ -67,7 +68,8 @@ sides as (
         if(is_played, goals_away, null) as away_goals_against,
         true as is_home,
         away_goals_rule,
-        status_short,
+        is_shootout,
+        is_awarded_result,
         winner_team_sk,
         kickoff_datetime,
         is_played
@@ -87,7 +89,8 @@ sides as (
         if(is_played, 0, null) as away_goals_against,
         false as is_home,
         away_goals_rule,
-        status_short,
+        is_shootout,
+        is_awarded_result,
         winner_team_sk,
         kickoff_datetime,
         is_played
@@ -113,7 +116,7 @@ ties as (
         countif(is_played and winner_team_sk = opponent_team_sk) as games_lost,
         max(round_stage_kind) as round_stage_kind,
         array_agg(
-            if(is_played, struct(fixture_sk, status_short, winner_team_sk, kickoff_datetime), null)
+            if(is_played, struct(fixture_sk, is_shootout, is_awarded_result, winner_team_sk, kickoff_datetime), null)
             ignore nulls order by kickoff_datetime desc, fixture_sk desc limit 1
         )[safe_offset(0)] as last_played_leg,
         max(kickoff_datetime) as last_kickoff_datetime
@@ -138,9 +141,9 @@ select
         when legs_played < legs then null
         when goals_for != goals_against then 'goals'
         when
-            last_played_leg.status_short in ('PEN', 'AWD', 'WO')
+            (last_played_leg.is_shootout or last_played_leg.is_awarded_result)
             and last_played_leg.winner_team_sk is not null
-            then if(last_played_leg.status_short = 'PEN', 'shootout', 'award')
+            then if(last_played_leg.is_shootout, 'shootout', 'award')
         when
             away_goals_rule and legs = 2 and home_legs = 1
             and away_goals_for != away_goals_against
@@ -152,7 +155,7 @@ select
         when legs_played < legs then null
         when goals_for != goals_against then goals_for > goals_against
         when
-            last_played_leg.status_short in ('PEN', 'AWD', 'WO')
+            (last_played_leg.is_shootout or last_played_leg.is_awarded_result)
             and last_played_leg.winner_team_sk is not null
             then last_played_leg.winner_team_sk = team_sk
         when

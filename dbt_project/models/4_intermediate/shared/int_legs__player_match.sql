@@ -65,7 +65,7 @@ finished as (
         away_team_sk
     from fixtures
     where
-        status_short in ('FT', 'AET', 'PEN')
+        is_played
         and goals_home is not null
         and goals_away is not null
 ),

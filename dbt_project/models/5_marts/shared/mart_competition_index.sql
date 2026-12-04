@@ -1,7 +1,7 @@
 {#
     One row per competition — the SINGLE source for the competitions page (#54, #62 step 3).
     Before this, that page would have read four things to render one row: the registry YAML,
-    competition_types.csv, confederations.csv and dim_league. content_architecture.md §1 forbids
+    the competition types, the confederations and dim_league. content_architecture.md §1 forbids
     that, and #62 is the fix.
 
     ORDERING. This mart carries the ordering INPUTS as facts and does not pre-bake the answer.
@@ -28,12 +28,8 @@
     entity name rather than chrome.
 #}
 
-with import_competition_types as (
-    select * from {{ ref('competition_types') }}
-),
-
-import_confederations as (
-    select * from {{ ref('confederations') }}
+with import_dim_region as (
+    select * from {{ ref('dim_region') }}
 ),
 
 import_dim_league as (
@@ -70,7 +66,7 @@ next_fixture as (
         league_code,
         min(kickoff_datetime) as next_kickoff_datetime
     from import_fct_fixture
-    where kickoff_datetime >= current_timestamp()
+    where is_upcoming
     group by league_code
 ),
 
@@ -79,7 +75,7 @@ last_fixture as (
         league_code,
         max(kickoff_datetime) as last_kickoff_datetime
     from import_fct_fixture
-    where kickoff_datetime < current_timestamp()
+    where is_finished
     group by league_code
 ),
 
@@ -105,14 +101,12 @@ browsable as (
         leagues.league_name,
         leagues.league_logo_url,
         leagues.league_country,
-        types.label_en as category_label_en,
-        types.label_i18n_key as category_label_i18n_key
+        leagues.competition_type_label_en as category_label_en,
+        leagues.competition_type_label_i18n_key as category_label_i18n_key
     from import_dim_league as leagues
-    inner join import_competition_types as types
-        on leagues.competition_type = types.competition_type
     where
-        types.display_group is not null
-        and trim(types.display_group) != ''
+        leagues.display_group is not null
+        and trim(leagues.display_group) != ''
 )
 
 select
@@ -139,13 +133,13 @@ select
     -- sentinel into NULL, never a corrected string), so testing it directly replaces the
     -- competition_types.single_country flag that was considered and rejected -- there is no
     -- second taxonomy statement to keep in sync with the FK.
-    coalesce(browsable.league_country, confed.label_en) as region_label_en,
+    coalesce(browsable.league_country, confed.region_name) as region_label_en,
     case
-        when browsable.league_country is null then confed.label_i18n_key
+        when browsable.league_country is null then confed.region_name_i18n_key
     end as region_label_i18n_key
 from browsable
-left join import_confederations as confed
-    on browsable.confederation = confed.confederation
+left join import_dim_region as confed
+    on browsable.confederation = confed.region_key
 left join next_fixture
     on browsable.league_code = next_fixture.league_code
 left join last_fixture

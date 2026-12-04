@@ -72,7 +72,7 @@ fixtures as (
         goals_home,
         goals_away
     from {{ ref('fct_fixture') }}
-    where status_short in ('FT', 'AET', 'PEN')
+    where is_played
 ),
 
 team_sides as (

@@ -66,6 +66,8 @@ with fixtures as (
         kickoff_zone_label,
         fixture_date,
         status_short,
+        is_awarded_result,
+        is_upcoming,
         goals_home,
         goals_away,
         shootout_home,
@@ -98,14 +100,14 @@ team_next as (
             home_team_sk as team_sk,
             kickoff_datetime
         from fixtures
-        where status_short in ('NS', 'TBD') and kickoff_datetime > current_timestamp()
+        where is_upcoming
         union all
         select
             fixture_sk,
             away_team_sk as team_sk,
             kickoff_datetime
         from fixtures
-        where status_short in ('NS', 'TBD') and kickoff_datetime > current_timestamp()
+        where is_upcoming
     )
     qualify row_number() over (partition by team_sk order by kickoff_datetime asc, fixture_sk asc) = 1
 ),
@@ -540,7 +542,7 @@ select
     na.fixture_sk is not null as is_away_team_next_match,
     case
         when p.fixture_sk is null then null
-        when f.status_short in ('AWD', 'WO') then 'awarded'
+        when f.is_awarded_result then 'awarded'
         when gs.goal_source = 'events' and gs.has_minutes then 'goals'
         when gs.goal_source is not null then 'goals_without_minutes'
         else 'not_recorded'

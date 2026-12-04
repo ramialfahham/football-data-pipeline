@@ -1,7 +1,7 @@
 {#
   The Teams page: one row per team with a Team page, with the orders the page shows.
 
-  Clubs: each continent's top club competition (confederations.top_club_competition) over its
+  Clubs: each continent's top club competition (dim_region.top_club_competition) over its
   last five finished seasons, a season being finished once its final is played. A club scores
   its furthest round per season: 1 league or group phase, 2 round of 32, knockout play-off or
   round of 16, 3 quarter-final, 4 semi-final, 5 final, 6 winner; qualifying rounds score 0.
@@ -60,12 +60,12 @@ competition_seasons as (
 
 regions as (
     select
-        confederation,
+        region_key as confederation,
         region_rank,
-        label_i18n_key,
+        region_name_i18n_key,
         top_club_competition,
         continental_championship
-    from {{ ref('confederations') }}
+    from {{ ref('dim_region') }}
 ),
 
 country_confederations as (
@@ -101,8 +101,8 @@ fixtures as (
         away_team_sk,
         goals_home,
         goals_away,
-        date(fixture_date) as fixture_date,
-        status_short in ('FT', 'AET', 'PEN', 'AWD', 'WO') as is_finished
+        is_finished,
+        date(fixture_date) as fixture_date
     from {{ ref('fct_fixture') }}
 ),
 
@@ -586,7 +586,7 @@ select
     n.championship_stage,
     b.national_teams_first,
     rg.region_rank,
-    rg.label_i18n_key as region_label_i18n_key,
+    rg.region_name_i18n_key as region_label_i18n_key,
     r.region_key,
     if(k.is_national, 'national', 'club') as entity_type
 from teams as t

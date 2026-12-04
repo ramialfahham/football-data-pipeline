@@ -23,7 +23,7 @@ with finished as (
         goals_away
     from {{ ref('fct_fixture') }}
     where
-        status_short in ('FT', 'AET', 'PEN', 'AWD', 'WO')
+        is_finished
         and goals_home is not null
         and goals_away is not null
         and (
