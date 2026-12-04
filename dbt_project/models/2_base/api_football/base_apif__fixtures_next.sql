@@ -27,9 +27,13 @@ fixture_overrides as (
 
 corrected as (
     select
-        latest.* except (home_team_id, away_team_id),
+        latest.* except (home_team_id, away_team_id, shootout_home, shootout_away),
         coalesce(home_override.correct_team_api_id, {{ team_id_override('latest.home_team_id') }}) as home_team_id,
-        coalesce(away_override.correct_team_api_id, {{ team_id_override('latest.away_team_id') }}) as away_team_id
+        coalesce(away_override.correct_team_api_id, {{ team_id_override('latest.away_team_id') }}) as away_team_id,
+        -- A shoot-out score exists only once a shoot-out is under way or decided; the provider can
+        -- send one on a match that never reached it.
+        if(latest.status_short in ('P', 'PEN'), latest.shootout_home, null) as shootout_home,
+        if(latest.status_short in ('P', 'PEN'), latest.shootout_away, null) as shootout_away
     from latest
     left join fixture_overrides as home_override
         on
