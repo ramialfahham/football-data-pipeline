@@ -33,9 +33,7 @@ with upcoming as (
         home_team_sk,
         away_team_sk
     from {{ ref('fct_fixture') }}
-    where
-        status_short in ('NS', 'TBD')
-        and fixture_date >= current_date()
+    where is_upcoming
 ),
 
 sides as (

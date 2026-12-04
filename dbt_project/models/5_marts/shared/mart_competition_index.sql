@@ -70,7 +70,7 @@ next_fixture as (
         league_code,
         min(kickoff_datetime) as next_kickoff_datetime
     from import_fct_fixture
-    where kickoff_datetime >= current_timestamp()
+    where is_upcoming
     group by league_code
 ),
 
