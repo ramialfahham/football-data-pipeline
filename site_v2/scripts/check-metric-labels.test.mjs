@@ -76,8 +76,8 @@ function catalogueRows() {
     .map((c) => ({ metric_id: c[id], entity: c[entity], label_i18n_key: c[key] }));
 }
 
-/** The Home Top players board label keys (#40), derived from the two places that already own them:
- * the board list in the export and the catalogue's own `label_i18n_key`.
+/** The board label keys of Home (#40), the Rankings tab and Match leaders, derived from the places
+ * that own them: the board lists and the catalogue's own `label_i18n_key`.
  *
  * ⚠ NOT read from `src/data/landing.json`, and that is deliberate. A board with no data is omitted
  * from the payload by design, so a payload-derived list would make a legitimately empty board
@@ -103,8 +103,22 @@ function boardTuple(name, entity, atLeast) {
 // The Home boards, the competition page's Rankings tab and the played match page's Match leaders,
 // resolved the same way, so a board label missing in a locale is red here before the page ships it
 // blank.
+/** The Home Top players board label keys, from the board list's one owner, the home_boards seed. */
+function homePlayerBoards() {
+  const lines = readFileSync(join(REPO, "dbt_project/seeds/home_boards.csv"), "utf8").split(/\r?\n/);
+  const ids = lines.slice(1).filter(Boolean).map((l) => l.split(","))
+    .filter((c) => c[0] === "player").map((c) => c[1]);
+  assert.ok(ids.length >= 4, `read only ${ids.length} Home player boards from home_boards.csv`);
+  const rows = catalogueRows().filter((r) => r.entity === "player");
+  return ids.map((id) => {
+    const row = rows.find((r) => r.metric_id === id);
+    assert.ok(row?.label_i18n_key, `no player catalogue row with a label_i18n_key for board ${id}`);
+    return row.label_i18n_key;
+  });
+}
+
 const boardKeys = [
-  ...boardTuple("_HOME_PLAYER_BOARDS", "player", 4),
+  ...homePlayerBoards(),
   ...boardTuple("_COMPETITION_TEAM_BOARDS", "team", 12),
   ...boardTuple("_COMPETITION_PLAYER_BOARDS", "player", 13),
   ...boardTuple("_MATCH_PLAYER_BOARDS", "player", 7),

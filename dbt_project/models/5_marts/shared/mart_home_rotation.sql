@@ -15,15 +15,23 @@
   whose season carries no group in the seed has no row. A finished match is a match of
   int_legs__team_match, the one definition. The in-season flags are NULL on 'fallback' rows.
 
-  The draw: one slot per build among the slots in season, each with probability its weight over the
-  sum of the weights in season. It takes the slot with the smallest -ln(u) / weight, u uniform,
-  which is that weighted draw. The table is the build's draw, so every reader sees the same slot.
-  is_shown_on_home marks the drawn slot's leagues that are in season, on their 'current' rows; when
-  no slot is in season it marks the fallback slot's 'fallback' rows.
+  Home's boards follow the ranking rule of every board (ranking_rules in models/docs/metric_rules.md):
+  a board is shown only when every league in its field has its leader on it. The field of a slot's
+  Home boards is its in-season leagues, in their current season; the fallback's is the fallback
+  slot's leagues, in their last completed season. The Home boards are the home_boards seed;
+  home_boards lists those shown for the row's field.
+
+  The draw: one slot per build among the slots in season with at least one Home board to show,
+  each with probability its weight over the sum of those weights. It takes the slot with the
+  smallest -ln(u) / weight, u uniform, which is that weighted draw. The table is the build's draw,
+  so every reader sees the same slot. is_shown_on_home marks the drawn slot's leagues that are in
+  season, on their 'current' rows; when no slot can be drawn it marks the fallback slot's
+  'fallback' rows. A block with no board in home_boards is left out of the page.
 
   Grain: (league_code, board_role). league_code discriminates the competition and is not a
   BigQuery partition or cluster key.
 #}
+
 
 with legs as (
     select
@@ -105,18 +113,77 @@ gated as (
     from slotted
 ),
 
-slots_in_season as (
-    select distinct
+fields as (
+    select
+        league_code,
+        board_role,
         slot,
-        slot_weight
+        season_api_year
     from gated
-    where slot_is_in_season
+    where (board_role = 'current' and is_in_season) or (board_role = 'fallback' and is_fallback_slot)
 ),
 
--- One row whatever the number of slots in season, read once below, so the draw is made once.
+leaders as (
+    select
+        'player' as block,
+        metric_key,
+        league_code,
+        season_api_year
+    from {{ ref('mart_leaderboards') }}
+    where window_type = 'season_to_date' and league_leader_order = 1
+
+    union all
+
+    select
+        'team' as block,
+        metric_key,
+        league_code,
+        season_api_year
+    from {{ ref('mart_team_leaderboards') }}
+    where league_leader_order = 1
+),
+
+boards as (
+    select
+        fields.board_role,
+        fields.slot,
+        board.block,
+        board.metric_key
+    from fields
+    cross join {{ ref('home_boards') }} as board
+    left join leaders
+        on
+            fields.league_code = leaders.league_code
+            and fields.season_api_year = leaders.season_api_year
+            and board.block = leaders.block
+            and board.metric_key = leaders.metric_key
+    group by fields.board_role, fields.slot, board.block, board.metric_key
+    having countif(leaders.league_code is null) = 0
+),
+
+field_boards as (
+    select
+        board_role,
+        slot,
+        array_agg(metric_key order by metric_key) as home_boards
+    from boards
+    group by board_role, slot
+),
+
+drawable_slots as (
+    select distinct
+        gated.slot,
+        gated.slot_weight
+    from gated
+    inner join field_boards
+        on gated.board_role = field_boards.board_role and gated.slot = field_boards.slot
+    where gated.slot_is_in_season
+),
+
+-- One row whatever the number of drawable slots, read once below, so the draw is made once.
 draw as (
     select array_agg(slot order by -ln(1 - rand()) / slot_weight limit 1)[safe_offset(0)] as drawn_slot
-    from slots_in_season
+    from drawable_slots
 )
 
 select
@@ -131,6 +198,12 @@ select
     gated.finished_matches,
     gated.is_in_season,
     gated.slot_is_in_season,
+    if(
+        (gated.board_role = 'current' and gated.is_in_season)
+        or (gated.board_role = 'fallback' and gated.is_fallback_slot),
+        coalesce(field_boards.home_boards, []),
+        []
+    ) as home_boards,
     coalesce(
         if(
             draw.drawn_slot is null,
@@ -140,4 +213,6 @@ select
         false
     ) as is_shown_on_home
 from gated
+left join field_boards
+    on gated.board_role = field_boards.board_role and gated.slot = field_boards.slot
 cross join draw

@@ -7,6 +7,7 @@ fails; an export board the mart does not rank is a board the page lacks.
 
 from __future__ import annotations
 
+import csv
 import re
 from pathlib import Path
 
@@ -15,8 +16,6 @@ import yaml
 from scripts.export_site_data import (
     _COMPETITION_PLAYER_BOARDS,
     _COMPETITION_TEAM_BOARDS,
-    _HOME_PLAYER_BOARDS,
-    _HOME_TEAM_BOARDS,
     _MATCH_PLAYER_BOARDS,
     _STATISTICS_PLAYER_BOARDS,
     _STATISTICS_TEAM_BOARDS,
@@ -28,6 +27,10 @@ MARTS = REPO / "dbt_project" / "models" / "5_marts" / "shared"
 TEAM_SQL = MARTS / "mart_team_leaderboards.sql"
 PLAYER_SQL = MARTS / "mart_leaderboards.sql"
 SHARED_YML = MARTS / "shared.yml"
+with (REPO / "dbt_project" / "seeds" / "home_boards.csv").open(newline="", encoding="utf-8") as _f:
+    _HOME_BOARDS = list(csv.DictReader(_f))
+_HOME_PLAYER_BOARDS = tuple(r["metric_key"] for r in _HOME_BOARDS if r["block"] == "player")
+_HOME_TEAM_BOARDS = tuple(r["metric_key"] for r in _HOME_BOARDS if r["block"] == "team")
 
 _KEY = re.compile(r"'([a-z0-9_]+)'")
 

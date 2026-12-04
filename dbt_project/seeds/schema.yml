@@ -355,6 +355,15 @@ seeds:
         description: "The slot's share of the draw, the same on every row of the slot; the distinct slot weights add up to 100."
       - name: is_fallback_slot
         description: "True on the one slot shown, in its last completed season, when no slot is in season."
+  - name: home_boards
+    description: >
+      The boards Home's Top players and Top teams show, the one list of them. One row per board;
+      the boards appear in the metric catalogue's order.
+    columns:
+      - name: block
+        description: "'player' for Top players, read from mart_leaderboards; 'team' for Top teams, read from mart_team_leaderboards."
+      - name: metric_key
+        description: "The board's metric_key in its leaderboard mart."
   - name: competition_registry
     description: >
       Every competition the platform tracks, with the fields the registry authors by hand:
