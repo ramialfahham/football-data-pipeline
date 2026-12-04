@@ -1640,6 +1640,107 @@ models:
       - name: prompt_version
         description: "{{ doc('prompt_version') }}"
 
+  - name: fct_standings_points_adjustment
+    description: >
+      The points a league took from a team in its official table: a dated deduction, or the
+      halving some leagues apply between phases. One row per step, published from the
+      `standings_points_adjustments` seed. Grain: (league_code, season_api_year, team_api_id,
+      group_name, effective_date).
+    meta:
+      owner: "data-platform"
+      domain: "football"
+      criticality: "high"
+    config:
+      tags: ["core", "fact"]
+    tests:
+      - not_null_columns:
+          name: not_null_columns_fct_standings_points_adjustment
+          columns:
+            - league_code
+            - season_api_year
+            - team_api_id
+            - team_sk
+            - group_name
+            - points_taken
+            - rule
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [league_code, season_api_year, team_api_id, group_name, effective_date]
+    columns:
+      - name: league_code
+        description: "{{ doc('league_code') }}"
+      - name: season_api_year
+        description: "{{ doc('season_api_year') }}"
+      - name: team_api_id
+        description: "{{ doc('team_api_id') }}"
+      - name: team_sk
+        description: "{{ doc('team_sk') }}"
+        tests:
+          - relationships:
+              to: ref('dim_team')
+              field: team_sk
+      - name: group_name
+        description: "The provider's table name the step applies to, as in fct_standings."
+      - name: effective_date
+        description: "The day the step took effect in the official table; a step decided before the season starts takes the decision's date. NULL for a halving."
+      - name: points_taken
+        description: "The points this step took from the team; negative where a step gave points back."
+      - name: rule
+        description: "The kind of step: deduction, or halving."
+      - name: source_kind
+        description: "The kind of source the step was read from."
+
+  - name: fct_standings_temporary_result
+    description: >
+      A result a league's official table held for a time and later annulled, such as a match
+      awarded by a sports judge and then ordered replayed. Published from the
+      `standings_temporary_results` seed. Grain: (league_code, season_api_year, home_team_sk,
+      away_team_sk, from_date).
+    meta:
+      owner: "data-platform"
+      domain: "football"
+      criticality: "medium"
+    config:
+      tags: ["core", "fact"]
+    tests:
+      - not_null_columns:
+          name: not_null_columns_fct_standings_temporary_result
+          columns:
+            - league_code
+            - season_api_year
+            - home_team_sk
+            - away_team_sk
+            - goals_home
+            - goals_away
+            - from_date
+            - to_date
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [league_code, season_api_year, home_team_sk, away_team_sk, from_date]
+    columns:
+      - name: league_code
+        description: "{{ doc('league_code') }}"
+      - name: season_api_year
+        description: "{{ doc('season_api_year') }}"
+      - name: home_team_sk
+        description: "{{ doc('home_team_sk') }}"
+        tests:
+          - relationships:
+              to: ref('dim_team')
+              field: team_sk
+      - name: away_team_sk
+        description: "{{ doc('away_team_sk') }}"
+        tests:
+          - relationships:
+              to: ref('dim_team')
+              field: team_sk
+      - name: goals_home
+        description: "The home team's goals in the result the table held."
+      - name: goals_away
+        description: "The away team's goals in the result the table held."
+      - name: from_date
+        description: "The first day the official table held the result."
+      - name: to_date
+        description: "The day the result was annulled."
+
   - name: fct_transfer
     description: >
       Dated player transfers: one row per distinct move, carrying the provider's raw transfer

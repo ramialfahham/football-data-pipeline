@@ -29,7 +29,7 @@ withheld_team_seasons as (
         team_sk,
         season_sk
     from (
-        {{ team_seasons_off_standings('leg_counts', ref('fct_standings'), ref('standings_points_adjustments')) }}
+        {{ team_seasons_off_standings('leg_counts', ref('fct_standings'), ref('fct_standings_points_adjustment')) }}
     )
 ),
 
@@ -188,10 +188,10 @@ deduction_between as (
         m.ingested_at,
         m.season_api_year
     from matched as m
-    inner join {{ ref('standings_points_adjustments') }} as d
+    inner join {{ ref('fct_standings_points_adjustment') }} as d
         on
             m.league_code = d.league_code
-            and m.season_api_year = d.season
+            and m.season_api_year = d.season_api_year
             and d.effective_date > date(m.table_at)
             and d.effective_date <= date(m.ingested_at)
     where d.rule = 'deduction'

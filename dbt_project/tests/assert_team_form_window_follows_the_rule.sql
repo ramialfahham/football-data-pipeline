@@ -27,7 +27,7 @@ disagreeing as (
         team_sk,
         season_sk
     from (
-        {{ team_seasons_off_standings('leg_counts', ref('fct_standings'), ref('standings_points_adjustments')) }}
+        {{ team_seasons_off_standings('leg_counts', ref('fct_standings'), ref('fct_standings_points_adjustment')) }}
     )
 ),
 
