@@ -240,7 +240,7 @@ violations as (
         {% if stat == 'goals_against' %}
         and not (
             r.position_code = 'G' and r.team_goals_conceded > 0
-            and (r.minutes is null or r.minutes between 1 and 89 or (r.minutes > 0 and r.team_keepers_with_minutes > 1))
+            and (r.minutes is null or r.minutes between 1 and r.match_length_minutes - 1 or (r.minutes > 0 and r.team_keepers_with_minutes > 1))
         )
         {% endif %}
         {% if stat == 'minutes' %}

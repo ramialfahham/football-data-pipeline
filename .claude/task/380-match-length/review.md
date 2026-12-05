@@ -20,6 +20,7 @@ risks_checked:
 - stale-recompute: the test reads match_length_minutes from base_apif__fixtures_checked and compares with it.
 - unflagged-rounds: those rounds cannot end in a shoot-out under their regulations (replay, better-placed club advances) or have no researched rule; measured on prod, no shoot-out of any loaded season falls in a round without a flag.
 - stale-descriptions: the three descriptions name the regular length.
+- stale-recompute (same class, found after the round): the blank-rule exception for a keeper's goals conceded in assert_base_player_stats_cleaned took 1 to 89 minutes as a part of the match; it now takes 1 to the match's length less one.
 
 ## escalations
 (none)
