@@ -176,13 +176,17 @@ seeds:
   - name: round_names
     description: >
       Declares each provider round text of a competition: the copy key it is named by in EN, DE
-      and FI, its stage kind, and the phase of the competition it belongs to. Every row names its
+      and FI, its stage kind, the phase of the competition it belongs to, and whether the
+      competition's regulations play extra time before a penalty shoot-out in it. Every row names its
       competition and serves no other. A row matches the lower-cased round text with its pattern,
       which varies at most the matchday number and the group letter; the competition-season's own
       row wins over the competition's row for every season, each by lowest priority. Season rows
       hold rounds whose meaning follows that season's format. Hand-authored;
       base_apif__fixture_rounds applies it, assert_every_round_is_declared fails on a round no row
       declares, and assert_every_round_text_resolves warns on a latest-season round with no name.
+    config:
+      column_types:
+        extra_time_before_shootout: boolean
     tests:
       - not_null_columns:
           name: not_null_columns_round_names
@@ -223,6 +227,10 @@ seeds:
               values: ["table", "knockout", "final", "placement", "series", "playoff_unsplit"]
       - name: phase
         description: "The phase of the competition the round belongs to, as competition_phases names it."
+      - name: extra_time_before_shootout
+        description: "true where the competition's regulations for the round's season play 30 minutes of extra time before a penalty shoot-out (in a two-legged tie: after the second leg), false where a level match goes straight to penalties; empty for a round never settled by a shoot-out. A shoot-out in a round with no value has no match length, and base_apif__fixtures_checked's not-null test fails on it."
+      - name: extra_time_before_shootout_source
+        description: "Where the competition's regulations state the value: the organiser's own regulations text where one is published, else the most specific secondary source. Empty where extra_time_before_shootout is."
 
   - name: competition_phase_places
     description: >

@@ -284,12 +284,13 @@ models:
 
   - name: base_apif__fixtures_checked
     description: >
-      The rows of base_apif__fixtures_next, with the score of a match decided after extra time
-      withheld where it stopped at 90 minutes: the match's goal events of the first 90 minutes add
-      up to its score while an open-play goal or an own goal comes after minute 90. The match then
-      has result_needs_research true and its goals, shoot-out and winner blank, until a row in
-      fixture_result_corrections settles it. Every model downstream of the match events that reads
-      a score reads it here. Grain: fixture_id.
+      The rows of base_apif__fixtures_next with the match's regular length, and with the score of a
+      match decided after extra time withheld where it stopped at 90 minutes: the match's goal
+      events of the first 90 minutes add up to its score while an open-play goal or an own goal
+      comes after minute 90. The match then has result_needs_research true and its goals, shoot-out
+      and winner blank, until a row in fixture_result_corrections settles it. Every model
+      downstream of the match events that reads a score or a match length reads it here.
+      Grain: fixture_id.
     config:
       tags: ["base", "api_football", "fixture_context"]
     tests:
@@ -299,6 +300,7 @@ models:
             - fixture_id
             - result_needs_research
             - score_stops_at_90
+            - match_length_minutes
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [fixture_id]
       - dbt_utils.equal_rowcount:
@@ -310,6 +312,8 @@ models:
         description: "{{ doc('result_needs_research') }}"
       - name: score_stops_at_90
         description: "True where the match was decided after extra time and its score equals its goal events of the first 90 minutes while an open-play goal or an own goal comes after minute 90. Its goals, shoot-out and winner are then blank."
+      - name: match_length_minutes
+        description: "{{ doc('match_length_minutes') }}"
 
   - name: base_apif__fixture_rounds
     description: >
@@ -352,6 +356,8 @@ models:
         description: True when the matched name shows a group letter.
       - name: phase
         description: The phase of the competition the round belongs to, from the round_names row that names it; its decisions are in competition_phases. NULL when no row of the competition covers the text.
+      - name: extra_time_before_shootout
+        description: "True where the round's regulations play 30 minutes of extra time before a penalty shoot-out, false where a level match goes straight to penalties, from the round_names row that names it. NULL for a round that is never settled by a shoot-out."
 
   - name: base_apif__standings
     description: >
