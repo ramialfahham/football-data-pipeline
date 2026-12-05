@@ -516,7 +516,9 @@ models:
       conceded, else its newest; a player the provider lists twice in one fetch keeps the row with
       more values; a stat that fetch leaves blank comes from another fetch under the Fetches rule),
       cleaned once and named in
-      our own words. Grain: (league_code, fixture_id, team_id, player_id).
+      our own words. A player's minutes are his base_apif__lineups minutes; where the sheet gives
+      none, or 0 while his line has some, his line's minutes, never more than the match's length.
+      Grain: (league_code, fixture_id, team_id, player_id).
 
       {{ doc('cleaning_rules') }}
 
@@ -973,11 +975,10 @@ models:
     description: >
       The rows of base_apif__fixture_players, with a player's goals withheld where he is the
       withheld scorer of a goal that counts in base_apif__fixture_events_checked, and his assists
-      where he is its withheld assister. A player's minutes are his base_apif__lineups minutes;
-      where the sheet gives none, or 0 while his line has some, his line's minutes, never more
-      than the match's length. Grain: (league_code, fixture_id, team_id, player_id).
+      where he is its withheld assister. Grain: (league_code, fixture_id, team_id, player_id).
 
-      This is its own model because base_apif__lineups reads base_apif__fixture_players.
+      This is its own model because base_apif__fixture_events_checked reads
+      base_apif__fixture_players.
     config:
       tags: ["base", "api_football", "fixture_context"]
     tests:

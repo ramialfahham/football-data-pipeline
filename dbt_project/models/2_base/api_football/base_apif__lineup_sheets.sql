@@ -168,9 +168,9 @@ stat_shirts as (
         fixture_id,
         team_id,
         player_id,
-        shirt_number
-    from {{ ref('base_apif__fixture_players') }}
-    where player_id is not null and shirt_number is not null
+        coalesce(shirt_number, donated_shirt_number) as shirt_number
+    from {{ ref('base_apif__fixture_player_lines') }}
+    where player_id is not null and coalesce(shirt_number, donated_shirt_number) is not null
 ),
 
 sheet_shirts as (
@@ -189,7 +189,7 @@ match_stat_players as (
         league_code,
         fixture_id,
         player_id
-    from {{ ref('base_apif__fixture_players') }}
+    from {{ ref('base_apif__fixture_player_lines') }}
     where player_id is not null
 ),
 

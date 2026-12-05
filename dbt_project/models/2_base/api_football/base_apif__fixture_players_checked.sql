@@ -1,11 +1,9 @@
 {#
   The rows of base_apif__fixture_players, with a player's goals withheld where
   base_apif__fixture_events_checked withholds him as the scorer of a goal that counts, and his
-  assists where it withholds him as the assister, and his minutes taken from the team sheet
-  (base_apif__lineups): where the sheet gives none, or 0 while his line has some, his line's
-  minutes, never more than the match's length. This is its own model because base_apif__lineups
-  reads base_apif__fixture_players. The columns keep base_apif__fixture_players' order, which
-  fct_fixture_player_stats unions by position. A line filed under a team that did not play the match
+  assists where it withholds him as the assister. This is its own model because
+  base_apif__fixture_events_checked reads base_apif__fixture_players. The columns keep
+  base_apif__fixture_players' order, which fct_fixture_player_stats unions by position. A line filed under a team that did not play the match
   carries team_needs_research, and fct_fixture_player_stats leaves it out.
 
   Grain: (league_code, fixture_id, team_id, player_id).
@@ -71,36 +69,12 @@ disputed_players as (
     {{ player_team_disputes(ref('base_apif__fixture_players'), ref('base_apif__fixture_events'), 'participants') }}
 ),
 
-sheet_minutes as (
-    select
-        league_code,
-        fixture_id,
-        team_id,
-        player_id,
-        minutes
-    from {{ ref('base_apif__lineups') }}
-    where minutes is not null
-),
-
-match_lengths as (
-    select
-        fixture_id,
-        match_length_minutes
-    from {{ ref('base_apif__fixtures_checked') }}
-),
-
 checked_players as (
     select
         players.*,
         {{ team_not_in_fixture('players.team_id', 'participants.home_team_id', 'participants.away_team_id') }}
             as team_needs_research,
         disputed_players.fixture_id is not null as player_team_needs_research,
-        -- A line with minutes where the sheet has him unused is evidence he played that the sheet lacks.
-        if(
-            sheet.minutes is null or (sheet.minutes = 0 and players.minutes > 0),
-            least(players.minutes, lengths.match_length_minutes),
-            sheet.minutes
-        ) as checked_minutes,
         if(coalesce(withheld.scorer_withheld, false), null, players.goals) as checked_goals,
         if(coalesce(withheld.scorer_withheld, false), null, players.goals_penalty) as checked_goals_penalty,
         if(coalesce(withheld.scorer_withheld, false), null, players.penalties_scored) as checked_penalties_scored,
@@ -111,14 +85,6 @@ checked_players as (
             players.league_code = withheld.league_code
             and players.fixture_id = withheld.fixture_id
             and players.player_id = withheld.player_id
-    left join sheet_minutes as sheet
-        on
-            players.league_code = sheet.league_code
-            and players.fixture_id = sheet.fixture_id
-            and players.team_id = sheet.team_id
-            and players.player_id = sheet.player_id
-    left join match_lengths as lengths
-        on players.fixture_id = lengths.fixture_id
     left join participants
         on players.fixture_id = participants.fixture_id
     left join disputed_players
@@ -130,7 +96,7 @@ select
     fixture_id,
     team_id,
     player_id,
-    checked_minutes as minutes,
+    minutes,
     shirt_number,
     position_code,
     is_captain,

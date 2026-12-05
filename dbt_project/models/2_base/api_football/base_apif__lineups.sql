@@ -465,8 +465,8 @@ stat_lines as (
         fixture_id,
         team_id,
         player_id,
-        position_code
-    from {{ ref('base_apif__fixture_players') }}
+        coalesce(position_code, donated_position_code) as position_code
+    from {{ ref('base_apif__fixture_player_lines') }}
 ),
 
 stat_clashes as (
