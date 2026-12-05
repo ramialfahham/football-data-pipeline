@@ -8,7 +8,7 @@ from ..completeness import FINISHED_STATUS_SHORT
 from ..refetch import should_refetch, skip_reason, utcnow
 from .context import CompetitionRunResult, PipelineContext
 from .coaches import load_coaches
-from .fixtures import fetch_merge_and_persist_fixtures
+from .fixtures import fetch_merge_and_persist_fixtures, season_team_ids
 from .catalog import fetch_catalog_persist_and_plan
 from .squads import load_squad_players_batch
 from .player_squads import (
@@ -86,6 +86,7 @@ def run_poll_phases(
             fixtures_merged=fixtures_merged,
             fixture_ids=fixture_ids,
             team_ids=team_ids,
+            current_team_ids=season_team_ids(fixtures_merged.get("response"), reference_season),
             cov=cov,
         )
     except Exception as e:
@@ -143,6 +144,9 @@ def run_cheap_phases(
             fixtures_merged=fixtures_merged,
             fixture_ids=fixture_ids,
             team_ids=team_ids,
+            current_team_ids=season_team_ids(
+                fixtures_merged.get("response"), max(seasons_list)
+            ),
             cov=cov,
         )
     except Exception as e:
@@ -167,6 +171,7 @@ def run_squads_for_competition(
             result.league_code,
             result.seasons_list,
             result.team_ids,
+            current_team_ids=result.current_team_ids,
             reference_season=max(result.seasons_list) if result.seasons_list else None,
             already_captured=already_captured,
         )
@@ -204,11 +209,13 @@ def run_player_squads_for_competition(
     ctx: PipelineContext,
     result: CompetitionRunResult,
 ) -> None:
-    """Run /players/squads batch for one competition's teams after global fanout."""
+    """Run /players/squads for the teams of the competition's current season after the fanout."""
     try:
         _ingestion_phase(result.league_code, "player_squads batch")
         season = max(result.seasons_list) if result.seasons_list else None
-        load_player_squads_batch(ctx, result.league_code, result.team_ids, season=season)
+        load_player_squads_batch(
+            ctx, result.league_code, result.current_team_ids, season=season
+        )
     except Exception as e:
         ctx.errors.append(f"league {result.league_code} player_squads: {e}")
 

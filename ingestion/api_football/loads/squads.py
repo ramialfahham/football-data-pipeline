@@ -49,12 +49,18 @@ def plan_player_team_season_fetch(
     team_ids: set[int],
     reference_season: int,
     already_captured: set[tuple[int, int]],
+    *,
+    current_team_ids: set[int],
 ) -> list[tuple[int, int]]:
-    """The reference season is always re-fetched, earlier seasons only when not already held."""
+    """The reference season is re-fetched for ``current_team_ids`` on every run; an earlier
+    season only when its (team, season) is not already held."""
     plan: list[tuple[int, int]] = []
     for season in seasons_list:
         for team_id in sorted(team_ids):
-            if season >= reference_season or (team_id, season) not in already_captured:
+            if season >= reference_season:
+                if team_id in current_team_ids:
+                    plan.append((season, team_id))
+            elif (team_id, season) not in already_captured:
                 plan.append((season, team_id))
     return plan
 
@@ -64,13 +70,16 @@ def load_squad_players_batch(
     league_code: str,
     seasons_list: list[int],
     team_ids: set[int],
+    current_team_ids: set[int] | None = None,
     reference_season: int | None = None,
     already_captured: set[tuple[int, int]] | None = None,
 ) -> None:
     """Fetch and store the /players roster per (team, season) for one competition.
 
-    `already_captured` is the run-level set read once by the caller; this function adds every
-    key it writes, so teams shared between competitions are not re-fetched. None reads it here.
+    `current_team_ids` are the teams re-fetched for the reference season; None means all of
+    `team_ids`. `already_captured` is the run-level set read once by the caller; this function
+    adds every key it writes, so teams shared between competitions are not re-fetched. None
+    reads it here.
     """
     if os.getenv("API_FOOTBALL_SKIP_PLAYERS", "").strip().lower() in ("1", "true", "yes"):
         ctx.errors.append(
@@ -86,7 +95,13 @@ def load_squad_players_batch(
     )
     if already_captured is None:
         already_captured = captured_player_team_seasons(ctx)
-    fetch_keys = plan_player_team_season_fetch(seasons_list, team_ids, ref, already_captured)
+    fetch_keys = plan_player_team_season_fetch(
+        seasons_list,
+        team_ids,
+        ref,
+        already_captured,
+        current_team_ids=team_ids if current_team_ids is None else current_team_ids,
+    )
     total = len(seasons_list) * len(team_ids)
     print(
         f"[api-football] league={league_code} phase=squad /players "

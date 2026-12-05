@@ -6,7 +6,10 @@ import json
 import types
 from pathlib import Path
 
+from ingestion.api_football.loads import competition_runner as runner
 from ingestion.api_football.loads import squads as sq
+from ingestion.api_football.loads.context import CompetitionRunResult
+from ingestion.api_football.loads.fixtures import season_team_ids
 from ingestion.api_football import bigquery as bq
 from ingestion.api_football.settings import DATASET_ID, GCP_PROJECT_ID
 
@@ -166,6 +169,7 @@ def test_plan_reference_season_always_fetched_even_if_captured():
         team_ids={10, 11},
         reference_season=2025,
         already_captured={(10, 2025), (11, 2025), (10, 2024), (11, 2024)},
+        current_team_ids={10, 11},
     )
     # 2025 (reference) re-fetched despite being held; 2024 fully held -> skipped.
     assert plan == [(2025, 10), (2025, 11)]
@@ -177,6 +181,7 @@ def test_plan_historical_gap_self_heals():
         team_ids={10, 11},
         reference_season=2025,
         already_captured={(10, 2024)},
+        current_team_ids={10, 11},
     )
     # 2024: only team 11 missing -> fetched; 2025 (reference): both.
     assert plan == [(2024, 11), (2025, 10), (2025, 11)]
@@ -188,14 +193,37 @@ def test_plan_first_run_fetches_full_product():
         team_ids={10, 11},
         reference_season=2025,
         already_captured=set(),
+        current_team_ids={10, 11},
     )
     # Nothing held (first run / backfill) -> the whole season×team product.
     assert plan == [(2024, 10), (2024, 11), (2025, 10), (2025, 11)]
 
 
 def test_plan_empty_inputs():
-    assert sq.plan_player_team_season_fetch([], {10}, 2025, set()) == []
-    assert sq.plan_player_team_season_fetch([2025], set(), 2025, set()) == []
+    assert sq.plan_player_team_season_fetch([], {10}, 2025, set(), current_team_ids={10}) == []
+    assert (
+        sq.plan_player_team_season_fetch([2025], set(), 2025, set(), current_team_ids=set()) == []
+    )
+
+
+def test_plan_reference_season_only_for_current_teams():
+    # Team 11 played 2024 only: its 2024 gap is fetched once, its 2025 is never requested.
+    plan = sq.plan_player_team_season_fetch(
+        seasons_list=[2024, 2025],
+        team_ids={10, 11},
+        reference_season=2025,
+        already_captured={(10, 2024)},
+        current_team_ids={10},
+    )
+    assert plan == [(2024, 11), (2025, 10)]
+    plan = sq.plan_player_team_season_fetch(
+        seasons_list=[2024, 2025],
+        team_ids={10, 11},
+        reference_season=2025,
+        already_captured={(10, 2024), (11, 2024)},
+        current_team_ids={10},
+    )
+    assert plan == [(2025, 10)]
 
 
 # --- captured_player_team_seasons: BigQuery read of already-stored (team, season) pairs ---
@@ -259,3 +287,41 @@ def test_captured_player_team_seasons_query_is_fully_qualified():
     sq.captured_player_team_seasons(ctx)
     assert f"{GCP_PROJECT_ID}.{DATASET_ID}." in ctx.client.last_sql
     assert "RAW_APIF_PLAYERS" in ctx.client.last_sql
+
+
+# --- competition runner: the current-season fetch of both endpoints gets this season's teams ---
+
+
+def test_runner_passes_current_season_teams_to_both_endpoints(monkeypatch):
+    def fx(season, home, away):
+        return {"league": {"season": season}, "teams": {"home": {"id": home}, "away": {"id": away}}}
+
+    response = [fx(2024, 10, 11), fx(2025, 10, 12)]
+    assert season_team_ids(response, 2025) == {10, 12}
+
+    result = CompetitionRunResult(
+        league_code="BL1",
+        seasons_list=[2024, 2025],
+        fixtures_merged={"response": response},
+        fixture_ids=set(),
+        team_ids={10, 11, 12},
+        current_team_ids=season_team_ids(response, 2025),
+        cov={},
+    )
+    calls = {}
+    monkeypatch.setattr(
+        runner, "load_squad_players_batch", lambda *a, **k: calls.update(players=(a, k))
+    )
+    monkeypatch.setattr(
+        runner, "load_player_squads_batch", lambda *a, **k: calls.update(squads=(a, k))
+    )
+    ctx = types.SimpleNamespace(errors=[])
+    runner.run_squads_for_competition(ctx, result, already_captured=set())
+    runner.run_player_squads_for_competition(ctx, result)
+
+    players_args, players_kwargs = calls["players"]
+    assert players_args[3] == {10, 11, 12}
+    assert players_kwargs["current_team_ids"] == {10, 12}
+    squads_args, squads_kwargs = calls["squads"]
+    assert squads_args[2] == {10, 12} and squads_kwargs["season"] == 2025
+    assert ctx.errors == []

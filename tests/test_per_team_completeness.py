@@ -72,10 +72,13 @@ def _row(entity, league_code, team_id):
     return types.SimpleNamespace(entity=entity, league_code=league_code, team_id=team_id)
 
 
-def _run_result(league_code, team_ids, seasons_list):
+def _run_result(league_code, team_ids, seasons_list, current_team_ids=None):
     """The fields per_team_expectations_from_results reads off a CompetitionRunResult."""
     return types.SimpleNamespace(
-        league_code=league_code, team_ids=set(team_ids), seasons_list=list(seasons_list)
+        league_code=league_code,
+        team_ids=set(team_ids),
+        current_team_ids=set(team_ids if current_team_ids is None else current_team_ids),
+        seasons_list=list(seasons_list),
     )
 
 
@@ -87,7 +90,9 @@ class TestExpectationsComeFromTheRunNotBigQuery:
         out = per_team_expectations_from_results(
             [_run_result("BL1", {1, 2}, [2024, 2025, 2026])]
         )
-        assert out == {"BL1": {"team_ids": {1, 2}, "reference_season": 2026}}
+        assert out == {
+            "BL1": {"team_ids": {1, 2}, "current_team_ids": {1, 2}, "reference_season": 2026}
+        }
 
     def test_a_tournament_on_a_later_edition_is_carried_correctly(self):
         # ACN and J1 are on 2027 while everything else is on 2026.
@@ -134,14 +139,14 @@ class TestExpectedComesFromTheRun:
         covered = [_row(e, "BL1", 1) for e in PER_TEAM_ENTITIES]
         client = _FakeClient(covered)
         out = read_per_team_coverage(
-            client, {"BL1": {"team_ids": {1}, "reference_season": 2026}}
+            client, {"BL1": {"team_ids": {1}, "current_team_ids": {1}, "reference_season": 2026}}
         )
         assert set(out) == {"BL1"}
 
     def test_a_league_with_no_teams_is_not_judged(self):
         client = _FakeClient([])
         out = read_per_team_coverage(
-            client, {"BL1": {"team_ids": set(), "reference_season": 2026}}
+            client, {"BL1": {"team_ids": set(), "current_team_ids": set(), "reference_season": 2026}}
         )
         assert out == {}
 
@@ -154,7 +159,7 @@ class TestExpectedComesFromTheRun:
         covered = [_row("SQUADS", "BL1", 1), _row("SQUADS", "BL1", 2)]
         client = _FakeClient(covered)
         out = read_per_team_coverage(
-            client, {"BL1": {"team_ids": {1, 2, 3}, "reference_season": 2026}}
+            client, {"BL1": {"team_ids": {1, 2, 3}, "current_team_ids": {1, 2, 3}, "reference_season": 2026}}
         )
         assert out["BL1"]["SQUADS"] == {"expected_count": 3, "missing_count": 1}
         # An entity with no covered rows at all is fully missing, not silently absent.
@@ -166,8 +171,8 @@ class TestExpectedComesFromTheRun:
         out = read_per_team_coverage(
             client,
             {
-                "BL1": {"team_ids": {1}, "reference_season": 2026},
-                "ACN": {"team_ids": {9}, "reference_season": 2027},
+                "BL1": {"team_ids": {1}, "current_team_ids": {1}, "reference_season": 2026},
+                "ACN": {"team_ids": {9}, "current_team_ids": {9}, "reference_season": 2027},
             },
         )
         assert out["ACN"]["reference_season"] == 2027
@@ -180,8 +185,8 @@ class TestExpectedComesFromTheRun:
         read_per_team_coverage(
             client,
             {
-                "BL1": {"team_ids": {1}, "reference_season": 2026},
-                "ACN": {"team_ids": {9}, "reference_season": 2027},
+                "BL1": {"team_ids": {1}, "current_team_ids": {1}, "reference_season": 2026},
+                "ACN": {"team_ids": {9}, "current_team_ids": {9}, "reference_season": 2027},
             },
         )
         coverage_q = client.coverage_queries[0]
@@ -196,8 +201,8 @@ class TestExpectedComesFromTheRun:
         read_per_team_coverage(
             client,
             {
-                "BL1": {"team_ids": {1}, "reference_season": 2026},
-                "ACN": {"team_ids": {9}, "reference_season": 2027},
+                "BL1": {"team_ids": {1}, "current_team_ids": {1}, "reference_season": 2026},
+                "ACN": {"team_ids": {9}, "current_team_ids": {9}, "reference_season": 2027},
             },
         )
         coverage_q = [q for q in client.queries if "MAX(ingested_at)" not in q][0]
@@ -210,7 +215,7 @@ class TestExpectedComesFromTheRun:
         # PLAYERS has no maxima step, so it needs its own table-existence guard.
         client = _FakeClient([], missing_tables={"PLAYERS"})
         out = read_per_team_coverage(
-            client, {"BL1": {"team_ids": {1, 2}, "reference_season": 2026}}
+            client, {"BL1": {"team_ids": {1, 2}, "current_team_ids": {1, 2}, "reference_season": 2026}}
         )
         assert out["BL1"]["PLAYERS"]["missing_count"] == 2
         assert all("RAW_APIF_PLAYERS" not in q for q in client.coverage_queries)
@@ -219,7 +224,7 @@ class TestExpectedComesFromTheRun:
         # With no blocks the UNION would render as `FROM ()`, so nothing is queried.
         client = _FakeClient([], missing_tables={"PLAYERS", "SQUADS", "TRANSFERS", "COACHES"})
         out = read_per_team_coverage(
-            client, {"BL1": {"team_ids": {1, 2, 3}, "reference_season": 2026}}
+            client, {"BL1": {"team_ids": {1, 2, 3}, "current_team_ids": {1, 2, 3}, "reference_season": 2026}}
         )
         assert client.coverage_queries == []
         for entity in PER_TEAM_ENTITIES:
@@ -231,10 +236,39 @@ class TestExpectedComesFromTheRun:
             missing_tables={"TRANSFERS"},
         )
         out = read_per_team_coverage(
-            client, {"BL1": {"team_ids": {1}, "reference_season": 2026}}
+            client, {"BL1": {"team_ids": {1}, "current_team_ids": {1}, "reference_season": 2026}}
         )
         assert out["BL1"]["SQUADS"]["missing_count"] == 0
         assert out["BL1"]["TRANSFERS"]["missing_count"] == 1
+
+
+class TestCurrentSeasonEntitiesAreJudgedOnCurrentTeams:
+    """PLAYERS and SQUADS are fetched only for the teams of the current season."""
+
+    def test_window_teams_outside_the_current_season_are_not_missing(self):
+        covered = [_row(e, "BL1", 1) for e in PER_TEAM_ENTITIES]
+        client = _FakeClient(covered)
+        out = read_per_team_coverage(
+            client,
+            per_team_expectations_from_results(
+                [_run_result("BL1", {1, 2}, [2025, 2026], current_team_ids={1})]
+            ),
+        )
+        for entity in ("PLAYERS", "SQUADS"):
+            assert out["BL1"][entity] == {"expected_count": 1, "missing_count": 0}
+        for entity in ("TRANSFERS", "COACHES"):
+            assert out["BL1"][entity] == {"expected_count": 2, "missing_count": 1}
+
+    def test_a_current_team_without_rows_is_still_missing(self):
+        client = _FakeClient([_row("PLAYERS", "BL1", 1), _row("SQUADS", "BL1", 1)])
+        out = read_per_team_coverage(
+            client,
+            per_team_expectations_from_results(
+                [_run_result("BL1", {1, 2, 3}, [2026], current_team_ids={1, 2})]
+            ),
+        )
+        for entity in ("PLAYERS", "SQUADS"):
+            assert out["BL1"][entity] == {"expected_count": 2, "missing_count": 1}
 
 
 class TestCoachesReportsButNeverGates:

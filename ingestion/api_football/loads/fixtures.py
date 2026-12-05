@@ -70,6 +70,11 @@ def _fixture_team_ids_from_response(fixtures_response: list) -> tuple[set[int], 
     return team_ids, fixture_ids
 
 
+def season_team_ids(fixtures_response: list, season: int) -> set[int]:
+    """Teams with a fixture in ``season``."""
+    return _fixture_team_ids_from_response(_fixtures_for_season(fixtures_response, season))[0]
+
+
 def fetch_merge_and_persist_fixtures(
     ctx: PipelineContext,
     league_code: str,

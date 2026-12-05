@@ -37,4 +37,6 @@ class CompetitionRunResult:
     fixtures_merged: dict
     fixture_ids: set[int]
     team_ids: set[int]
+    # Teams with a fixture in max(seasons_list); team_ids spans every fetched season.
+    current_team_ids: set[int]
     cov: dict[str, bool]
