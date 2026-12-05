@@ -32,6 +32,9 @@ FANOUT_ENTITIES = (
 
 PER_TEAM_ENTITIES = ("PLAYERS", "SQUADS", "TRANSFERS", "COACHES")
 
+# Fetched only for the teams of the current season; the others for every team of the window.
+CURRENT_SEASON_ENTITIES = ("PLAYERS", "SQUADS")
+
 # COACHES is reported but never gates: the provider has no coach for some teams on every run.
 PER_TEAM_GATED = ("PLAYERS", "SQUADS", "TRANSFERS")
 
@@ -181,11 +184,13 @@ def per_team_expectations_from_results(results: list[Any]) -> dict[str, dict[str
     """What this run intended to fetch per competition, taken from the run rather than BigQuery.
 
     Poll-mode competitions are absent from ``results`` because they never fetch teams, players,
-    squads or transfers; ``team_ids`` and ``max(seasons_list)`` are exactly what the loaders used.
+    squads or transfers; ``team_ids``, ``current_team_ids`` and ``max(seasons_list)`` are exactly
+    what the loaders used.
     """
     return {
         r.league_code: {
             "team_ids": set(r.team_ids or ()),
+            "current_team_ids": set(r.current_team_ids or ()),
             "reference_season": max(r.seasons_list) if r.seasons_list else None,
         }
         for r in (results or [])
@@ -198,10 +203,12 @@ def read_per_team_coverage(
 ) -> dict[str, dict[str, Any]]:
     """Expected-versus-covered team counts per league and per-team entity.
 
-    ``expectations`` is ``{league_code: {"team_ids": set[int], "reference_season": int | None}}``
-    from the run. PLAYERS is checked as ``(team_id, reference_season)``; the others use all
-    ``team_ids``. PLAYERS has no per-run snapshot and is read in full; the others at their latest.
-    A missing raw table counts as no coverage instead of raising.
+    ``expectations`` is ``{league_code: {"team_ids": set[int], "current_team_ids": set[int],
+    "reference_season": int | None}}`` from the run. PLAYERS is checked as
+    ``(team_id, reference_season)`` and SQUADS as the latest snapshot, both for
+    ``current_team_ids``; TRANSFERS and COACHES use all ``team_ids``. PLAYERS has no per-run
+    snapshot and is read in full; the others at their latest. A missing raw table counts as no
+    coverage instead of raising.
     """
     leagues = [lc for lc, e in (expectations or {}).items() if e.get("team_ids")]
     if not leagues:
@@ -285,9 +292,10 @@ def read_per_team_coverage(
     out: dict[str, dict[str, Any]] = {}
     for league_code in sorted(leagues):
         exp = expectations[league_code]
-        team_ids = set(exp.get("team_ids") or ())
         block: dict[str, Any] = {"reference_season": exp.get("reference_season")}
         for entity in PER_TEAM_ENTITIES:
+            key = "current_team_ids" if entity in CURRENT_SEASON_ENTITIES else "team_ids"
+            team_ids = set(exp.get(key) or ())
             got = covered.get((league_code, entity), set())
             block[entity] = {
                 "expected_count": len(team_ids),

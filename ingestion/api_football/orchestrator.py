@@ -222,11 +222,11 @@ def _load_api_football(request):
             run_player_squads_for_competition(ctx, result)
 
         # Phase 3c: /players/squads catch-up for finished (poll-mode) competitions — capture
-        # squads for teams whose comps have all finished and were not captured in-season, keyed
+        # squads for teams that play no full-mode comp's current season, keyed
         # by team and deduped across comps (club + national). Quota-guarded; rides the daily run.
         active_team_ids: set[int] = set()
         for result in results:
-            active_team_ids.update(result.team_ids)
+            active_team_ids.update(result.current_team_ids)
         run_player_squads_catchup(ctx, finished_comps, active_team_ids)
 
         # Phase 4: transfers batch per competition (dated affiliation moves)
