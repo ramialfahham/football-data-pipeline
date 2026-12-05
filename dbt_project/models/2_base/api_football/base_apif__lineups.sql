@@ -1,7 +1,7 @@
 -- One row per player the team sheets name for a match: the starting eleven and the bench, from
 -- base_apif__lineup_sheets or, for a researched match, from fixture_lineup_corrections, with the
 -- minute a substitution brought each player on or took them off, the player's place on the sheet,
--- and the match's line-up state.
+-- the match's line-up state, and the minutes the player played.
 -- Grain: (league_code, fixture_id, team_id, player_id).
 with fixture_participants as (
     select
@@ -732,8 +732,33 @@ roled as (
             and slot_lines.fixture_id = stat.fixture_id
             and slot_lines.team_id = stat.team_id
             and slot_lines.player_id = stat.player_id
+),
+
+sendings_off as (
+    select
+        fixture_id,
+        player_id,
+        min(minute_elapsed) as minute_sent_off
+    from {{ ref('base_apif__fixture_events') }}
+    where
+        event_type = 'Card'
+        and coalesce(event_detail, '') != 'Yellow Card'
+        and player_id is not null
+    group by fixture_id, player_id
+),
+
+match_lengths as (
+    select
+        fixture_id,
+        match_length_minutes
+    from {{ ref('base_apif__fixtures_checked') }}
 )
 
+-- A player's minutes count the regular time on a confirmed or researched sheet: from kick-off or the
+-- minute he came on to the minute he went off or was sent off, else to the end of the match's
+-- regular length; a minute's added time is not counted. A match with no substitution on its sheets
+-- lacks that input, so its minutes stay blank. A player who came on in the last minute played; his
+-- appearance needs a minute.
 select
     lined.league_code,
     lined.fixture_id,
@@ -758,6 +783,18 @@ select
         when array_length(match_checks.failed_checks) = 0 then 'confirmed'
         else 'not_available'
     end as lineup_state,
+    case
+        when not lined.is_researched and array_length(match_checks.failed_checks) > 0 then null
+        when countif(lined.minute_on is not null) over (partition by lined.league_code, lined.fixture_id) = 0
+            then null
+        when lined.is_starter or lined.minute_on is not null
+            then greatest(
+                least(coalesce(lined.minute_off, 999), coalesce(o.minute_sent_off, 999), m.match_length_minutes)
+                - coalesce(lined.minute_on, 0),
+                1
+            )
+        else 0
+    end as minutes,
     -- A researched sheet has no provider order: its starters go by pitch position. Substitutes go by
     -- when they came on, the rest by shirt.
     row_number() over (
@@ -779,3 +816,7 @@ inner join match_checks
     on
         lined.league_code = match_checks.league_code
         and lined.fixture_id = match_checks.fixture_id
+left join match_lengths as m
+    on lined.fixture_id = m.fixture_id
+left join sendings_off as o
+    on lined.fixture_id = o.fixture_id and lined.player_id = o.player_id
