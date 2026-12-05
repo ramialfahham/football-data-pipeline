@@ -82,10 +82,6 @@ when the payload was ingested, not when anything happened on a pitch.
      here, open every model it will reach and read the SQL.** -->
 
 
-{% docs as_of_date %}
-Snapshot date for market_value_eur; null when no estimate loaded.
-{% enddocs %}
-
 
 {% docs away_team_sk %}
 FK to dim_team for the away side.
@@ -883,12 +879,6 @@ competition. The not_null tests on the match-leg and form models treat that as a
 {% docs result %}
 The match outcome from this row's team's perspective: W (win), D (draw), or L (loss), compared
 from the match's own final scoreline, or the team the league awarded it to where it set no score.
-{% enddocs %}
-
-{% docs market_value_eur %}
-The team's estimated market value in whole EUR as of the row's as_of_date: a point-in-time
-estimate carrying a source and a snapshot date, not a transfer fee and not a price. NULL when
-no estimate is loaded.
 {% enddocs %}
 
 {% docs opponent_corner_kicks__leg %}

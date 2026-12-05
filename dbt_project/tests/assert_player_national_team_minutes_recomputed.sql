@@ -19,7 +19,7 @@ with lines as (
         and f.is_played
         and f.goals_home is not null
         and f.goals_away is not null
-        and date(f.kickoff_datetime) >= date '2025-07-01'
+        and date(f.kickoff_datetime) >= date '{{ var("national_team_regulars_since") }}'
 ),
 
 team_minutes as (

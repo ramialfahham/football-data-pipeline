@@ -39,6 +39,9 @@ vars:
   deserved_points_min_matches: 3
   # Home's group rotation: a league is in season once its current season has this many finished matches.
   home_rotation_min_finished_matches: 1
+  # A national team's regulars are the players with at least a third of its minutes since this
+  # date (int_player__national_team_minutes). A fixed date, not a season.
+  national_team_regulars_since: '2025-07-01'
   # Derived from docs/competition_registry.yml (status active or in_progress).
   # DO NOT edit by hand — run scripts/sync_dbt_vars.py after updating the registry.
   # scripts/check_registry_var_sync.py (CI) enforces sorted-set equality with the registry.

@@ -15,7 +15,7 @@ with legs as (
     from {{ ref('int_legs__player_match') }}
     where
         entity_type = 'national'
-        and date(kickoff_datetime) >= date '2025-07-01'
+        and date(kickoff_datetime) >= date '{{ var("national_team_regulars_since") }}'
 ),
 
 matches as (
