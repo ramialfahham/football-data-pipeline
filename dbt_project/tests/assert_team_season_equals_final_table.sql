@@ -31,12 +31,12 @@ completed as (
 adjustments as (
     select
         league_code,
-        season,
-        team_id,
+        season_api_year,
+        team_api_id,
         trim(group_name) as group_name,
         sum(points_taken) as points_taken
-    from {{ ref('standings_points_adjustments') }}
-    group by league_code, season, team_id, trim(group_name)
+    from {{ ref('fct_standings_points_adjustment') }}
+    group by league_code, season_api_year, team_api_id, trim(group_name)
 ),
 
 table_rows as (
@@ -54,8 +54,8 @@ table_rows as (
     left join adjustments as a
         on
             s.league_code = a.league_code
-            and s.season_api_year = a.season
-            and s.team_api_id = a.team_id
+            and s.season_api_year = a.season_api_year
+            and s.team_api_id = a.team_api_id
             and trim(s.group_name) = a.group_name
 ),
 

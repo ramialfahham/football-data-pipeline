@@ -3,7 +3,7 @@
   reason, four reasons:
     counts_differ - a standings row that counts the same games as our season (its played equals our
         games played) carries other wins, draws, losses, goals or goals against, or other points
-        than ours plus the points the league took, declared in standings_points_adjustments. In a
+        than ours plus the points the league took, declared in fct_standings_points_adjustment. In a
         finished season where no single row counts our games, the sum of the team-season's rows is
         compared the same way: a year of two tournaments, such as Apertura and Clausura, has a
         table for each. The results and goals also agree when the table counts a league-round
@@ -27,7 +27,8 @@
       goals_against and points_won, one row per team-season.
   standings: a relation with team_sk, season_sk, league_code, season_api_year, team_api_id,
       group_name, played, wins, draws, losses, goals_scored, goals_conceded and points.
-  adjustments: a relation with league_code, season, team_id, group_name and points_taken.
+  adjustments: a relation with league_code, season_api_year, team_api_id, group_name and
+      points_taken.
   completed: a relation with the season_sk of every finished season the last two reasons and the
       sum apply to; by default the finished domestic league seasons (completed_domestic_league_seasons).
   shootouts: a relation with team_sk, season_sk, shootouts and shootout_wins, the league-round
@@ -55,12 +56,12 @@
     off_adjusted as (
         select
             league_code,
-            season,
-            team_id,
+            season_api_year,
+            team_api_id,
             trim(group_name) as group_name,
             sum(points_taken) as points_taken
         from {{ adjustments }}
-        group by league_code, season, team_id, trim(group_name)
+        group by league_code, season_api_year, team_api_id, trim(group_name)
     ),
 
     off_rows as (
@@ -78,8 +79,8 @@
         left join off_adjusted as a
             on
                 t.league_code = a.league_code
-                and t.season_api_year = a.season
-                and t.team_api_id = a.team_id
+                and t.season_api_year = a.season_api_year
+                and t.team_api_id = a.team_api_id
                 and trim(t.group_name) = a.group_name
     ),
 

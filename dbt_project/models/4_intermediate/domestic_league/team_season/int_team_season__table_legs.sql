@@ -1,7 +1,7 @@
 {#
   Every leg a domestic league season holds, for its official table at every kick-off: each team's
   league match legs with their round kind, and each result the official table held for a time and
-  that was later annulled (standings_temporary_results), as one leg per team. A leg counts in the
+  that was later annulled (fct_standings_temporary_result), as one leg per team. A leg counts in the
   table from counts_from, until counts_until where it is set: a played table match from its
   kick-off, a temporary result between its dates.
 
@@ -48,31 +48,31 @@ league_legs as (
 ),
 
 temporary_results as (
-    select * from {{ ref('standings_temporary_results') }}
+    select * from {{ ref('fct_standings_temporary_result') }}
 ),
 
 -- a result the official table held for a time, as one leg per team
 temporary_legs as (
     select
         league_code,
-        season as season_api_year,
-        home_team_id as team_sk,
-        away_team_id as opponent_team_sk,
+        season_api_year,
+        home_team_sk as team_sk,
+        away_team_sk as opponent_team_sk,
         'home' as home_away,
-        home_goals as goals,
-        away_goals as goals_against,
+        goals_home as goals,
+        goals_away as goals_against,
         from_date,
         to_date
     from temporary_results
     union all
     select
         league_code,
-        season as season_api_year,
-        away_team_id as team_sk,
-        home_team_id as opponent_team_sk,
+        season_api_year,
+        away_team_sk as team_sk,
+        home_team_sk as opponent_team_sk,
         'away' as home_away,
-        away_goals as goals,
-        home_goals as goals_against,
+        goals_away as goals,
+        goals_home as goals_against,
         from_date,
         to_date
     from temporary_results

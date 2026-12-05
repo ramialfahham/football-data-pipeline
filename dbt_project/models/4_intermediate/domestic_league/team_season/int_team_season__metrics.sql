@@ -66,7 +66,7 @@ season_counts as (
 ),
 
 off_standings as (
-    {{ team_seasons_off_standings('season_counts', ref('fct_standings'), ref('standings_points_adjustments')) }}
+    {{ team_seasons_off_standings('season_counts', ref('fct_standings'), ref('fct_standings_points_adjustment')) }}
 ),
 
 withheld as (

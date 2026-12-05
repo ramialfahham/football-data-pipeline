@@ -146,7 +146,7 @@ standings as (
 
 adjustments as (
     select * from unnest([
-        struct('XX' as league_code, 2025 as season, 8 as team_id, 'Main' as group_name, 3 as points_taken),
+        struct('XX' as league_code, 2025 as season_api_year, 8 as team_api_id, 'Main' as group_name, 3 as points_taken),
         ('XX', 2025, 9, 'Main', 3),
         ('XX', 2025, 99, 'Main', 3),
         ('XX', 2025, 11, 'Main ', 3),

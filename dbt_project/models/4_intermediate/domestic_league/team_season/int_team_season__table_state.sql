@@ -1,7 +1,7 @@
 {#
   Every team's place-free state in a domestic league's official table at every kick-off of its
   season: matches played, points won, table points after the deductions in
-  standings_points_adjustments that took effect by that day, goals, wins, away wins and goals, the
+  fct_standings_points_adjustment steps that took effect by that day, goals, wins, away wins and goals, the
   previous season's final place, and the phase (in the season, or the final table once a finished
   season's teams have all played their table matches). The legs come from
   int_team_season__table_legs.
@@ -163,12 +163,12 @@ table_times as (
 deduction_steps as (
     select
         league_code,
-        season,
-        team_id,
+        season_api_year,
+        team_api_id,
         group_name,
         effective_date,
         points_taken
-    from {{ ref('standings_points_adjustments') }}
+    from {{ ref('fct_standings_points_adjustment') }}
     where rule = 'deduction'
 ),
 
@@ -213,8 +213,8 @@ points_taken_by_then as (
     inner join deduction_steps as d
         on
             t.league_code = d.league_code
-            and t.season_api_year = d.season
-            and t.team_api_id = d.team_id
+            and t.season_api_year = d.season_api_year
+            and t.team_api_id = d.team_api_id
             and trim(t.group_name) = trim(d.group_name)
             and date(t.table_at) >= d.effective_date
     group by t.league_code, t.season_api_year, t.group_name, t.table_at, t.team_sk

@@ -5,7 +5,7 @@ models:
     description: >
       Every leg a domestic league season holds, for its official table at every kick-off: each
       team's league match legs with their round kind, and each result the official table held for
-      a time and that was later annulled (standings_temporary_results), as one leg per team. A leg
+      a time and that was later annulled (fct_standings_temporary_result), as one leg per team. A leg
       counts in the table from counts_from, until counts_until where it is set.
       Grain: (league_code, season_api_year, team_sk, leg_key).
     config:
@@ -144,7 +144,7 @@ models:
     description: >
       A domestic league's official table at every kick-off of its season. One row per team and
       moment: its matches played, table points and place in its section, counting every table
-      match kicked off by then, and a later annulled result from standings_temporary_results
+      match kicked off by then, and a later annulled result from fct_standings_temporary_result
       between its dates. Table points are the points won less the deductions in effect that day. The place follows the league's regulation in league_tiebreak_rules for that season, in
       the season or for the final table. Teams still level when the rules reach a criterion the
       results cannot settle have no place. Only seasons with one table per team, whose results
@@ -206,7 +206,7 @@ models:
       - name: goals_for
         description: "{{ doc('goals') }} Here, in the table matches played by then."
       - name: points_taken
-        description: "Points the league had taken off the team by that day, from standings_points_adjustments."
+        description: "Points the league had taken off the team by that day, from fct_standings_points_adjustment."
       - name: is_level_after_rules
         description: "True where another team of the section is level with this one on every criterion the rules apply."
       - name: table_position

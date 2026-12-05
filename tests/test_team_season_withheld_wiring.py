@@ -89,14 +89,15 @@ def test_the_macro_finds_counts_that_differ_where_the_standings_count_the_same_g
     ) in body
     assert "with off_completed as ( {{ completed_domestic_league_seasons() }} )" in body
     assert (
-        "off_adjusted as ( select league_code, season, team_id, trim(group_name) as group_name, "
+        "off_adjusted as ( select league_code, season_api_year, team_api_id, trim(group_name) as group_name, "
         "sum(points_taken) as points_taken from {{ adjustments }} "
-        "group by league_code, season, team_id, trim(group_name) )"
+        "group by league_code, season_api_year, team_api_id, trim(group_name) )"
     ) in body
     assert (
         "t.points + coalesce(a.points_taken, 0) as points from {{ standings }} as t "
-        "left join off_adjusted as a on t.league_code = a.league_code and t.season_api_year = a.season "
-        "and t.team_api_id = a.team_id and trim(t.group_name) = a.group_name )"
+        "left join off_adjusted as a on t.league_code = a.league_code "
+        "and t.season_api_year = a.season_api_year "
+        "and t.team_api_id = a.team_api_id and trim(t.group_name) = a.group_name )"
     ) in body
     assert (
         "from {{ counts }} as o inner join off_rows as r on o.team_sk = r.team_sk "
@@ -209,7 +210,7 @@ def test_the_model_flags_the_disagreeing_team_seasons_and_blanks_every_value():
     ) in text
     assert (
         "off_standings as ( {{ team_seasons_off_standings('season_counts', ref('fct_standings'), "
-        "ref('standings_points_adjustments')) }} )"
+        "ref('fct_standings_points_adjustment')) }} )"
     ) in text
     assert "withheld as ( select distinct team_sk, season_sk from off_standings )" in text
     assert "w.team_sk is not null as counts_withheld" in text
@@ -304,7 +305,7 @@ def test_the_two_disagreement_tests_derive_the_disagreement_from_the_legs_and_st
         assert (
             "with leg_counts as ( {{ team_season_counts_from_legs(ref('int_legs__team_match')) }} ), "
             "disagreeing as ( {{ team_seasons_off_standings('leg_counts', ref('fct_standings'), "
-            "ref('standings_points_adjustments')) }} ) select"
+            "ref('fct_standings_points_adjustment')) }} ) select"
         ) in text, name
         assert (
             "from disagreeing as d left join {{ ref('int_team_season__metrics') }} as m "
@@ -325,7 +326,7 @@ def test_the_reverse_test_holds_the_flag_the_values_the_marts_and_the_listing_to
         "with leg_counts as ( {{ team_season_counts_from_legs(ref('int_legs__team_match')) }} ), "
         "disagreeing as ( select distinct team_sk, season_sk from ( "
         "{{ team_seasons_off_standings('leg_counts', ref('fct_standings'), "
-        "ref('standings_points_adjustments')) }} ) ), "
+        "ref('fct_standings_points_adjustment')) }} ) ), "
         "season as ( select m.*, d.team_sk is not null as disagrees "
         "from {{ ref('int_team_season__metrics') }} as m left join disagreeing as d "
         "on m.team_sk = d.team_sk and m.season_sk = d.season_sk )"
@@ -369,7 +370,7 @@ def test_the_tests_that_read_the_record_and_the_current_season_follow_the_withhe
         "with leg_counts as ( {{ team_season_counts_from_legs(ref('int_legs__team_match')) }} ), "
         "disagreeing as ( select distinct team_sk, season_sk from ( "
         "{{ team_seasons_off_standings('leg_counts', ref('fct_standings'), "
-        "ref('standings_points_adjustments')) }} ) ), upcoming as ("
+        "ref('fct_standings_points_adjustment')) }} ) ), upcoming as ("
     ) in form
     assert (
         "logical_or(l.season_api_year = s.season_api_year and d.team_sk is not null) as this_season_withheld, "
@@ -388,7 +389,7 @@ def test_the_tests_that_read_the_record_and_the_current_season_follow_the_withhe
         "leg_counts as ( {{ team_season_counts_from_legs(ref('int_legs__team_match')) }} ), "
         "disagreeing as ( select distinct team_sk, season_sk from ( "
         "{{ team_seasons_off_standings('leg_counts', ref('fct_standings'), "
-        "ref('standings_points_adjustments')) }} ) ), "
+        "ref('fct_standings_points_adjustment')) }} ) ), "
         "latest_seasons as ( select league_code, max(season_api_year) as latest_season "
         "from {{ ref('int_team_season__metrics') }} group by league_code ), "
         "withheld_latest as ( select distinct l.league_code from latest_seasons as l "
@@ -431,7 +432,7 @@ def test_the_recompute_tests_expect_a_blank_value_where_the_legs_disagree_and_th
     assert (
         "off_standings_seasons as ( select distinct team_sk, season_sk from ( "
         "{{ team_seasons_off_standings('leg_counts', ref('fct_standings'), "
-        "ref('standings_points_adjustments')) }} ) )"
+        "ref('fct_standings_points_adjustment')) }} ) )"
     ) in formula
     assert "if(d.team_sk is not null, null, cast(e.{{ m.metric }} as float64))" in formula
     assert (
@@ -480,7 +481,7 @@ def test_the_published_table_test_leaves_out_only_the_withheld_team_seasons():
         "with leg_counts as ( {{ team_season_counts_from_legs(ref('int_legs__team_match')) }} ), "
         "withheld_team_seasons as ( select distinct team_sk, season_sk from ( "
         "{{ team_seasons_off_standings('leg_counts', ref('fct_standings'), "
-        "ref('standings_points_adjustments')) }} ) ), snapshots as ("
+        "ref('fct_standings_points_adjustment')) }} ) ), snapshots as ("
     ) in text
     assert (
         "w.team_sk is not null as is_withheld from corrected as c inner join league_seasons as ls "
