@@ -47,7 +47,7 @@ stats_counted_in_match as (
 fixtures as (
     select
         fixture_id,
-        status_short,
+        match_length_minutes,
         goals_home,
         goals_away,
         cast(home_team_id as int64) as home_team_id
@@ -85,7 +85,7 @@ sheets as (
         l.minute_on,
         l.minute_off,
         l.raw_ingested_at,
-        f.status_short,
+        f.match_length_minutes,
         if(l.team_id = f.home_team_id, f.goals_home, f.goals_away) as team_goals_for,
         if(l.team_id = f.home_team_id, f.goals_away, f.goals_home) as team_goals_conceded,
         s.fixture_id is null as team_has_no_stats,
@@ -113,7 +113,6 @@ events as (
         assist_player_name,
         is_goal,
         is_own_goal,
-        is_shootout_kick,
         has_full_events,
         team_needs_research,
         assist_player_name is not null or assist_needs_research as is_assisted
@@ -126,7 +125,6 @@ match_events as (
     select
         fixture_id,
         countif(is_goal and is_assisted) as assisted_goal_events,
-        coalesce(logical_or(minute_elapsed > 90 and not is_shootout_kick), false) as has_extra_time_event,
         logical_or(has_full_events) and not logical_or(team_needs_research) as has_full_events
     from events
     group by fixture_id
@@ -222,7 +220,6 @@ sendings_off as (
     group by fixture_id, player_id
 ),
 
--- Extra time shows in the status, or, for a match settled on penalties, in an event past minute 90.
 played_spells as (
     select
         s.*,
@@ -240,9 +237,7 @@ played_spells as (
         coalesce(m.has_full_events, false)
         and (x.fixture_id is null or c.player_id is not null)
         and (tt.fixture_id is null or rm.fixture_id is not null) as cards_are_proven,
-        nullif(least(coalesce(s.minute_off, 999), coalesce(o.minute_sent_off, 999)), 999) as minute_gone,
-        if(s.status_short = 'AET' or (s.status_short = 'PEN' and coalesce(m.has_extra_time_event, false)), 120, 90)
-            as match_minutes
+        nullif(least(coalesce(s.minute_off, 999), coalesce(o.minute_sent_off, 999)), 999) as minute_gone
     from sheets as s
     left join match_events as m
         on s.fixture_id = m.fixture_id
@@ -274,7 +269,8 @@ with_minutes as (
             when countif(minute_on is not null) over (partition by league_code, fixture_id) = 0 then null
             when is_starter or minute_on is not null
                 then greatest(
-                    least(coalesce(minute_gone, match_minutes), match_minutes) - coalesce(minute_on, 0),
+                    least(coalesce(minute_gone, match_length_minutes), match_length_minutes)
+                    - coalesce(minute_on, 0),
                     1
                 )
             when event_goals + event_assists > 0 then null

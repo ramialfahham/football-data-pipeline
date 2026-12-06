@@ -4161,7 +4161,7 @@ models:
       - name: national_team_minutes
         description: "The player's minutes for his nation's national team since 1 July 2025. NULL when he has not played for it in that time."
       - name: national_team_match_minutes
-        description: "The national team's own minutes over its matches with player data since 1 July 2025: 90 a match, 120 after extra time. NULL when the player has not played for it in that time."
+        description: "The national team's own minutes over its matches with player data since 1 July 2025, each at its regular length. NULL when the player has not played for it in that time."
       - name: is_national_team_regular
         description: "True when the player played at least a third of his national team's minutes since 1 July 2025."
       - name: current_club_team_sk

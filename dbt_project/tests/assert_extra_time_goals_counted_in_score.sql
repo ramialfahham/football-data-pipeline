@@ -22,10 +22,12 @@ with goal_counts as (
         countif(e.minute_elapsed > 90 and e.event_detail in ('Normal Goal', 'Own Goal')) as open_play_goals_after_90,
         countif(e.minute_elapsed is null) as goals_without_minute
     from {{ ref('base_apif__fixtures_next') }} as f
+    inner join {{ ref('base_apif__fixtures_checked') }} as l
+        on f.fixture_id = l.fixture_id
     inner join {{ ref('base_apif__fixture_events') }} as e
         on f.fixture_id = e.fixture_id
     where
-        f.status_short in ('AET', 'PEN')
+        l.match_length_minutes = 120
         and e.is_goal
         and coalesce(safe_cast(e.player_id as int64), 0) != 0
     group by f.fixture_id, f.goals_home, f.goals_away

@@ -1,7 +1,6 @@
 {#
   A player's minutes for a national team since 1 July 2025, beside the team's own minutes over
-  the same matches: the length of each of its matches with player data, 90, or 120 after extra
-  time. A regular played at least a third of the team's minutes.
+  the same matches: the regular length of each of its matches with player data. A regular played at least a third of the team's minutes.
 
   Grain: (player_sk, team_sk).
 #}
@@ -22,7 +21,7 @@ matches as (
     select
         l.team_sk,
         l.fixture_sk,
-        {{ one_value("if(f.status_short in ('AET', 'PEN'), 120, 90)") }} as match_minutes
+        {{ one_value('f.match_length_minutes') }} as match_minutes
     from legs as l
     inner join {{ ref('fct_fixture') }} as f
         on l.fixture_sk = f.fixture_sk

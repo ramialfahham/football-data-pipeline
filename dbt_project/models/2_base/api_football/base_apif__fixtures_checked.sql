@@ -1,17 +1,33 @@
 {#
-  The rows of base_apif__fixtures_next, with the score of a match decided after extra time withheld
-  where it stopped at 90 minutes: its goal events of the first 90 minutes add up to the score while
-  an open-play goal or an own goal comes after minute 90 (score_stops_at_90). The match then
-  carries result_needs_research, and its goals, shoot-out and winner are blank until research stands
-  in fixture_result_corrections, as for every other withheld result. This is its own model because
+  The rows of base_apif__fixtures_next with the match's regular length, stoppage time not included:
+  120 where it went to extra time (AET, or a shoot-out in a round whose regulations play extra time
+  first), else 90; a shoot-out in a round that declares no rule has none. The score of a match
+  decided after extra time is withheld where it stopped at 90 minutes: its goal events of the first
+  90 minutes add up to the score while an open-play goal or an own goal comes after minute 90
+  (score_stops_at_90). The match then carries result_needs_research, and its goals, shoot-out and
+  winner are blank until research stands in fixture_result_corrections, as for every other withheld
+  result. This is its own model because
   base_apif__fixture_events reads base_apif__fixtures_next. Every model downstream of the events
-  that reads a score reads it here.
+  that reads a score or a match length reads it here.
 
   Grain: fixture_id.
 #}
 
 with fixtures as (
-    select * from {{ ref('base_apif__fixtures_next') }}
+    select
+        fixtures.*,
+        case
+            when fixtures.status_short = 'AET' then 120
+            when fixtures.status_short != 'PEN' then 90
+            when rounds.extra_time_before_shootout then 120
+            when not rounds.extra_time_before_shootout then 90
+        end as match_length_minutes
+    from {{ ref('base_apif__fixtures_next') }} as fixtures
+    left join {{ ref('base_apif__fixture_rounds') }} as rounds
+        on
+            fixtures.league_code = rounds.league_code
+            and fixtures.season = rounds.season_api_year
+            and fixtures.round_name = rounds.round_name
 ),
 
 goal_counts as (
@@ -28,7 +44,7 @@ goal_counts as (
     inner join {{ ref('base_apif__fixture_events') }} as events
         on fixtures.fixture_id = events.fixture_id
     where
-        fixtures.status_short in ('AET', 'PEN')
+        fixtures.match_length_minutes = 120
         and events.is_goal
         and coalesce(safe_cast(events.player_id as int64), 0) != 0
     group by fixtures.fixture_id

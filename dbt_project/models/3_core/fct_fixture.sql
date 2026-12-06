@@ -126,6 +126,7 @@ select
     ) as is_upcoming,
     is_awarded_result,
     is_shootout,
+    match_length_minutes,
     round_name,
     round_order,
     round_stage_kind,

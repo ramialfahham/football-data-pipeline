@@ -53,7 +53,7 @@ def _cte(sql: str, name: str) -> str:
 def test_the_checked_model_counts_the_goal_events_with_a_scorer_of_a_match_decided_after_extra_time():
     goal_counts = _cte(render_model("base_apif__fixtures_checked"), "goal_counts")
     assert "from fixtures inner join `base_apif__fixture_events` as events on fixtures.fixture_id = events.fixture_id" in goal_counts
-    assert "where fixtures.status_short in ('AET', 'PEN') and events.is_goal and coalesce(safe_cast(events.player_id as int64), 0) != 0" in goal_counts
+    assert "where fixtures.match_length_minutes = 120 and events.is_goal and coalesce(safe_cast(events.player_id as int64), 0) != 0" in goal_counts
     assert "countif(events.team_id = cast(fixtures.home_team_id as int64) and events.minute_elapsed <= 90) as home_goals_in_90" in goal_counts
     assert "countif(events.team_id = cast(fixtures.away_team_id as int64) and events.minute_elapsed <= 90) as away_goals_in_90" in goal_counts
     assert "countif(events.minute_elapsed > 90 and events.event_detail in ('Normal Goal', 'Own Goal')) as open_play_goals_after_90" in goal_counts

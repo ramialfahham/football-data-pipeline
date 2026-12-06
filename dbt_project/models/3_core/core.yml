@@ -324,6 +324,8 @@ models:
         description: True when the round's name shows a group letter.
       - name: phase
         description: The phase of the competition the round belongs to; NULL when no row of its competition names the round.
+      - name: extra_time_before_shootout
+        description: "True where the round's regulations play 30 minutes of extra time before a penalty shoot-out, false where a level match goes straight to penalties; NULL for a round that is never settled by a shoot-out."
       - name: counts_in_team_totals
         description: True when the competition counts the phase's matches in its official table, so they count in a team's season totals; every phase of a competition that is not a domestic league counts.
       - name: counts_in_player_totals
@@ -1043,6 +1045,8 @@ models:
               name: fixture_awarded_is_finished_not_played
       - name: is_shootout
         description: "True where the match went to a penalty shoot-out."
+      - name: match_length_minutes
+        description: "{{ doc('match_length_minutes') }}"
       - name: round_name
         description: "{{ doc('round_name') }}"
       - name: round_order

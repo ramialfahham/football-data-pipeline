@@ -80,7 +80,8 @@ fixtures as (
         cast(home_team_id as int64) as home_team_id,
         cast(away_team_id as int64) as away_team_id,
         goals_home,
-        goals_away
+        goals_away,
+        match_length_minutes
     from {{ ref('base_apif__fixtures_checked') }}
 ),
 
@@ -152,6 +153,7 @@ team_lines as (
 rows_in_context as (
     select
         p.*,
+        f.match_length_minutes,
         if(p.team_id = f.home_team_id, f.away_team_id, f.home_team_id) as opponent_team_id,
         if(p.team_id = f.home_team_id, f.goals_home, f.goals_away) as team_goals_for,
         if(p.team_id = f.home_team_id, f.goals_away, f.goals_home) as team_goals_conceded,
@@ -238,7 +240,7 @@ violations as (
         {% if stat == 'goals_against' %}
         and not (
             r.position_code = 'G' and r.team_goals_conceded > 0
-            and (r.minutes is null or r.minutes between 1 and 89 or (r.minutes > 0 and r.team_keepers_with_minutes > 1))
+            and (r.minutes is null or r.minutes between 1 and r.match_length_minutes - 1 or (r.minutes > 0 and r.team_keepers_with_minutes > 1))
         )
         {% endif %}
         {% if stat == 'minutes' %}
@@ -284,7 +286,7 @@ violations as (
     select league_code, fixture_id, team_id, player_id, 'sole_keeper_goals_conceded', ''
     from rows_in_context
     where
-        position_code = 'G' and team_keepers_with_minutes = 1 and minutes >= 90
+        position_code = 'G' and team_keepers_with_minutes = 1 and minutes >= match_length_minutes
         and team_goals_conceded is not null and goals_against is distinct from team_goals_conceded
     union all
     select league_code, fixture_id, team_id, player_id, 'keepers_goals_conceded_above_team', ''
