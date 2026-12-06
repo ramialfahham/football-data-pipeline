@@ -35,8 +35,9 @@ select
     k.expected_value,
     case k.stat
         {% for stat in stats %}
-        when '{{ stat }}' then p.{{ stat }}
+        when '{{ stat }}' then cast(p.{{ stat }} as string)
         {% endfor %}
+        when 'position_code' then p.position_code
     end as actual_value,
     p.player_id is null as row_missing
 from answer_key as k
@@ -44,9 +45,10 @@ left join players as p
     on k.fixture_id = p.fixture_id and k.team_id = p.team_id and k.player_id = p.player_id
 where
     p.player_id is null
-    or k.stat not in ('{{ stats | join("', '") }}')
+    or k.stat not in ('{{ stats | join("', '") }}', 'position_code')
     or k.expected_value is distinct from case k.stat
         {% for stat in stats %}
-        when '{{ stat }}' then p.{{ stat }}
+        when '{{ stat }}' then cast(p.{{ stat }} as string)
         {% endfor %}
+        when 'position_code' then p.position_code
     end
