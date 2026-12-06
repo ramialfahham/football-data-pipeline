@@ -20,6 +20,16 @@ carries the commit SHA as its tag (build:nightly-image pushes `fdp-nightly:<sha>
 older than the execution's start, or missing, was not built by it. Reads `__TABLES__` metadata, the
 Cloud Run executions list and the Artifact Registry image record; no table data.
 
+`reads <manifest> <built> <behind>` prints `<node>+` for each node in the <behind> file that is an
+ancestor of a node in the <built> file or of a test on one, and not in it, on one line. A node it
+adds is built with its descendants, so their ancestors and tests are searched again until nothing
+is added: a rebuilt node is never tested against a deferred prod child older than it. <built> holds
+every node the build selects, tests included, one unique id per line, as `dbt ls --output json
+--output-keys unique_id` writes them; <behind> holds model and seed names, one per line, as
+`dbt ls --output name` writes them. <manifest> is the merge request's own, so a model it adds is
+seen with its parents. <behind> holds the nodes main changed since the commit prod was built from,
+and those that build did not build.
+
 Anything that cannot be resolved exits 1: a merge request is never tested against a prod model it
 cannot place.
 """
@@ -199,6 +209,62 @@ def _image_tags(session, parts: dict[str, str]) -> list[str]:
     return response.json().get("tags", [])
 
 
+def _closure(start: set[str], edges: dict[str, list[str]]) -> set[str]:
+    seen: set[str] = set()
+    stack = list(start)
+    while stack:
+        for nxt in edges.get(stack.pop(), []):
+            if nxt not in seen:
+                seen.add(nxt)
+                stack.append(nxt)
+    return seen
+
+
+def reads(manifest: dict, built: set[str], behind: set[str]) -> list[str]:
+    """Names in `behind` that the build reads, excluding what it builds already.
+
+    `built` holds unique ids or names; a test in it is searched like a test on a built node.
+
+    The build reads the ancestors of what it builds and of every test on it, and it also builds
+    what lies below each behind node it reads, so the search repeats until it adds nothing.
+    """
+    names = {uid: node["name"] for uid, node in manifest["nodes"].items()}
+    by_name: dict[str, str] = {}
+    for uid, name in names.items():
+        if manifest["nodes"][uid]["resource_type"] in ("model", "seed", "snapshot"):
+            if name in by_name:
+                raise Unresolved(f"two nodes are named {name!r}; a selection by name is ambiguous")
+            by_name[name] = uid
+    unknown = sorted({b for b in built if b not in names and b not in by_name} | (behind - by_name.keys()))
+    if unknown:
+        raise Unresolved(f"not in the manifest: {', '.join(unknown[:5])}")
+    parents = manifest["parent_map"]
+    children: dict[str, list[str]] = {}
+    for uid, ups in parents.items():
+        for up in ups:
+            children.setdefault(up, []).append(uid)
+    tests = {uid for uid in names if uid.split(".")[0] == "test"}
+    behind_uids = {by_name[n] for n in behind}
+    selected = {b if b in names else by_name[b] for b in built}
+    building = selected - tests
+    selected_tests = selected & tests
+    added: set[str] = set()
+    while True:
+        tested = selected_tests | {t for t in tests if building & set(parents.get(t, []))}
+        found = (_closure(building | tested, parents) & behind_uids) - building - added
+        if not found:
+            break
+        added |= found
+        building |= found | (_closure(found, children) - tests)
+    return sorted(names[uid] for uid in added - selected)
+
+
+def _names(path: str) -> set[str]:
+    """One entry per line: a name, or the `unique_id` of a `dbt ls --output json` line."""
+    lines = (line.strip() for line in Path(path).read_text(encoding="utf-8").splitlines())
+    return {json.loads(line)["unique_id"] if line.startswith("{") else line for line in lines if line}
+
+
 def _commit(manifest_path: str, target_sha: str) -> str:
     manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
     tables = table_models(manifest)
@@ -236,10 +302,19 @@ def _stale(manifest_path: str) -> int:
 
 def main(argv: list[str]) -> int:
     try:
-        if len(argv) == 2 and argv[1] != "commit":
+        if len(argv) == 2 and argv[1] not in ("commit", "reads"):
             return _stale(argv[1])
         if len(argv) == 4 and argv[1] == "commit":
             print(_commit(argv[2], argv[3]))
+            return 0
+        if len(argv) == 5 and argv[1] == "reads":
+            manifest = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
+            behind = _names(argv[4])
+            found = reads(manifest, _names(argv[3]), behind)
+            print(f"{len(behind)} node(s) behind main: {', '.join(sorted(behind)) or 'none'}", file=sys.stderr)
+            print(f"{len(found)} of them this build reads and rebuilds: {', '.join(found) or 'none'}",
+                  file=sys.stderr)
+            print(" ".join(f"{name}+" for name in found))
             return 0
     except Unresolved as exc:
         print(f"stale_prod_nodes: {exc}", file=sys.stderr)

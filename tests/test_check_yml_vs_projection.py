@@ -86,10 +86,12 @@ def _names(tmp_path, names: list[str], file: str):
     return path
 
 
-def _mr_run(tmp_path, prod: dict, mr: dict, selected: list[str]) -> int:
+def _mr_run(tmp_path, prod: dict, mr: dict, selected: list[str], behind: list[str] | None = None) -> int:
     argv = ["--catalog", str(_catalog(tmp_path, prod, "prod.json")),
             "--selected", str(_names(tmp_path, selected, "selected.txt")),
             "--selected-catalog", str(_catalog(tmp_path, mr, "mr.json"))]
+    if behind is not None:
+        argv += ["--behind", str(_names(tmp_path, behind, "behind.txt"))]
     return gate._cli(argv)
 
 
@@ -128,6 +130,7 @@ def test_a_merge_request_run_still_refuses_a_model_no_catalogue_holds(tmp_path, 
     prod = {"mart_thing": ["thing_sk", "league_code"]}
     assert _mr_run(tmp_path, prod=prod, mr={}, selected=[]) == 1
     assert "mart_unbuilt" in capsys.readouterr().out
+    assert _mr_run(tmp_path, prod=prod, mr={}, selected=[], behind=["mart_unbuilt"]) == 0
 
 
 def test_a_selected_name_with_no_model_file_aborts(tmp_path, capsys):
@@ -138,7 +141,7 @@ def test_a_selected_name_with_no_model_file_aborts(tmp_path, capsys):
 
 
 def test_a_model_the_merge_request_adds_counts_as_present_from_its_selection(tmp_path, capsys):
-    """Prod has never built mart_new; this run built it, so it is present."""
+    """Prod has never built mart_new; this run built it, so it is present without a behind list."""
     _project(tmp_path, {"marts.yml": YML}, {"mart_thing": "5_marts", "mart_new": "5_marts"})
     assert _mr_run(tmp_path, prod={"mart_thing": ["thing_sk", "league_code"]},
                    mr={"mart_new": ["x"]}, selected=["mart_new"]) == 0
@@ -150,6 +153,8 @@ def test_the_merge_request_flags_go_together(tmp_path):
     prod = str(_catalog(tmp_path, {"mart_thing": ["thing_sk", "league_code"]}, "prod.json"))
     with pytest.raises(SystemExit):
         gate._cli(["--catalog", prod, "--selected", str(_names(tmp_path, [], "s.txt"))])
+    with pytest.raises(SystemExit):
+        gate._cli(["--catalog", prod, "--behind", str(_names(tmp_path, [], "b.txt"))])
 
 
 def test_every_listed_column_present_is_green(tmp_path, capsys):
