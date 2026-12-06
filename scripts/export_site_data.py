@@ -987,13 +987,8 @@ def shape_competition_payload(league_code: str, season: int, meta: dict,
         "slug": meta.get("slug"),
         "name": meta.get("name"),
         "crest": meta.get("logo_url"),
-        "region_label_en": meta.get("region_label_en"),
-        "region_label_i18n_key": meta.get("region_label_i18n_key"),
         "competition_type": meta.get("competition_type"),
         "entity_type": meta.get("entity_type"),
-        "current_round_label_i18n_key": meta.get("current_round_label_i18n_key"),
-        "current_round_number": meta.get("current_round_number"),
-        "current_round_letter": meta.get("current_round_letter"),
         "standings": sorted(
             standings, key=lambda r: (r.get("group_name") or "", r.get("standing_rank") or 999)
         ),
@@ -1856,13 +1851,15 @@ _COMPETITION_INDEX_KEEP = (
     "league_code", "competition_type", "entity_type", "slug",
     "category_label_en", "category_label_i18n_key", "confederation", "region_rank",
     "competition_name", "logo_url", "next_kickoff_datetime", "last_kickoff_datetime",
-    "region_label_en", "region_label_i18n_key",
+    "region_label_en", "region_label_i18n_key", "season_label",
+    "current_round_label_i18n_key", "current_round_number", "current_round_letter",
 )
 
 
 def shape_competition_index(rows: list[dict]) -> list[dict]:
     """mart_competition_index rows, projected to the columns the competitions index page (#54)
-    renders. Pure passthrough otherwise -- the mart already resolves the category label, the
+    and each competition page's header (its meta line: region, season, current round) render.
+    Pure passthrough otherwise -- the mart already resolves the category label, the
     region label and the ordering FACTS (region_rank, next/last kickoff); this function adds no
     logic. It does not sort or filter: the mart carries facts, the page spec declares the ORDER BY
     (#62 step 4)."""
@@ -2089,16 +2086,14 @@ _STANDING_DROP = {"standing_sk", "season_sk", "league_sk", "competition_type",
                   "group_description", "team_slug"}
 
 
-_COMPETITION_PAGE_META = ("logo_url", "region_label_en", "region_label_i18n_key",
-                          "competition_type", "entity_type",
-                          "current_round_label_i18n_key", "current_round_number",
-                          "current_round_letter")
+_COMPETITION_PAGE_META = ("logo_url", "competition_type", "entity_type")
 
 
 def _competition_page_meta(client) -> dict[str, dict]:
-    """league_code -> the header facts the competition page shows, from `mart_competition_index`:
-    the crest, the region label and its copy key, the competition and entity kind. The name and
-    the slug come through `_warehouse_competition_meta` and the registry as everywhere else."""
+    """league_code -> the competition facts the competition payload carries, from
+    `mart_competition_index`: the crest, the competition and entity kind. The name and the slug
+    come through `_warehouse_competition_meta` and the registry as everywhere else; the header's
+    meta line reads the competition_index.json row."""
     return {
         row["league_code"]: {k: row.get(k) for k in _COMPETITION_PAGE_META}
         for row in _query(client, f"select league_code, {', '.join(_COMPETITION_PAGE_META)} "

@@ -601,6 +601,14 @@ export interface CompetitionIndexRow {
   last_kickoff_datetime: string | null;
   region_label_en: string;
   region_label_i18n_key: string | null;
+  /** The season the competition's page shows, as the warehouse names it: 2026/27 for a
+   *  split-year competition, 2026 otherwise. */
+  season_label: string | null;
+  /** The round the competition's next matchday is in: its copy key, number and group letter;
+   *  null when nothing is scheduled. */
+  current_round_label_i18n_key: string | null;
+  current_round_number: number | null;
+  current_round_letter: string | null;
 }
 
 export interface CompetitionIndex {
@@ -839,15 +847,8 @@ export interface CompetitionPayload {
   slug: string | null;
   name: string | null;
   crest: string | null;
-  region_label_en: string | null;
-  region_label_i18n_key: string | null;
   competition_type: string | null;
   entity_type: "club" | "national" | null;
-  /** The round the competition's next matchday is in: its copy key, number and group letter;
-   *  null when nothing is scheduled. */
-  current_round_label_i18n_key: string | null;
-  current_round_number: number | null;
-  current_round_letter: string | null;
   standings: StandingRow[];
   deserved: DeservedRow[];
   summary: SeasonSummary | null;
