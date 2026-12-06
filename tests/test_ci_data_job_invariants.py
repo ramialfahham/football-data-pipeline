@@ -241,7 +241,7 @@ def test_the_mr_data_gate_is_its_lineage_build_alone() -> None:
         )
 
 
-STALE_STEP = "STALE_PROD_MODELS=$(python scripts/stale_prod_nodes.py /tmp/main-state/manifest.json) || exit 1"
+STALE_STEP = "STALE_PROD_MODELS=$(python scripts/stale_prod_nodes.py /tmp/prod-state/manifest.json) || exit 1"
 
 
 def test_the_mr_data_build_rebuilds_the_prod_models_a_prod_build_left_stale() -> None:
@@ -442,7 +442,7 @@ def test_the_mr_build_selects_its_own_change_and_the_behind_main_nodes_it_reads(
         assert len(found) == 1, f"expected one data:build:mr line with {text!r}, saw {len(found)}"
         return found[0]
 
-    stale = at("STALE_PROD_MODELS=$(python scripts/stale_prod_nodes.py /tmp/main-state/manifest.json)")
+    stale = at("STALE_PROD_MODELS=$(python scripts/stale_prod_nodes.py /tmp/prod-state/manifest.json)")
     commit = at('python scripts/stale_prod_nodes.py commit /tmp/main-state/manifest.json "$MR_TARGET_SHA"')
     split = at("set -- $PROD_BUILT")
     settings = at('git diff --quiet "$PROD_SHA" "$MR_TARGET_SHA"')
@@ -452,7 +452,7 @@ def test_the_mr_build_selects_its_own_change_and_the_behind_main_nodes_it_reads(
     behind = at("> /tmp/prod-behind.txt")
     reads = at("python scripts/stale_prod_nodes.py reads")
     build = next(i for i, ln in enumerate(lines) if ln.startswith("dbt build "))
-    assert stale < commit < split < settings < src < parse < seeds < behind < reads < build, (
+    assert commit < split < settings < src < parse < stale < seeds < behind < reads < build, (
         "the build must name prod's commit, parse it, list the nodes behind main and those it reads, "
         "all before the dbt build"
     )

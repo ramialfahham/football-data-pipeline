@@ -828,9 +828,6 @@ data:build:mr:
     - git worktree prune
     - git worktree add --detach /tmp/main-src "$MR_TARGET_SHA"
     - (cd /tmp/main-src/dbt_project && dbt deps && dbt compile --target prod --target-path /tmp/main-state)
-    # A prod model older than one of its parent tables was skipped or interrupted by a prod build.
-    # It is built here with its descendants, so a deferred read never meets a stale prod table.
-    - STALE_PROD_MODELS=$(python scripts/stale_prod_nodes.py /tmp/main-state/manifest.json) || exit 1
     # Only the nightly builds prod, so prod can be older than main. Name the commit prod was built
     # from and the table models that run did not build.
     - PROD_BUILT=$(python scripts/stale_prod_nodes.py commit /tmp/main-state/manifest.json "$MR_TARGET_SHA") || exit 1
@@ -843,6 +840,10 @@ data:build:mr:
       || { echo "dbt settings changed since prod's last build; re-run after the next building nightly"; exit 1; }
     - git worktree add --detach /tmp/prod-src "$PROD_SHA"
     - (cd /tmp/prod-src/dbt_project && dbt deps && dbt parse --target prod --target-path /tmp/prod-state)
+    # A prod model older than one of its parent tables was skipped or interrupted by a prod build.
+    # It is built here with its descendants, so a deferred read never meets a stale prod table.
+    # Judged on the graph prod was built from: a parent main added since is no sign of a cut-short build.
+    - STALE_PROD_MODELS=$(python scripts/stale_prod_nodes.py /tmp/prod-state/manifest.json) || exit 1
     # dbt cannot tell whether a seed over 1 MB changed, so each changed seed is also selected by path:
     # this merge request's own against the target commit, main's against prod's commit.
     - SEED_DIFF=$(git diff --name-only "${MR_TARGET_SHA:?}" HEAD -- 'dbt_project/seeds/*.csv') || exit 1
