@@ -47,7 +47,6 @@ stats_counted_in_match as (
 fixtures as (
     select
         fixture_id,
-        match_length_minutes,
         goals_home,
         goals_away,
         cast(home_team_id as int64) as home_team_id
@@ -84,8 +83,8 @@ sheets as (
         l.position_code,
         l.minute_on,
         l.minute_off,
+        l.minutes,
         l.raw_ingested_at,
-        f.match_length_minutes,
         if(l.team_id = f.home_team_id, f.goals_home, f.goals_away) as team_goals_for,
         if(l.team_id = f.home_team_id, f.goals_away, f.goals_home) as team_goals_conceded,
         s.fixture_id is null as team_has_no_stats,
@@ -259,35 +258,16 @@ played_spells as (
         on s.fixture_id = o.fixture_id and s.player_id = o.player_id
 ),
 
--- A match with no substitution on its sheets lacks that input, so its minutes stay blank. A player
--- who came on in the last minute played; his appearance needs a minute. A substitute with no minute
--- on who scored or assisted did play, and his minutes stay blank.
-with_minutes as (
-    select
-        *,
-        case
-            when countif(minute_on is not null) over (partition by league_code, fixture_id) = 0 then null
-            when is_starter or minute_on is not null
-                then greatest(
-                    least(coalesce(minute_gone, match_length_minutes), match_length_minutes)
-                    - coalesce(minute_on, 0),
-                    1
-                )
-            when event_goals + event_assists > 0 then null
-            else 0
-        end as minutes
-    from played_spells
-),
-
 -- The goal events name a team's goals only where they add up to its score and every scorer stands
--- on its sheet.
+-- on its sheet. A substitute with no minute on who scored or assisted did play, and his minutes stay
+-- blank.
 with_team_totals as (
     select
-        *,
+        * replace (if(minutes = 0 and event_goals + event_assists > 0, null, minutes) as minutes),
         sum(event_goals) over team_match as goals_on_sheet,
         sum(event_assists) over team_match as assists_on_sheet,
         countif(position_code = 'G' and minutes > 0) over team_match as team_keepers_with_minutes
-    from with_minutes
+    from played_spells
     window team_match as (partition by league_code, fixture_id, team_id)
 ),
 

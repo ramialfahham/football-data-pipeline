@@ -164,7 +164,6 @@ def test_the_projection_check_runs_after_the_docs_lines_in_both_places():
         " --catalog dbt_project/target/catalog-prod/catalog.json"
         " --selected /tmp/mr-selected-models.txt"
         " --selected-catalog dbt_project/target/catalog-mr/catalog.json"
-        " --behind /tmp/prod-behind.txt"
     ), f"data:build:mr must judge its selection from its own catalogue, prod's for presence only; found: {mr}"
     full = "python scripts/check_yml_vs_projection.py --catalog dbt_project/target/catalog.json"
     nightly_job = "\n".join(str(ln) for ln in _ci()["data:nightly"]["script"]).splitlines()

@@ -10,8 +10,8 @@ Reads the prod manifest the job compiles and the last-modified times in BigQuery
 metadata (no table data is read). Prints a dbt selection, `<model>+` per stale model, on one line.
 
 Only the nightly (the Cloud Run job fdp-nightly) builds prod, so after a merge prod keeps the
-previous version of every model the merge changed until the next night that builds. Two subcommands
-find those models and the ones a merge request build reads:
+previous version of every model the merge changed until the next night that builds. A subcommand
+names the commit prod was built from, so a merge request build compares against it:
 
 `commit <manifest> <target-sha>` prints `<sha> [<model>+ ...]` on one line: the main commit prod's
 models were built from, then the table models that run did not build. The newest last-modified time
@@ -19,11 +19,6 @@ among prod's table models falls inside one fdp-nightly execution, and that execu
 carries the commit SHA as its tag (build:nightly-image pushes `fdp-nightly:<sha>`). A table model
 older than the execution's start, or missing, was not built by it. Reads `__TABLES__` metadata, the
 Cloud Run executions list and the Artifact Registry image record; no table data.
-
-`reads <manifest> <built> <behind>` prints the nodes in the <behind> file that are ancestors of a
-node in the <built> file and not in it, on one line. Both files hold one name per line, as
-`dbt ls --output name` writes them. <manifest> is the merge request's own, so a model it adds is
-seen with its parents.
 
 Anything that cannot be resolved exits 1: a merge request is never tested against a prod model it
 cannot place.
@@ -165,29 +160,6 @@ def ancestor_commit(tags: list[str], target_sha: str, is_ancestor) -> str:
     return found[0]
 
 
-def reads(manifest: dict, built: set[str], behind: set[str]) -> list[str]:
-    """Names in `behind` that are ancestors of a node in `built`, excluding `built` itself."""
-    names = {uid: node["name"] for uid, node in manifest["nodes"].items()}
-    by_name: dict[str, str] = {}
-    for uid, name in names.items():
-        if manifest["nodes"][uid]["resource_type"] in ("model", "seed", "snapshot"):
-            if name in by_name:
-                raise Unresolved(f"two nodes are named {name!r}; a selection by name is ambiguous")
-            by_name[name] = uid
-    unknown = sorted((built | behind) - by_name.keys())
-    if unknown:
-        raise Unresolved(f"not in the manifest: {', '.join(unknown[:5])}")
-    parents = manifest["parent_map"]
-    seen: set[str] = set()
-    stack = [by_name[n] for n in built]
-    while stack:
-        for parent in parents.get(stack.pop(), []):
-            if parent in names and parent not in seen:
-                seen.add(parent)
-                stack.append(parent)
-    return sorted(({names[uid] for uid in seen} & behind) - built)
-
-
 def _git_is_ancestor(commit: str, target: str) -> bool:
     result = subprocess.run(["git", "merge-base", "--is-ancestor", commit, target], capture_output=True)
     if result.returncode not in (0, 1):
@@ -253,10 +225,6 @@ def _commit(manifest_path: str, target_sha: str) -> str:
     return " ".join([sha, *(f"{name}+" for name in behind)])
 
 
-def _names(path: str) -> set[str]:
-    return {line.strip() for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()}
-
-
 def _stale(manifest_path: str) -> int:
     manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
     project = next(iter(_models(manifest).values()))["database"]
@@ -268,17 +236,10 @@ def _stale(manifest_path: str) -> int:
 
 def main(argv: list[str]) -> int:
     try:
-        if len(argv) == 2 and argv[1] not in ("commit", "reads"):
+        if len(argv) == 2 and argv[1] != "commit":
             return _stale(argv[1])
         if len(argv) == 4 and argv[1] == "commit":
             print(_commit(argv[2], argv[3]))
-            return 0
-        if len(argv) == 5 and argv[1] == "reads":
-            manifest = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
-            found = reads(manifest, _names(argv[3]), _names(argv[4]))
-            print(f"{len(found)} node(s) behind main that this build reads: {', '.join(found) or 'none'}",
-                  file=sys.stderr)
-            print(" ".join(found))
             return 0
     except Unresolved as exc:
         print(f"stale_prod_nodes: {exc}", file=sys.stderr)

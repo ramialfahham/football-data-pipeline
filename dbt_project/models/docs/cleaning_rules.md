@@ -11,7 +11,15 @@ match stats are good enough.
   comes from another fetch alone. Another fetch can give a player the goals, assists or cards of the
   match's events where the picked fetch does not. Then the events' count is his. Where the picked
   fetch leaves his minutes blank, another fetch's minutes can stand. A substitution must bring him
-  on that many minutes before the 90th, the minute of entry counted or not.
+  on that many minutes before the end of the match's length, the minute of entry counted or not.
+
+- Minutes. A player's minutes count the regular time, 90, or 120 where the match went to extra
+  time; stoppage time is not counted. They come from a confirmed or researched team sheet: from
+  kick-off or the minute he came on to the minute he went off or was sent off, at least 1 for a
+  player who came on; a change in the first minute of a half is made at the break, the minute
+  before. Where the sheet gives him no minutes, or 0 while his line has some, his
+  line's minutes stand, never more than the match's length. A substitute with no minute on who
+  scored or assisted played, and with no line his minutes stay blank.
 
 - Blank rule. A blank count is a zero only where the provider counted that stat in the match or a
   second source proves the zero; every other blank stays blank. Counted in the match: for a team,

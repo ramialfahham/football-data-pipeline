@@ -370,7 +370,8 @@ NULL on a draw, on a match not played and where the result is withheld.
 {% docs match_length_minutes %}
 The match's regular playing time, stoppage time not included: 120 where it went to extra time
 (status AET, or a shoot-out in a round whose regulations play extra time first, from the round's
-round_names row), 90 otherwise. NULL for a shoot-out in a round that declares no rule.
+round_names row), 90 otherwise. NULL for a shoot-out in a round that declares no rule. A player's
+minutes never exceed it.
 {% enddocs %}
 
 {% docs result_needs_research %}
@@ -460,8 +461,9 @@ Losses (all).
 
 
 {% docs minutes_played %}
-Minutes this player was on the pitch in the match, from the cleaned per-player statistics. Zero
-for a named substitute who was not brought on.
+Minutes this player was on the pitch in the match's regular time, stoppage time not counted: from
+the team sheet and its substitutions, else from the player's line, never more than the match's
+length (the cleaning_rules doc block). Zero for a named substitute who was not brought on.
 {% enddocs %}
 
 

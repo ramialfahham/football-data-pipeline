@@ -63,7 +63,7 @@ def test_the_mr_data_build_compares_against_the_commit_it_merged():
     )
     assert "git worktree add --detach /tmp/main-src \"$MR_TARGET_SHA\"" in steps
     seed_diff = next(s for s in steps if s.startswith("SEED_DIFF="))
-    assert '"${MR_TARGET_SHA:?}" HEAD' in seed_diff
+    assert '"${PROD_SHA:?}" HEAD' in seed_diff
     assert "CI_MERGE_REQUEST_DIFF_BASE_SHA" not in seed_diff
 
 
