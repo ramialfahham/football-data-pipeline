@@ -1,6 +1,6 @@
 -- int_player__national_team_minutes against a recount from the core stat lines: every player's
 -- minutes for a national team since 1 July 2025 and the team's minutes over its matches with stat
--- lines, 90 a match, 120 after extra time. Returns every pair that differs or is missing.
+-- lines, each match at its regular length. Returns every pair that differs or is missing.
 
 with lines as (
     select
@@ -8,7 +8,7 @@ with lines as (
         s.team_sk,
         s.fixture_sk,
         s.minutes,
-        f.status_short
+        f.match_length_minutes
     from {{ ref('fct_fixture_player_stats') }} as s
     inner join {{ ref('fct_fixture') }} as f
         on s.fixture_sk = f.fixture_sk
@@ -25,12 +25,12 @@ with lines as (
 team_minutes as (
     select
         team_sk,
-        sum(if(status_short in ('AET', 'PEN'), 120, 90)) as match_minutes
+        sum(match_length_minutes) as match_minutes
     from (
         select distinct
             team_sk,
             fixture_sk,
-            status_short
+            match_length_minutes
         from lines
     )
     group by team_sk

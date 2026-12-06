@@ -22,7 +22,8 @@ fixtures as (
         cast(home_team_id as int64) as home_team_id,
         cast(away_team_id as int64) as away_team_id,
         goals_home,
-        goals_away
+        goals_away,
+        match_length_minutes
     from {{ ref('base_apif__fixtures_checked') }}
 ),
 
@@ -389,6 +390,7 @@ team_lines as (
 in_context as (
     select
         d.*,
+        f.match_length_minutes,
         tl.shots as team_shots,
         tl.shots_on_target as team_shots_on_target,
         tl.saves as team_saves,
@@ -543,7 +545,10 @@ filled as (
         ) as goals_filled,
         coalesce(
             goals_against,
-            if(position_code = 'G' and team_keepers_with_minutes = 1 and minutes >= 90, team_goals_conceded, null),
+            if(
+                position_code = 'G' and team_keepers_with_minutes = 1 and minutes >= match_length_minutes,
+                team_goals_conceded, null
+            ),
             if(
                 position_code = 'G' and minutes > 0 and has_events
                 and goals_at_a_change = 0 and goal_events_conceded = team_goals_conceded,
@@ -718,7 +723,7 @@ against_results as (
                 and team_keepers_goals_against > team_goals_conceded
                 then null
             when
-                position_code = 'G' and team_keepers_with_minutes = 1 and minutes >= 90
+                position_code = 'G' and team_keepers_with_minutes = 1 and minutes >= match_length_minutes
                 and goals_against_filled != team_goals_conceded
                 then team_goals_conceded
             when goals_against_filled <= team_goals_conceded then goals_against_filled

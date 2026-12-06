@@ -40,8 +40,7 @@ models:
   - name: int_player__national_team_minutes
     description: >
       A player's minutes for a national team since 1 July 2025, beside the team's own minutes over
-      the same matches: the length of each of its matches with player data, 90, or 120 after extra
-      time. A regular played at least a third of the team's minutes. Grain: (player_sk, team_sk).
+      the same matches: the regular length of each of its matches with player data. A regular played at least a third of the team's minutes. Grain: (player_sk, team_sk).
     config:
       tags: ["intermediate", "football", "player"]
     tests:
@@ -77,7 +76,7 @@ models:
           - dbt_utils.accepted_range:
               min_value: 0
       - name: national_team_match_minutes
-        description: "The team's minutes since 1 July 2025 over its matches with player data: 90 a match, 120 after extra time."
+        description: "The team's minutes since 1 July 2025 over its matches with player data, each at its regular length (fct_fixture.match_length_minutes)."
         tests:
           - dbt_utils.accepted_range:
               min_value: 90

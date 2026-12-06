@@ -367,6 +367,12 @@ NULL on a draw, on a match not played and where the result is withheld.
 {% enddocs %}
 
 
+{% docs match_length_minutes %}
+The match's regular playing time, stoppage time not included: 120 where it went to extra time
+(status AET, or a shoot-out in a round whose regulations play extra time first, from the round's
+round_names row), 90 otherwise. NULL for a shoot-out in a round that declares no rule.
+{% enddocs %}
+
 {% docs result_needs_research %}
 True where the match's result fails a result check and no sourced correction passes it. Its
 goals, shoot-out and winner are then withheld, blank until research stands in the
