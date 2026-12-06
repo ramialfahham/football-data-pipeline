@@ -831,7 +831,7 @@ models:
       - name: minute_off_extra
         description: "{{ doc('minute_off_extra') }}"
       - name: minutes
-        description: "The player's minutes in the match's regular time on a confirmed or researched sheet: from kick-off or the minute he came on to the minute he went off or was sent off, else to the end of the match's length (base_apif__fixtures_checked), at least 1 for a player who came on, 0 for a substitute not brought on. NULL on any other sheet and in a match with no substitution on its sheets."
+        description: "The player's minutes in the match's regular time on a confirmed or researched sheet: from kick-off or the minute he came on to the minute he went off or was sent off, else to the end of the match's length (base_apif__fixtures_checked); a change in the first minute of a half (46, 91, 106) counts from the break, the minute before; at least 1 for a player who came on, 0 for a substitute not brought on. NULL on any other sheet and in a match with no substitution on its sheets."
       - name: lineup_order
         description: "{{ doc('lineup_order') }}"
       - name: lineup_state
