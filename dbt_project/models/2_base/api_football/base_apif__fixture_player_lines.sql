@@ -349,7 +349,7 @@ minutes_on as (
 -- 0. Results where the fetches disagree: where another fetch gives a player the goals, assists or
 -- cards of the match's events and the picked fetch does not, the events' count is his. Where the
 -- picked fetch leaves his minutes blank, another fetch's minutes stand when a substitution brought
--- him on that many minutes before the 90th, the minute of entry counted or not.
+-- him on that many minutes before the end of the match's length, the minute of entry counted or not.
 {%- set event_counts = {
     'goals': 'r.goals', 'assists': 'r.assists', 'cards_yellow': 'c.yellow_cards', 'cards_red': 'c.red_cards'
 } %}
@@ -362,7 +362,9 @@ decided as (
             (
                 select o.minutes
                 from unnest(p.others) as o with offset as fetch_order
-                where o.minutes between 90 - s.minute_on and 91 - s.minute_on
+                where
+                    o.minutes between m.match_length_minutes - s.minute_on
+                    and m.match_length_minutes + 1 - s.minute_on
                 order by fetch_order
                 limit 1
             )
@@ -390,6 +392,8 @@ decided as (
         on e.fixture_id = c.fixture_id and p.player_id = c.player_id
     left join minutes_on as s
         on p.fixture_id = s.fixture_id and p.player_id = s.player_id
+    left join {{ ref('base_apif__fixtures_checked') }} as m
+        on p.fixture_id = m.fixture_id
 ),
 
 -- The other fetches that give the player the same results, blank counted as 0, newest first.

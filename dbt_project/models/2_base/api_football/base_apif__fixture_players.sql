@@ -5,7 +5,7 @@
 
   0. the fetches, in base_apif__fixture_player_lines: results the events settle between fetches,
      then blank stats from another fetch;
-  1. the blank rule;
+  1. the minutes from the team sheet, then the blank rule;
   2. accurate passes as a count;
   3. goals and penalty goals, the results;
   4. match stats checked against the results, then against their whole.
@@ -387,9 +387,30 @@ team_lines as (
     from {{ ref('base_apif__fixture_statistics') }}
 ),
 
+-- A player's minutes come from his team sheet (base_apif__lineups). Where the sheet gives none, or 0
+-- while his line has some, which is evidence he played that the sheet lacks, his line's minutes
+-- stand, never more than the match's length.
+sheet_minutes as (
+    select
+        league_code,
+        fixture_id,
+        team_id,
+        player_id,
+        minutes
+    from {{ ref('base_apif__lineups') }}
+    where minutes is not null
+),
+
 in_context as (
     select
-        d.*,
+        d.* replace (
+            if(
+                sm.minutes is null or (sm.minutes = 0 and d.minutes > 0),
+                least(d.minutes, f.match_length_minutes),
+                sm.minutes
+            ) as minutes
+        ),
+        d.minutes as line_minutes,
         f.match_length_minutes,
         tl.shots as team_shots,
         tl.shots_on_target as team_shots_on_target,
@@ -436,6 +457,12 @@ in_context as (
     from delivered as d
     left join fixtures as f
         on d.fixture_id = f.fixture_id
+    left join sheet_minutes as sm
+        on
+            d.league_code = sm.league_code
+            and d.fixture_id = sm.fixture_id
+            and d.team_id = sm.team_id
+            and d.player_id = sm.player_id
     left join fixtures_with_events as fe
         on d.fixture_id = fe.fixture_id
     left join team_events as te
@@ -474,7 +501,7 @@ in_context as (
 counted as (
     select
         *,
-        countif(minutes is not null) over fixture > 0 as minutes_counted,
+        countif(line_minutes is not null) over fixture > 0 as minutes_counted,
         countif(offsides is not null) over fixture > 0 as offsides_counted,
         countif(shots is not null) over fixture > 0 as shots_counted,
         countif(shots_on_target is not null) over fixture > 0 as shots_on_target_counted,

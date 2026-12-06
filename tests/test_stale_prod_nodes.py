@@ -311,37 +311,6 @@ def test_the_commit_command_fails_when_no_nightly_run_wrote_prod(tmp_path, monke
     assert "inside no fdp-nightly execution" in captured.err and "data:nightly" in captured.err
 
 
-def _graph_manifest(edges: dict[str, list[str]], kinds: dict[str, str] | None = None) -> dict:
-    kinds = kinds or {}
-    uid = {n: f"{kinds.get(n, 'model')}.p.{n}" for n in edges}
-    return {
-        "nodes": {uid[n]: {"name": n, "resource_type": kinds.get(n, "model")} for n in edges},
-        "parent_map": {uid[n]: [uid[p] for p in parents] for n, parents in edges.items()},
-    }
-
-
-# seed_s -> a -> b -> c (the merge request's model); x -> d, a child of c; y stands alone.
-GRAPH = {"seed_s": [], "a": ["seed_s"], "b": ["a"], "c": ["b"], "x": [], "d": ["c", "x"], "y": []}
-
-
-def test_a_build_reads_every_behind_ancestor_and_the_path_to_it():
-    manifest = _graph_manifest(GRAPH, {"seed_s": "seed"})
-    behind = {"a", "b", "c", "d", "x", "y", "seed_s"}
-    assert pbn.reads(manifest, built={"c", "d"}, behind=behind) == ["a", "b", "seed_s", "x"]
-
-
-def test_a_build_that_reads_nothing_behind_adds_nothing():
-    assert pbn.reads(_graph_manifest(GRAPH), built={"c", "d"}, behind={"y"}) == []
-    assert pbn.reads(_graph_manifest(GRAPH), built=set(), behind={"a"}) == []
-
-
-def test_two_nodes_with_one_name_are_unresolved():
-    manifest = _graph_manifest({"a": [], "b": ["a"]})
-    manifest["nodes"]["seed.p.a"] = {"name": "a", "resource_type": "seed"}
-    with pytest.raises(pbn.Unresolved, match="two nodes are named 'a'"):
-        pbn.reads(manifest, built={"b"}, behind={"a"})
-
-
 def _ancestry_repo(tmp_path) -> tuple[str, str, str]:
     def git(*args: str) -> str:
         return subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True).stdout.strip()
@@ -367,30 +336,7 @@ def test_git_ancestry_is_read_from_the_exit_code(tmp_path, monkeypatch):
         pbn._git_is_ancestor("f" * 40, second)
 
 
-@pytest.mark.parametrize("argv", [["x"], ["x", "commit"], ["x", "reads"], ["x", "commit", "m.json"],
-                                  ["x", "reads", "m", "built"]])
+@pytest.mark.parametrize("argv", [["x"], ["x", "commit"], ["x", "commit", "m.json"]])
 def test_a_malformed_call_prints_the_usage(argv, capsys):
     assert pbn.main(argv) == 2
     assert "commit <manifest> <target-sha>" in capsys.readouterr().err
-
-
-def test_a_name_the_manifest_lacks_is_unresolved():
-    with pytest.raises(pbn.Unresolved):
-        pbn.reads(_graph_manifest(GRAPH), built={"c"}, behind={"gone"})
-
-
-def test_the_reads_command_prints_one_line(tmp_path, capsys):
-    (tmp_path / "m.json").write_text(json.dumps(_graph_manifest(GRAPH)), encoding="utf-8")
-    (tmp_path / "built.txt").write_text("c\nd\n", encoding="utf-8")
-    (tmp_path / "behind.txt").write_text("a\ny\n", encoding="utf-8")
-    argv = ["x", "reads", str(tmp_path / "m.json"), str(tmp_path / "built.txt"), str(tmp_path / "behind.txt")]
-    assert pbn.main(argv) == 0
-    assert capsys.readouterr().out == "a\n"
-
-
-def test_an_unresolved_reads_command_fails_the_job(tmp_path):
-    (tmp_path / "m.json").write_text(json.dumps(_graph_manifest(GRAPH)), encoding="utf-8")
-    (tmp_path / "built.txt").write_text("c\n", encoding="utf-8")
-    (tmp_path / "behind.txt").write_text("gone\n", encoding="utf-8")
-    argv = ["x", "reads", str(tmp_path / "m.json"), str(tmp_path / "built.txt"), str(tmp_path / "behind.txt")]
-    assert pbn.main(argv) == 1

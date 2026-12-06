@@ -1,9 +1,9 @@
 {#
   The rows of base_apif__fixture_players, with a player's goals withheld where
   base_apif__fixture_events_checked withholds him as the scorer of a goal that counts, and his
-  assists where it withholds him as the assister. This is its own model because base_apif__lineups
-  reads base_apif__fixture_players. The columns keep base_apif__fixture_players' order, which
-  fct_fixture_player_stats unions by position. A line filed under a team that did not play the match
+  assists where it withholds him as the assister. This is its own model because
+  base_apif__fixture_events_checked reads base_apif__fixture_players. The columns keep
+  base_apif__fixture_players' order, which fct_fixture_player_stats unions by position. A line filed under a team that did not play the match
   carries team_needs_research, and fct_fixture_player_stats leaves it out.
 
   Grain: (league_code, fixture_id, team_id, player_id).
