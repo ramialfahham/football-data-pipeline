@@ -219,6 +219,7 @@ class TestReadCoverage:
         kickoff: datetime | None = None,
         latest_in_newer_format: bool = False,
         has_players: bool = True,
+        latest_goals_add_up: bool = True,
     ):
         row = MagicMock()
         row.league_code = league_code
@@ -228,6 +229,7 @@ class TestReadCoverage:
         row.latest_fetch = latest_fetch
         row.kickoff = kickoff
         row.latest_in_newer_format = latest_in_newer_format
+        row.latest_goals_add_up = latest_goals_add_up
         return row
 
     def _read(self, *rows):
@@ -294,6 +296,26 @@ class TestReadCoverage:
             self._row("KL1", 1, True, latest_fetch=kickoff + timedelta(days=4), kickoff=kickoff),
         )
         assert result["KL1"]["FIXTURE_PLAYERS"][1] is True
+
+    def test_players_not_covered_while_a_late_fetch_for_goals_that_do_not_add_up_is_due(self):
+        kickoff = datetime.now(timezone.utc) - timedelta(days=8)
+        result = self._read(
+            self._row(
+                "APD", 1, True, latest_fetch=kickoff + timedelta(days=4), kickoff=kickoff,
+                latest_goals_add_up=False,
+            ),
+        )
+        assert result["APD"]["FIXTURE_PLAYERS"][1] is False
+
+    def test_players_covered_at_the_late_marks_when_the_goals_add_up(self):
+        kickoff = datetime.now(timezone.utc) - timedelta(days=8)
+        result = self._read(
+            self._row(
+                "APD", 1, True, latest_fetch=kickoff + timedelta(days=4), kickoff=kickoff,
+                latest_goals_add_up=True,
+            ),
+        )
+        assert result["APD"]["FIXTURE_PLAYERS"][1] is True
 
     def test_players_covered_before_the_delay_has_passed(self):
         kickoff = datetime.now(timezone.utc) - timedelta(days=1)
