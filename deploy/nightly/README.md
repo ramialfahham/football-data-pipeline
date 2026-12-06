@@ -465,7 +465,7 @@ It covers every package:
 
 - The five newest versions of each package are kept.
 - An image with a tag that starts with `pinned-` is kept.
-- Every other image older than 7 days is deleted.
+- Every other image older than 1 day is deleted.
 
 This command applies the file. It replaces all of the repository's policies with the ones in the file:
 

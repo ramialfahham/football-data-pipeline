@@ -1,5 +1,5 @@
 [
   {"name": "keep-latest-five-per-package", "action": {"type": "Keep"}, "mostRecentVersions": {"keepCount": 5}},
   {"name": "keep-images-a-job-pins", "action": {"type": "Keep"}, "condition": {"tagState": "tagged", "tagPrefixes": ["pinned-"]}},
-  {"name": "delete-older-images", "action": {"type": "Delete"}, "condition": {"tagState": "any", "olderThan": "7d"}}
+  {"name": "delete-older-images", "action": {"type": "Delete"}, "condition": {"tagState": "any", "olderThan": "1d"}}
 ]
