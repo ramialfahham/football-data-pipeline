@@ -87,6 +87,26 @@ latest_season as (
     qualify row_number() over (partition by league_code order by season_api_year desc) = 1
 ),
 
+-- The season the competition's page shows: its latest season with a fixture.
+latest_fixture_season as (
+    select
+        league_code,
+        max(season_api_year) as season_api_year
+    from import_fct_fixture
+    group by league_code
+),
+
+shown_season as (
+    select
+        seasons.league_code,
+        seasons.season_label
+    from import_dim_competition_season as seasons
+    inner join latest_fixture_season
+        on
+            seasons.league_code = latest_fixture_season.league_code
+            and seasons.season_api_year = latest_fixture_season.season_api_year
+),
+
 -- A blank display_group means "not browsable" and the seed uses it deliberately for the three
 -- friendly types (#54 note 3). Excluded here rather than given a heading. Today this removes
 -- ZERO rows -- no registry competition carries a friendly type -- but the rule is the seed's,
@@ -123,6 +143,7 @@ select
     browsable.league_logo_url as logo_url,
     next_fixture.next_kickoff_datetime,
     last_fixture.last_kickoff_datetime,
+    shown_season.season_label,
     current_round.current_round_label_i18n_key,
     current_round.current_round_number,
     current_round.current_round_letter,
@@ -148,3 +169,5 @@ left join current_round
     on browsable.league_code = current_round.league_code
 left join latest_season
     on browsable.league_code = latest_season.league_code
+left join shown_season
+    on browsable.league_code = shown_season.league_code

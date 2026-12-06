@@ -297,12 +297,10 @@ def test_shape_competition_payload_surfaces_the_served_header_facts():
     p = shape_competition_payload(
         "BL1", 2026,
         {"name": "Bundesliga", "slug": "bundesliga", "logo_url": "https://x/78.png",
-         "region_label_en": "Germany", "region_label_i18n_key": "regionGermany",
          "competition_type": "domestic_league", "entity_type": "club"},
         standings=[], deserved=[], summary=None,
     )
     assert p["crest"] == "https://x/78.png"
-    assert p["region_label_en"] == "Germany" and p["region_label_i18n_key"] == "regionGermany"
     assert p["competition_type"] == "domestic_league" and p["entity_type"] == "club"
 
 
@@ -337,7 +335,7 @@ def test_fetched_competition_payloads_take_the_label_of_their_own_season(monkeyp
 def test_shape_competition_payload_identity_absent_is_none():
     p = shape_competition_payload("XX", 2025, {"name": "X", "slug": "x"},
                                   standings=[], deserved=[], summary=None)
-    assert p["crest"] is None and p["region_label_en"] is None and p["entity_type"] is None
+    assert p["crest"] is None and p["entity_type"] is None
     assert p["season_label"] is None
 
 
@@ -531,18 +529,16 @@ def test_a_match_row_carries_the_served_unplayed_state():
     assert export_site_data._competition_fixture(row)["unplayed_state"] == "postponed"
 
 
-def test_the_competition_page_meta_selects_the_served_current_round():
-    for col in ("current_round_label_i18n_key", "current_round_number", "current_round_letter"):
-        assert col in export_site_data._COMPETITION_PAGE_META
-
-
-def test_shape_competition_payload_carries_the_served_current_round():
-    meta = {"name": "Veikkausliiga", "slug": "veikkausliiga",
-            "current_round_label_i18n_key": "roundVlChampionshipMatchday",
-            "current_round_number": 23, "current_round_letter": None}
-    p = shape_competition_payload("VL", 2026, meta, standings=[], deserved=[], summary=None)
-    assert p["current_round_label_i18n_key"] == "roundVlChampionshipMatchday"
-    assert p["current_round_number"] == 23 and p["current_round_letter"] is None
+def test_the_competition_index_row_carries_the_served_meta_line():
+    (row,) = shape_competition_index([{
+        "league_code": "VL", "region_label_en": "Finland", "region_label_i18n_key": None,
+        "season_label": "2026", "current_round_label_i18n_key": "roundVlChampionshipMatchday",
+        "current_round_number": 23, "current_round_letter": None,
+    }])
+    assert row["region_label_en"] == "Finland" and row["region_label_i18n_key"] is None
+    assert row["season_label"] == "2026"
+    assert row["current_round_label_i18n_key"] == "roundVlChampionshipMatchday"
+    assert row["current_round_number"] == 23 and row["current_round_letter"] is None
 
 
 def test_group_fixtures_by_round_is_empty_when_nothing_is_served():

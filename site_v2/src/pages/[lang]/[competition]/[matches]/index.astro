@@ -76,12 +76,12 @@ const crumbs = [
     <CompetitionHeader
       name={payload.name ?? competition.competition_name}
       crest={payload.crest ?? competition.logo_url}
-      regionLabelEn={payload.region_label_en ?? competition.region_label_en}
-      regionLabelI18nKey={payload.region_label_i18n_key ?? competition.region_label_i18n_key}
-      seasonLabel={payload.season_label ?? null}
-      roundKey={payload.current_round_label_i18n_key ?? null}
-      roundNumber={payload.current_round_number ?? null}
-      roundLetter={payload.current_round_letter ?? null}
+      regionLabelEn={competition.region_label_en}
+      regionLabelI18nKey={competition.region_label_i18n_key}
+      seasonLabel={competition.season_label}
+      roundKey={competition.current_round_label_i18n_key}
+      roundNumber={competition.current_round_number}
+      roundLetter={competition.current_round_letter}
       lang={lang}
     />
     <CompetitionTabs

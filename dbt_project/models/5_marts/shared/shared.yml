@@ -93,6 +93,11 @@ models:
         description: "Earliest upcoming fixture kickoff for this league_code. NULL when nothing is scheduled."
       - name: last_kickoff_datetime
         description: "Kickoff of this league_code's most recent finished match. NULL when none has finished."
+      - name: season_label
+        description: >
+          The label of the season the competition's page shows, its latest season with a fixture,
+          from dim_competition_season: "2026/27" for a split-year season, "2026" for a
+          calendar-year one. NULL when the competition has no fixture.
       - name: current_round_label_i18n_key
         description: "The copy key that names the round the competition's next matchday is in, the competition's own name for it (int_round_names). NULL when nothing is scheduled."
       - name: current_round_number
