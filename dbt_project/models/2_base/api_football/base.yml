@@ -828,6 +828,8 @@ models:
         description: "{{ doc('minute_off') }}"
       - name: minute_off_extra
         description: "{{ doc('minute_off_extra') }}"
+      - name: minutes
+        description: "The player's minutes in the match's regular time on a confirmed or researched sheet: from kick-off or the minute he came on to the minute he went off or was sent off, else to the end of the match's length (base_apif__fixtures_checked); a change in the first minute of a half (46, 91, 106) counts from the break, the minute before; at least 1 for a player who came on, 0 for a substitute not brought on. NULL on any other sheet and in a match with no substitution on its sheets."
       - name: lineup_order
         description: "{{ doc('lineup_order') }}"
       - name: lineup_state
@@ -971,7 +973,9 @@ models:
     description: >
       The rows of base_apif__fixture_players, with a player's goals withheld where he is the
       withheld scorer of a goal that counts in base_apif__fixture_events_checked, and his assists
-      where he is its withheld assister. Grain: (league_code, fixture_id, team_id, player_id).
+      where he is its withheld assister. A player's minutes are his base_apif__lineups minutes;
+      where the sheet gives none, or 0 while his line has some, his line's minutes, never more
+      than the match's length. Grain: (league_code, fixture_id, team_id, player_id).
 
       This is its own model because base_apif__lineups reads base_apif__fixture_players.
     config:
