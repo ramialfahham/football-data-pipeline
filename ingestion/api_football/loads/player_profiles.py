@@ -17,7 +17,7 @@ def load_player_profiles_global(
     universe: list[tuple[int, str]] | None,
 ) -> None:
     """`universe` is the run's shared `_query_universe()` result; it has no default so the shared
-    read cannot be silently dropped.
+    read cannot be silently dropped. The match line-up players are added to it here.
     """
     if os.getenv("API_FOOTBALL_SKIP_PLAYER_PROFILES", "").strip().lower() in ("1", "true", "yes"):
         ctx.errors.append(
@@ -25,7 +25,9 @@ def load_player_profiles_global(
         )
         return
     try:
-        by_league = players_needing(ctx.client, "PLAYER_PROFILES", universe=universe)
+        by_league = players_needing(
+            ctx.client, "PLAYER_PROFILES", universe=universe, include_lineup_players=True
+        )
     except Exception as e:
         ctx.errors.append(f"player_profiles universe: {e}")
         return

@@ -236,8 +236,9 @@ def _load_api_football(request):
             )
 
         # Phase 5: global per-player bio + career (profiles + teams) over the current universe
-        # (players rostered season >= MIN_SEASON, gathered from RAW_APIF_PLAYERS; already-ingested
-        # players skipped). Quota-guarded; the first run is the backfill, resumed on later runs.
+        # (players rostered season >= MIN_SEASON, gathered from RAW_APIF_PLAYERS, and for profiles
+        # also the match line-ups of those seasons; already-ingested players skipped).
+        # Quota-guarded; the first run is the backfill, resumed on later runs.
         #
         # Both loaders need the same universe and nothing writes RAW_APIF_PLAYERS between them,
         # so it is computed once. On failure `universe=None` makes each loader compute its own.
