@@ -807,7 +807,7 @@ models:
       - name: shirt_number
         description: "{{ doc('shirt_number__lineup') }}"
       - name: position_code
-        description: "The player's position as the line-ups give it (G, D, M or F); a position given in words maps to its letter, a winger by its row on the grid. NULL where they give none."
+        description: "The player's position as the line-ups give it (G, D, M or F); a position given in words maps to its letter, a winger and a starter given no position by the row on the grid. NULL where they give none."
         tests:
           - accepted_values:
               values: ["G", "D", "M", "F"]

@@ -279,8 +279,8 @@ every one.
 {% enddocs %}
 
 {% docs position_role %}
-A midfielder's role in the featured season: DM, CM or AM, that season's midfield_role in
-int_player_season__metrics. It comes from his matches that season or, without one, from his other
+A midfielder's role in the season his page position comes from: DM, CM or AM, that season's
+midfield_role in int_player_season__metrics. It comes from his matches that season or, without one, from his other
 seasons; a midfielder no match gives a role counts as CM. NULL for every other position.
 {% enddocs %}
 

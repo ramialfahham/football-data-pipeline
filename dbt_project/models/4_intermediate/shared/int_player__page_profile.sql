@@ -6,9 +6,11 @@
   club football falls back to the most recent season of any kind. Two competitions of the same kind
   in one year go to the one with the latest match. Both read the matches that count in the
   player's season (counts_in_player_season). position_group is the player's most frequent
-  position that season, then the one of his latest match, then the code. position_role is that
-  season's midfield_role for a midfielder. current_club_team_sk is the club of the player's latest club match;
-  featured_team_sk the club of the latest match in the featured season's club competitions.
+  position that season, then the one of his latest match, then the code; with no position in that
+  season, the same from the latest season that has one, by its latest match with a position.
+  position_role is the midfield_role of the season the position comes from, for a midfielder.
+  current_club_team_sk is the club of the player's latest club match; featured_team_sk the club
+  of the latest match in the featured season's club competitions.
 
   has_national_team_tab is true for a player in a nation's squad for a current competition: named on
   a team sheet or a stat line of one of its matches, or on the provider's squad list for it
@@ -58,24 +60,41 @@ featured as (
     ) = 1
 ),
 
+season_positions as (
+    select
+        player_sk,
+        season_sk,
+        position_code,
+        count(*) as matches_in_code,
+        max(kickoff_datetime) as last_match_in_code,
+        max(max(kickoff_datetime)) over (partition by player_sk, season_sk) as season_last_position_at
+    from legs
+    where position_code in ('G', 'D', 'M', 'F') and counts_in_player_season
+    group by player_sk, season_sk, position_code
+),
+
 featured_position as (
     select
-        l.player_sk,
-        l.season_sk as position_season_sk,
-        case l.position_code
+        sp.player_sk,
+        sp.season_sk as position_season_sk,
+        case sp.position_code
             when 'G' then 'GK'
             when 'D' then 'DEF'
             when 'M' then 'MID'
             when 'F' then 'ATT'
         end as position_group
-    from legs as l
+    from season_positions as sp
     inner join featured as fe
-        on l.player_sk = fe.player_sk and l.season_sk = fe.featured_season_sk
-    where l.position_code in ('G', 'D', 'M', 'F') and l.counts_in_player_season
-    group by l.player_sk, l.season_sk, l.position_code
+        on sp.player_sk = fe.player_sk
     qualify row_number() over (
-        partition by l.player_sk
-        order by count(*) desc, max(l.kickoff_datetime) desc, l.position_code asc
+        partition by sp.player_sk
+        order by
+            sp.season_sk = fe.featured_season_sk desc,
+            sp.season_last_position_at desc,
+            sp.season_sk asc,
+            sp.matches_in_code desc,
+            sp.last_match_in_code desc,
+            sp.position_code asc
     ) = 1
 ),
 

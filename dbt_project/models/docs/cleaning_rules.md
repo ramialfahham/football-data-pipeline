@@ -75,8 +75,8 @@ match stats are good enough.
 - Accurate passes are a count in every match. Where a match's values add up to more than its
   passes, the provider sent a percentage, and it is converted once.
 - Positions. A player's position in a match is G, D, M or F. A position given in words takes its
-  letter; a winger takes the letter of his row on the line-up grid (first row G, second D, last F,
-  the rows between M). Any other code is no position.
+  letter; a winger, or a starter sent without a position, takes the letter of his row on the line-up
+  grid (first row G, second D, last F, the rows between M). Any other code is no position.
 - Substitutions. A substitution event names the player who went off and, as its assist, the player
   who came on. Where the line-ups name the assist as a starter and the player as not one, the two
   are swapped.

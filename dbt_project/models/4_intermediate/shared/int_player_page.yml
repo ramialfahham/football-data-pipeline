@@ -198,7 +198,7 @@ models:
       - name: featured_entity_type
         description: "club, or national for a player with no club football."
       - name: position_group
-        description: "GK, DEF, MID or ATT: the player's most frequent position in the featured season, then the one of his latest match, then the code."
+        description: "GK, DEF, MID or ATT: the player's most frequent position in the featured season, then the one of his latest match, then the code; with no position in the featured season, the same from the latest season that has one."
         tests:
           - accepted_values:
               values: ["GK", "DEF", "MID", "ATT"]

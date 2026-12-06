@@ -1,11 +1,21 @@
 {#
   Every line-up row's midfield_role is the one its grid line gives, recomputed here from the
   formation's digits: a starter's own line, a substitute's the line of the starter whose slot he took,
-  followed back through every substitution. The common formations give the roles the rule was
+  followed back through every substitution. A starter the sheet names no position for is a
+  midfielder when his stats line says so, whatever letter his grid row gives him. The common formations give the roles the rule was
   measured with. Returns the rows that disagree.
 #}
 
-with came_on as (
+with sheet_starters_without_position as (
+    select distinct
+        fixture_id,
+        team_id,
+        player_id
+    from {{ ref('base_apif__lineup_sheets') }}
+    where is_starter and provider_position is null
+),
+
+came_on as (
     select
         fixture_sk,
         team_sk,
@@ -91,7 +101,11 @@ rows_with_lines as (
         s.slot_player_sk is not null
         and (
             l.position_code = 'M'
-            or (l.position_code is null and coalesce(l.is_starter, false) and ps.position_code = 'M')
+            or (
+                (l.position_code is null or sp.player_id is not null)
+                and coalesce(l.is_starter, false)
+                and ps.position_code = 'M'
+            )
         ) as is_midfield_slot,
         safe_cast(regexp_extract(o.grid_position, r'^(\d+)(?::|$)') as int64) - 1 as line,
         regexp_extract_all(l.team_formation, r'\d+') as digits,
@@ -103,6 +117,12 @@ rows_with_lines as (
         on s.fixture_sk = o.fixture_sk and s.team_sk = o.team_sk and s.slot_player_sk = o.player_sk
     left join {{ ref('fct_fixture_player_stats') }} as ps
         on l.fixture_sk = ps.fixture_sk and l.team_sk = ps.team_sk and l.player_sk = ps.player_sk
+    left join sheet_starters_without_position as sp
+        on
+            l.fixture_sk = sp.fixture_id
+            and l.team_sk = sp.team_id
+            and l.player_sk = sp.player_id
+            and l.lineup_state != 'researched'
 ),
 
 expected as (

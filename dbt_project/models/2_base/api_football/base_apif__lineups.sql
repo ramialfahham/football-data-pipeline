@@ -35,7 +35,8 @@ shirt_pairs as (
 ),
 
 -- Some sheets name the position in words (cut to ten letters): each maps to G, D, M or F, a winger
--- by its row on the grid against the formation. Any other code names no position.
+-- and a starter sent without a position by the row on the grid against the formation. Any other
+-- code names no position.
 positioned as (
     select
         * except (provider_position),
@@ -45,14 +46,15 @@ positioned as (
             when provider_position in ('left_back', 'right_back', 'central_de') then 'D'
             when provider_position = 'central_mi' then 'M'
             when provider_position = 'striker' then 'F'
-            when provider_position in ('left_winge', 'right_wing')
+            when provider_position in ('left_winge', 'right_wing') or (provider_position is null and is_starter)
                 then case safe_cast(split(grid_position, ':')[safe_offset(0)] as int64)
                     when 1 then 'G'
                     when 2 then 'D'
                     when array_length(split(formation, '-')) + 1 then 'F'
                     else if(safe_cast(split(grid_position, ':')[safe_offset(0)] as int64) is null, null, 'M')
                 end
-        end as position_code
+        end as position_code,
+        provider_position is null as sheet_names_no_position
     from parsed
 ),
 
@@ -227,6 +229,7 @@ lined as (
         provider_players.is_starter,
         provider_players.shirt_number,
         provider_players.position_code,
+        provider_players.sheet_names_no_position,
         provider_players.grid_position,
         provider_players.formation as team_formation,
         came_on.minute_on,
@@ -264,6 +267,7 @@ lined as (
         is_starter,
         shirt_number,
         position_code,
+        position_code is null as sheet_names_no_position,
         grid_position,
         team_formation,
         minute_on,
@@ -703,7 +707,7 @@ roled as (
             when
                 not coalesce(
                     slot_lines.position_code = 'M'
-                    or (slot_lines.position_code is null and slot_lines.is_starter and stat.position_code = 'M'),
+                    or (slot_lines.sheet_names_no_position and slot_lines.is_starter and stat.position_code = 'M'),
                     false
                 )
                 then null
