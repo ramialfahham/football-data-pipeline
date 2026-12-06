@@ -23,3 +23,22 @@ risks_checked:
 
 ## escalations
 (none)
+
+# Review — half-time changes and answer keys — 2026-12-06
+
+rounds: 1
+
+## analytics-engineer-reviewer
+VERDICT: FAIL
+findings:
+- [gap] stale-working: seeds/player_page_answer_key.csv:64 still named the leader's goals per 90 as 0.3595.
+risks_checked:
+- A change in the first minute of a half (46, 91, 106) moves only the substitution minutes; the sending-off minute and NULL handling are unchanged.
+- No other model or test computes minutes from the sheet's substitution minutes; the keeper spells compare raw minutes with raw event minutes.
+- Each changed seed value agrees with its working; medians and ranks follow from the listed values.
+
+## closed
+- stale-working: the working names 0.3593.
+
+## escalations
+(none)

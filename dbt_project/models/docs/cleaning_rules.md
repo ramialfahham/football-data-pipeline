@@ -16,7 +16,8 @@ match stats are good enough.
 - Minutes. A player's minutes count the regular time, 90, or 120 where the match went to extra
   time; stoppage time is not counted. They come from a confirmed or researched team sheet: from
   kick-off or the minute he came on to the minute he went off or was sent off, at least 1 for a
-  player who came on. Where the sheet gives him no minutes, or 0 while his line has some, his
+  player who came on; a change in the first minute of a half is made at the break, the minute
+  before. Where the sheet gives him no minutes, or 0 while his line has some, his
   line's minutes stand, never more than the match's length. A substitute with no minute on who
   scored or assisted played, and with no line his minutes stay blank.
 

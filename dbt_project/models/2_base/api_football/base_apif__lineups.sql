@@ -756,9 +756,10 @@ match_lengths as (
 
 -- A player's minutes count the regular time on a confirmed or researched sheet: from kick-off or the
 -- minute he came on to the minute he went off or was sent off, else to the end of the match's
--- regular length; a minute's added time is not counted. A match with no substitution on its sheets
--- lacks that input, so its minutes stay blank. A player who came on in the last minute played; his
--- appearance needs a minute.
+-- regular length; a minute's added time is not counted. A change in the first minute of a half (46,
+-- 91, 106) is made at the break, so it counts from the minute before. A match with no substitution
+-- on its sheets lacks that input, so its minutes stay blank. A player who came on in the last minute
+-- played; his appearance needs a minute.
 select
     lined.league_code,
     lined.fixture_id,
@@ -789,8 +790,12 @@ select
             then null
         when lined.is_starter or lined.minute_on is not null
             then greatest(
-                least(coalesce(lined.minute_off, 999), coalesce(o.minute_sent_off, 999), m.match_length_minutes)
-                - coalesce(lined.minute_on, 0),
+                least(
+                    coalesce(if(lined.minute_off in (46, 91, 106), lined.minute_off - 1, lined.minute_off), 999),
+                    coalesce(o.minute_sent_off, 999),
+                    m.match_length_minutes
+                )
+                - coalesce(if(lined.minute_on in (46, 91, 106), lined.minute_on - 1, lined.minute_on), 0),
                 1
             )
         else 0
