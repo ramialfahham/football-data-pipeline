@@ -11,7 +11,7 @@ match stats are good enough.
   comes from another fetch alone. Another fetch can give a player the goals, assists or cards of the
   match's events where the picked fetch does not. Then the events' count is his. Where the picked
   fetch leaves his minutes blank, another fetch's minutes can stand. A substitution must bring him
-  on that many minutes before the 90th, the minute of entry counted or not.
+  on that many minutes before the end of the match's length, the minute of entry counted or not.
 
 - Minutes. A player's minutes count the regular time, 90, or 120 where the match went to extra
   time; stoppage time is not counted. They come from a confirmed or researched team sheet: from

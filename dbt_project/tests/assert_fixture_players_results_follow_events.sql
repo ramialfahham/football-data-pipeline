@@ -2,9 +2,10 @@
   Where another fetch gives a player the goals, assists or cards of the match's events and the
   match's picked fetch does not, the events' count is his. Where the picked fetch leaves his minutes
   blank, another fetch's minutes are his when a substitution brought him on that many minutes before
-  the 90th, the minute of entry counted or not. Returns one row per player-match and result where
-  base_apif__fixture_players shows something else, unless the cleaning changed that result (a
-  stat_corrections entry).
+  the end of the match's length, the minute of entry counted or not. Returns one row per
+  player-match and result where base_apif__fixture_players shows something else, unless the
+  cleaning changed that result (a stat_corrections entry); the minutes are read from
+  base_apif__fixture_player_lines, as base_apif__fixture_players takes the team sheet's.
 #}
 {{ config(store_failures = true, severity = 'error') }}
 
@@ -158,7 +159,9 @@ minutes_settled as (
         f.player_id,
         array_agg(
             if(
-                not f.is_picked and f.minutes_played between 90 - s.minute_on and 91 - s.minute_on,
+                not f.is_picked
+                and f.minutes_played between l.match_length_minutes - s.minute_on
+                and l.match_length_minutes + 1 - s.minute_on,
                 f.minutes_played,
                 null
             ) ignore nulls order by f.raw_ingested_at desc limit 1
@@ -166,6 +169,8 @@ minutes_settled as (
     from per_fetch as f
     inner join minutes_on as s
         on f.fixture_id = s.fixture_id and f.player_id = s.player_id
+    left join {{ ref('base_apif__fixtures_checked') }} as l
+        on f.fixture_id = l.fixture_id
     group by f.league_code, f.fixture_id, f.player_id
     having logical_or(f.is_picked) and logical_and(not f.is_picked or f.minutes_played is null)
 )
@@ -178,7 +183,7 @@ select
     m.minutes as events_count,
     b.minutes as result_value
 from minutes_settled as m
-inner join {{ ref('base_apif__fixture_players') }} as b
+inner join {{ ref('base_apif__fixture_player_lines') }} as b
     on m.league_code = b.league_code and m.fixture_id = b.fixture_id and m.player_id = b.player_id
 where m.minutes is not null and b.minutes is distinct from m.minutes
 
