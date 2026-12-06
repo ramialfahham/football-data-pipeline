@@ -244,8 +244,9 @@ The warehouse is split by dbt **target** so non-prod builds cannot touch product
 - **`ci_mr<IID>_<SHA>`** — `data:build:mr` writes **one dataset set per merge request and target
   commit** (`ci_mr114_1a2b3c4d_marts`, … and bare `ci_mr114_1a2b3c4d`) and `--defer`s unchanged upstreams to
   prod, so a merge request validates its changes layered over prod without mutating it — and
-  without reading any other branch's tables. It also builds what it reads that main changed since
-  prod's last build (`scripts/stale_prod_nodes.py commit` and `reads`). It fails closed when prod
+  without reading any other branch's tables. It selects and defers against the commit prod was
+  built from (`scripts/stale_prod_nodes.py commit`), so it builds everything main and the merge
+  request changed since prod's last build, with their descendants. It fails closed when prod
   cannot be placed: after a manual GitLab `data:nightly` run, or after a re-run of
   `build:nightly-image` moved the commit tag off the digest fdp-nightly ran. Either way it passes
   again after the next fdp-nightly night that builds; for the second, re-run
