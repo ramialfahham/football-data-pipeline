@@ -20,7 +20,7 @@ SECOND_FETCH_DELAY = timedelta(days=3)
 # provider replaces it with the complete format for many matches only later.
 NEWER_FORMAT_REFETCH_DELAY = timedelta(days=14)
 
-# The provider adds player and team stats to some matches weeks after kickoff.
+# The provider adds player and team stats, and goal events, to some matches weeks after kickoff.
 LATE_FETCH_DELAYS = (timedelta(days=7), timedelta(days=30))
 
 # A mark passed longer ago than this is left to scripts/refetch_from_provider.py, whose guard the
@@ -82,7 +82,7 @@ def late_fetch_due(
     still_missing: bool,
     now: datetime,
 ) -> bool:
-    """True once per LATE_FETCH_DELAYS mark passed within LATE_FETCH_WINDOW, while stats are missing."""
+    """True once per LATE_FETCH_DELAYS mark passed within LATE_FETCH_WINDOW, while data is missing."""
     if not still_missing or latest_fetch is None or kickoff is None:
         return False
     return any(
@@ -126,7 +126,24 @@ def read_coverage(
                         UNNEST(JSON_QUERY_ARRAY(team_block, '$.players')) AS player,
                         UNNEST(JSON_QUERY_ARRAY(player, '$.statistics')) AS stats
                     WHERE JSON_VALUE(stats, '$.goals.conceded') IS NOT NULL
-                ) AS in_newer_format
+                ) AS in_newer_format,
+                -- Shoot-out kicks are labelled, or filed at a negative minute; an own goal's event
+                -- names the side it counts for.
+                (
+                    SELECT AS STRUCT
+                        COUNTIF(JSON_VALUE(event, '$.team.id') = JSON_VALUE(payload, '$.teams.home.id'))
+                            AS home,
+                        COUNTIF(JSON_VALUE(event, '$.team.id') = JSON_VALUE(payload, '$.teams.away.id'))
+                            AS away
+                    FROM UNNEST(JSON_QUERY_ARRAY(payload, '$.events')) AS event
+                    WHERE
+                        JSON_VALUE(event, '$.type') = 'Goal'
+                        AND JSON_VALUE(event, '$.detail') IN ('Normal Goal', 'Penalty', 'Own Goal')
+                        AND JSON_VALUE(event, '$.comments') IS DISTINCT FROM 'Penalty Shootout'
+                        AND COALESCE(SAFE_CAST(JSON_VALUE(event, '$.time.elapsed') AS INT64), 0) >= 0
+                ) AS goal_events,
+                SAFE_CAST(JSON_VALUE(payload, '$.goals.home') AS INT64) AS goals_home,
+                SAFE_CAST(JSON_VALUE(payload, '$.goals.away') AS INT64) AS goals_away
             FROM `{table_id}`
             WHERE JSON_VALUE(payload, '$.fixture.id') IS NOT NULL
         )
@@ -139,7 +156,12 @@ def read_coverage(
             MAX(ingested_at) AS latest_fetch,
             MAX(kickoff) AS kickoff,
             ARRAY_AGG(in_newer_format ORDER BY ingested_at DESC LIMIT 1)[OFFSET(0)]
-                AS latest_in_newer_format
+                AS latest_in_newer_format,
+            ARRAY_AGG(
+                goal_events.home IS NOT DISTINCT FROM goals_home
+                AND goal_events.away IS NOT DISTINCT FROM goals_away
+                ORDER BY ingested_at DESC LIMIT 1
+            )[OFFSET(0)] AS latest_goals_add_up
         FROM fetches
         GROUP BY league_code, fixture_id
     """
@@ -153,7 +175,7 @@ def read_coverage(
         has_stats = bool(row.has_statistics)
         for endpoint, requires_nonempty in ENDPOINT_REQUIRES_NONEMPTY.items():
             covered[lc][endpoint][fid] = has_stats if requires_nonempty else True
-        still_missing = not has_stats or not bool(row.has_players)
+        still_missing = not has_stats or not bool(row.has_players) or not bool(row.latest_goals_add_up)
         if (
             second_fetch_due(row.latest_fetch, row.kickoff, now)
             or newer_format_refetch_due(
