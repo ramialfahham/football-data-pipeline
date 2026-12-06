@@ -232,7 +232,7 @@ def test_the_mr_data_gate_is_its_lineage_build_alone() -> None:
     assert "--exclude-resource-type" not in build and "--resource-type" not in build, (
         f"data:build:mr's `dbt build` filters by resource type, which can drop the tests. Line: {build}"
     )
-    for flag in ("--defer", "--favor-state", "--state /tmp/prod-state"):
+    for flag in ("--defer", "--favor-state", "--state /tmp/main-state"):
         assert flag in build, (
             f"data:build:mr's `dbt build` line lost `{flag}`. A model being built must take its "
             "upstreams from prod rather than from a superseded table (an earlier pipeline of THIS "
@@ -241,7 +241,7 @@ def test_the_mr_data_gate_is_its_lineage_build_alone() -> None:
         )
 
 
-STALE_STEP = "STALE_PROD_MODELS=$(python scripts/stale_prod_nodes.py /tmp/main-state/manifest.json) || exit 1"
+STALE_STEP = "STALE_PROD_MODELS=$(python scripts/stale_prod_nodes.py /tmp/prod-state/manifest.json) || exit 1"
 
 
 def test_the_mr_data_build_rebuilds_the_prod_models_a_prod_build_left_stale() -> None:
@@ -377,10 +377,10 @@ def test_the_mr_build_rebuilds_every_changed_seed() -> None:
 
     diff_at, seeds_at, build_at = only("SEED_DIFF="), only("CHANGED_SEEDS="), lines.index(build)
     diff, seeds = lines[diff_at], lines[seeds_at]
-    for part in ("git diff", "${PROD_SHA:?}", "dbt_project/seeds/", "|| exit 1"):
+    for part in ("git diff", "${MR_TARGET_SHA:?}", "dbt_project/seeds/", "|| exit 1"):
         assert part in diff, (
-            f"the SEED_DIFF line lost `{part}`: it must list the seeds changed since the commit prod "
-            f"was built from and stop the job when that fails. Line: {diff}"
+            f"the SEED_DIFF line lost `{part}`: it must list the seeds changed since the target commit "
+            f"and stop the job when that fails. Line: {diff}"
         )
     # A pipe after `git diff` would report the last command's status and hide the failure.
     assert diff.replace("|| exit 1", "").count("|") == 0, (
@@ -417,7 +417,8 @@ def test_the_mr_build_checks_the_projection_of_what_it_built() -> None:
     check = ('cd "$CI_PROJECT_DIR" && python scripts/check_yml_vs_projection.py '
              "--catalog dbt_project/target/catalog-prod/catalog.json "
              "--selected /tmp/mr-selected-models.txt "
-             "--selected-catalog dbt_project/target/catalog-mr/catalog.json")
+             "--selected-catalog dbt_project/target/catalog-mr/catalog.json "
+             "--behind /tmp/prod-behind.txt")
     build_at = next(i for i, ln in enumerate(lines) if ln.startswith("dbt build "))
     selected = [ln for ln in lines if ln.endswith("> /tmp/mr-selected-models.txt")]
     assert len(selected) == 1 and selected[0].startswith("dbt -q ls "), selected
@@ -425,15 +426,15 @@ def test_the_mr_build_checks_the_projection_of_what_it_built() -> None:
         "the models judged must be the ones the build selected: the `dbt ls` and the `dbt build` "
         f"select differently.\n  ls:    {selected[0]}\n  build: {lines[build_at]}"
     )
-    assert "--resource-type model" in selected[0] and "--state /tmp/prod-state" in selected[0]
+    assert "--resource-type model" in selected[0] and "--state /tmp/main-state" in selected[0]
     docs_at = [lines.index(d) for d in docs]
     assert build_at < lines.index(selected[0]) < docs_at[0] < docs_at[1] < lines.index(check), (
         "the selection list and both catalogues follow the build, and the check follows them"
     )
 
 
-def test_the_mr_build_selects_and_defers_against_the_state_prod_was_built_from() -> None:
-    """Prod is built only at night, so every node changed since prod's commit is built here."""
+def test_the_mr_build_selects_its_own_change_and_the_behind_main_nodes_it_reads() -> None:
+    """Prod is built only at night; of the nodes changed since prod's commit, those this build reads are built here."""
     lines = [" ".join(line.split()) for line in _script_lines_by_job(_ci_config())["data:build:mr"]]
 
     def at(text: str) -> int:
@@ -441,20 +442,24 @@ def test_the_mr_build_selects_and_defers_against_the_state_prod_was_built_from()
         assert len(found) == 1, f"expected one data:build:mr line with {text!r}, saw {len(found)}"
         return found[0]
 
-    stale = at("STALE_PROD_MODELS=$(python scripts/stale_prod_nodes.py /tmp/main-state/manifest.json)")
+    stale = at("STALE_PROD_MODELS=$(python scripts/stale_prod_nodes.py /tmp/prod-state/manifest.json)")
     commit = at('python scripts/stale_prod_nodes.py commit /tmp/main-state/manifest.json "$MR_TARGET_SHA"')
     split = at("set -- $PROD_BUILT")
     settings = at('git diff --quiet "$PROD_SHA" "$MR_TARGET_SHA"')
     src = at('git worktree add --detach /tmp/prod-src "$PROD_SHA"')
     parse = at("dbt parse --target prod --target-path /tmp/prod-state")
-    seeds = at("SEED_DIFF=")
+    seeds = at("BEHIND_SEED_DIFF=")
+    behind = at("> /tmp/prod-behind.txt")
+    reads = at("python scripts/stale_prod_nodes.py reads")
     build = next(i for i, ln in enumerate(lines) if ln.startswith("dbt build "))
-    assert stale < commit < split < settings < src < parse < seeds < build, (
-        "the build must name prod's commit, parse it and list the seeds changed since, all before "
-        "the dbt build"
+    assert commit < split < settings < src < parse < stale < seeds < behind < reads < build, (
+        "the build must name prod's commit, parse it, list the nodes behind main and those it reads, "
+        "all before the dbt build"
     )
-    assert _selection(lines[build]) == "state:modified+ $CHANGED_SEEDS $STALE_PROD_MODELS $NOT_BUILT_BY_PROD"
-    assert "--state /tmp/prod-state" in lines[build]
+    assert "$NOT_BUILT_BY_PROD" in lines[behind] and "--state /tmp/prod-state" in lines[behind]
+    assert _selection(lines[build]) == "state:modified+ $CHANGED_SEEDS $STALE_PROD_MODELS $PROD_BEHIND_READ"
+    assert "--state /tmp/main-state" in lines[build]
+    assert lines[reads].endswith("|| exit 1"), "an unresolved name must stop the job"
     assert lines[commit].endswith("|| exit 1"), (
         "an unresolved prod build must stop the job, not leave an empty selection"
     )

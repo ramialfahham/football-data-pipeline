@@ -738,9 +738,10 @@ build:site-v2:
   timeout: 2h
 
 # MR builds: only what the MR changed + downstream children + tests
-# (dbt state:modified+), diffed against the commit prod was built from
-# ($PROD_SHA; Option 2 — no stored state, no BigQuery scan;
-# CPO-approved 2026-06-25). Unchanged upstreams are NOT rebuilt.
+# (dbt state:modified+), diffed against the target commit the merged-result step merged in
+# ($MR_TARGET_SHA; Option 2 — no stored state, no BigQuery scan;
+# CPO-approved 2026-06-25), plus the models main changed since prod's commit that this build reads.
+# Unchanged upstreams are NOT rebuilt.
 # ⚠ CORRECTED 2026-08-27 (#92). This used to read "their ref()s resolve to the tables
 # already in the shared datasets, so no --defer is needed for them." Both halves are now
 # false: there are no shared datasets, and `--defer` is the ONLY reason an unchanged
@@ -816,8 +817,8 @@ data:build:mr:
     # `SELECT DISTINCT league_code FROM RAW_APIF_FIXTURES_NEXT` per MR is gone with it.
     #
     # Compile the target commit the merged-result step merged in ($MR_TARGET_SHA) into a
-    # state dir (manifest only, no model execution), PROD target, so the two steps after it can
-    # name prod's table models.
+    # state dir (manifest only, no model execution), PROD target: the next two steps name prod's
+    # table models from it, and the build selects this merge request's own change against it.
     # The runner keeps the PROJECT directory between jobs but gives each job a fresh
     # /tmp, so the registration written into .git/worktrees/ outlives the directory it
     # points at and the next `add` dies with "missing but already registered worktree"
@@ -827,33 +828,55 @@ data:build:mr:
     - git worktree prune
     - git worktree add --detach /tmp/main-src "$MR_TARGET_SHA"
     - (cd /tmp/main-src/dbt_project && dbt deps && dbt compile --target prod --target-path /tmp/main-state)
-    # A prod model older than one of its parent tables was skipped or interrupted by a prod build.
-    # It is built here with its descendants, so a deferred read never meets a stale prod table.
-    - STALE_PROD_MODELS=$(python scripts/stale_prod_nodes.py /tmp/main-state/manifest.json) || exit 1
     # Only the nightly builds prod, so prod can be older than main. Name the commit prod was built
     # from and the table models that run did not build.
     - PROD_BUILT=$(python scripts/stale_prod_nodes.py commit /tmp/main-state/manifest.json "$MR_TARGET_SHA") || exit 1
     - set -- $PROD_BUILT && PROD_SHA=$1 && shift && NOT_BUILT_BY_PROD="$*"
-    # dbt's state comparison does not see a vars or packages change, so the models behind main
-    # cannot be listed until a nightly builds that change.
+    # dbt's state comparison does not see a vars, packages or relation-naming macro change, so the
+    # models behind main cannot be listed, nor deferred refs named, until a nightly builds that change.
     - >-
       git diff --quiet "$PROD_SHA" "$MR_TARGET_SHA" -- dbt_project/dbt_project.yml dbt_project/packages.yml
+      'dbt_project/macros/generate_*_name.sql'
       || { echo "dbt settings changed since prod's last build; re-run after the next building nightly"; exit 1; }
     - git worktree add --detach /tmp/prod-src "$PROD_SHA"
     - (cd /tmp/prod-src/dbt_project && dbt deps && dbt parse --target prod --target-path /tmp/prod-state)
-    # dbt cannot tell whether a seed over 1 MB changed, so each seed changed since prod's commit is also selected by path.
-    - SEED_DIFF=$(git diff --name-only "${PROD_SHA:?}" HEAD -- 'dbt_project/seeds/*.csv') || exit 1
+    # A prod model older than one of its parent tables was skipped or interrupted by a prod build.
+    # It is built here with its descendants, so a deferred read never meets a stale prod table.
+    # Judged on the graph prod was built from: a parent main added since is no sign of a cut-short build.
+    - STALE_PROD_MODELS=$(python scripts/stale_prod_nodes.py /tmp/prod-state/manifest.json) || exit 1
+    # dbt cannot tell whether a seed over 1 MB changed, so each changed seed is also selected by path:
+    # this merge request's own against the target commit, main's against prod's commit.
+    - SEED_DIFF=$(git diff --name-only "${MR_TARGET_SHA:?}" HEAD -- 'dbt_project/seeds/*.csv') || exit 1
     - CHANGED_SEEDS=$(for f in $SEED_DIFF; do printf 'path:%s+ ' "${f#dbt_project/}"; done)
+    - BEHIND_SEED_DIFF=$(git diff --name-only "${PROD_SHA:?}" "$MR_TARGET_SHA" -- 'dbt_project/seeds/*.csv') || exit 1
+    - BEHIND_SEEDS=$(for f in $BEHIND_SEED_DIFF; do printf 'path:%s+ ' "${f#dbt_project/}"; done)
     - cd dbt_project
-    # Writes this merge request's OWN ci_mr<IID>_<SHA>* datasets (see .dbt_profile). Selects and
-    # defers against the same state, the manifest of the commit prod was built from: state:modified+
-    # is everything the merged result changes over prod, main's merges since prod's build and this
-    # merge request's own, with their descendants; --defer --favor-state resolves every other node
-    # to prod. An empty selection is a no-op success.
+    # This merge request's own change: every node the build selects over the target commit, tests
+    # included, since a changed test can read a model the merge request does not change.
     - >-
-      dbt build --select state:modified+ $CHANGED_SEEDS $STALE_PROD_MODELS $NOT_BUILT_BY_PROD
+      dbt -q ls --select state:modified+ $CHANGED_SEEDS $STALE_PROD_MODELS --exclude tag:freshness_check
+      --resource-type model --resource-type seed --resource-type snapshot --resource-type test
+      --output json --output-keys unique_id
+      --state /tmp/main-state --target "$DBT_CI_TARGET" > /tmp/mr-build.txt
+    # Behind main: what the merged result changes over prod's commit, with descendants, and the
+    # table models prod's build did not build. Prod holds an older version of each.
+    - >-
+      dbt -q ls --select state:modified+ $BEHIND_SEEDS $NOT_BUILT_BY_PROD
+      --resource-type model --resource-type seed --output name
+      --state /tmp/prod-state --target "$DBT_CI_TARGET" > /tmp/prod-behind.txt
+    # Of those, the ones this build or its tests read, repeated over what rebuilding them adds. The
+    # job log prints both lists.
+    - >-
+      PROD_BEHIND_READ=$(cd "$CI_PROJECT_DIR" && python scripts/stale_prod_nodes.py reads
+      dbt_project/target/manifest.json /tmp/mr-build.txt /tmp/prod-behind.txt) || exit 1
+    # Writes this merge request's OWN ci_mr<IID>_<SHA>* datasets (see .dbt_profile). Selects and
+    # defers against the target commit's manifest: --defer --favor-state resolves every other node
+    # to prod. A node behind main that nothing here reads stays at prod's version. An empty
+    # selection is a no-op success.
+    - >-
+      dbt build --select state:modified+ $CHANGED_SEEDS $STALE_PROD_MODELS $PROD_BEHIND_READ
       --exclude tag:freshness_check
-      --defer --favor-state --state /tmp/prod-state --target "$DBT_CI_TARGET"
+      --defer --favor-state --state /tmp/main-state --target "$DBT_CI_TARGET"
     # A merge request is tested by the tests inside this build, those on the nodes it changes and
     # their descendants; the full test suite runs in the nightly.
     # Every column a model yml lists exists in the model's projection, judged for the models this
@@ -861,10 +884,10 @@ data:build:mr:
     # proves every model on disk exists somewhere. Each catalogue is a billed INFORMATION_SCHEMA
     # query over table metadata; neither compiles. The nightly judges every model. The rule is engineering_standards.md section 3.5.
     - >-
-      dbt -q ls --select state:modified+ $CHANGED_SEEDS $STALE_PROD_MODELS $NOT_BUILT_BY_PROD
+      dbt -q ls --select state:modified+ $CHANGED_SEEDS $STALE_PROD_MODELS $PROD_BEHIND_READ
       --exclude tag:freshness_check
       --resource-type model --output name
-      --state /tmp/prod-state --target "$DBT_CI_TARGET" > /tmp/mr-selected-models.txt
+      --state /tmp/main-state --target "$DBT_CI_TARGET" > /tmp/mr-selected-models.txt
     - dbt docs generate --no-compile --target prod --target-path target/catalog-prod
     - dbt docs generate --no-compile --target "$DBT_CI_TARGET" --target-path target/catalog-mr
     - >-
@@ -872,6 +895,7 @@ data:build:mr:
       --catalog dbt_project/target/catalog-prod/catalog.json
       --selected /tmp/mr-selected-models.txt
       --selected-catalog dbt_project/target/catalog-mr/catalog.json
+      --behind /tmp/prod-behind.txt
   # The prod catalogue is what scripts/declare_missing_columns.py reads.
   artifacts:
     when: always

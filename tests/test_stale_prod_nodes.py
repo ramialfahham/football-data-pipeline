@@ -340,3 +340,89 @@ def test_git_ancestry_is_read_from_the_exit_code(tmp_path, monkeypatch):
 def test_a_malformed_call_prints_the_usage(argv, capsys):
     assert pbn.main(argv) == 2
     assert "commit <manifest> <target-sha>" in capsys.readouterr().err
+
+
+
+
+def _graph_manifest(edges: dict[str, list[str]], kinds: dict[str, str] | None = None) -> dict:
+    kinds = kinds or {}
+    uid = {n: f"{kinds.get(n, 'model')}.p.{n}" for n in edges}
+    return {
+        "nodes": {uid[n]: {"name": n, "resource_type": kinds.get(n, "model")} for n in edges},
+        "parent_map": {uid[n]: [uid[p] for p in parents] for n, parents in edges.items()},
+    }
+
+
+# seed_s -> a -> b -> c (the merge request's model); x -> d, a child of c; y stands alone.
+GRAPH = {"seed_s": [], "a": ["seed_s"], "b": ["a"], "c": ["b"], "x": [], "d": ["c", "x"], "y": []}
+
+
+def test_a_build_reads_every_behind_ancestor_and_the_path_to_it():
+    manifest = _graph_manifest(GRAPH, {"seed_s": "seed"})
+    behind = {"a", "b", "c", "d", "x", "y", "seed_s"}
+    assert pbn.reads(manifest, built={"c", "d"}, behind=behind) == ["a", "b", "seed_s", "x"]
+
+
+def test_a_test_on_the_build_and_a_rebuilt_descendant_read_their_behind_parents_too():
+    # c is built; test t reads c and z; b is behind and rebuilt, so its child e is built and reads w.
+    edges = {"z": [], "w": [], "b": [], "c": ["b"], "e": ["b", "w"], "t": ["c", "z"]}
+    manifest = _graph_manifest(edges, {"t": "test"})
+    assert pbn.reads(manifest, built={"c"}, behind={"b", "z", "w"}) == ["b", "w", "z"]
+
+
+def test_a_build_that_reads_nothing_behind_adds_nothing():
+    assert pbn.reads(_graph_manifest(GRAPH), built={"c", "d"}, behind={"y"}) == []
+    assert pbn.reads(_graph_manifest(GRAPH), built=set(), behind={"a"}) == []
+
+
+def test_two_nodes_with_one_name_are_unresolved():
+    manifest = _graph_manifest({"a": [], "b": ["a"]})
+    manifest["nodes"]["seed.p.a"] = {"name": "a", "resource_type": "seed"}
+    with pytest.raises(pbn.Unresolved, match="two nodes are named 'a'"):
+        pbn.reads(manifest, built={"b"}, behind={"a"})
+
+
+@pytest.mark.parametrize("argv", [["x", "reads"], ["x", "reads", "m", "built"]])
+def test_a_malformed_reads_call_prints_the_usage(argv, capsys):
+    assert pbn.main(argv) == 2
+    assert "reads <manifest> <built> <behind>" in capsys.readouterr().err
+
+
+def test_a_name_the_manifest_lacks_is_unresolved():
+    with pytest.raises(pbn.Unresolved):
+        pbn.reads(_graph_manifest(GRAPH), built={"c"}, behind={"gone"})
+
+
+def test_the_reads_command_prints_one_line_that_selects_each_node_with_its_descendants(tmp_path, capsys):
+    (tmp_path / "m.json").write_text(json.dumps(_graph_manifest(GRAPH)), encoding="utf-8")
+    (tmp_path / "built.txt").write_text("c\nd\n", encoding="utf-8")
+    (tmp_path / "behind.txt").write_text("a\ny\n", encoding="utf-8")
+    argv = ["x", "reads", str(tmp_path / "m.json"), str(tmp_path / "built.txt"), str(tmp_path / "behind.txt")]
+    assert pbn.main(argv) == 0
+    assert capsys.readouterr().out == "a+\n"
+
+
+def test_an_unresolved_reads_command_fails_the_job(tmp_path):
+    (tmp_path / "m.json").write_text(json.dumps(_graph_manifest(GRAPH)), encoding="utf-8")
+    (tmp_path / "built.txt").write_text("c\n", encoding="utf-8")
+    (tmp_path / "behind.txt").write_text("gone\n", encoding="utf-8")
+    argv = ["x", "reads", str(tmp_path / "m.json"), str(tmp_path / "built.txt"), str(tmp_path / "behind.txt")]
+    assert pbn.main(argv) == 1
+
+
+def test_a_test_the_build_selects_reads_its_behind_parent_though_no_parent_is_built():
+    # The merge request changes only test t on f; f is behind main, so it is rebuilt with its child g.
+    edges = {"f": [], "g": ["f"], "t": ["f"]}
+    manifest = _graph_manifest(edges, {"t": "test"})
+    assert pbn.reads(manifest, built={"test.p.t"}, behind={"f", "g"}) == ["f"]
+    assert pbn.reads(manifest, built=set(), behind={"f", "g"}) == []
+
+
+def test_the_built_file_takes_dbt_ls_json_lines(tmp_path, capsys):
+    edges = {"f": [], "t": ["f"]}
+    (tmp_path / "m.json").write_text(json.dumps(_graph_manifest(edges, {"t": "test"})), encoding="utf-8")
+    (tmp_path / "built.txt").write_text('{"unique_id": "test.p.t"}\n', encoding="utf-8")
+    (tmp_path / "behind.txt").write_text("f\n", encoding="utf-8")
+    argv = ["x", "reads", str(tmp_path / "m.json"), str(tmp_path / "built.txt"), str(tmp_path / "behind.txt")]
+    assert pbn.main(argv) == 0
+    assert capsys.readouterr().out == "f+\n"

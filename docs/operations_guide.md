@@ -244,18 +244,21 @@ The warehouse is split by dbt **target** so non-prod builds cannot touch product
 - **`ci_mr<IID>_<SHA>`** — `data:build:mr` writes **one dataset set per merge request and target
   commit** (`ci_mr114_1a2b3c4d_marts`, … and bare `ci_mr114_1a2b3c4d`) and `--defer`s unchanged upstreams to
   prod, so a merge request validates its changes layered over prod without mutating it — and
-  without reading any other branch's tables. It selects and defers against the commit prod was
-  built from (`scripts/stale_prod_nodes.py commit`), so it builds everything main and the merge
-  request changed since prod's last build, with their descendants. It fails closed when prod
+  without reading any other branch's tables. It selects and defers against the target commit, so
+  it builds what the merge request changes, with its descendants. Of the nodes main changed since
+  the commit prod was built from (`scripts/stale_prod_nodes.py commit`), it also builds those the
+  build or its tests read, with their descendants (`scripts/stale_prod_nodes.py reads`); the job
+  log prints both lists. It fails closed when prod
   cannot be placed: after a manual GitLab `data:nightly` run, or after a re-run of
   `build:nightly-image` moved the commit tag off the digest fdp-nightly ran. Either way it passes
   again after the next fdp-nightly night that builds; for the second, re-run
   `deploy:nightly-image` first so the job runs the tagged digest. Until the first fdp-nightly
   night that builds, prod's last write came from the removed main build. So the first merge
-  requests fail the same way until that night. When `dbt_project/dbt_project.yml` or
-  `dbt_project/packages.yml` changed on main since prod's build, it stops with "dbt settings
-  changed since prod's last build; re-run after the next building nightly". dbt's state
-  comparison does not see a vars or packages change.
+  requests fail the same way until that night. When `dbt_project/dbt_project.yml`,
+  `dbt_project/packages.yml` or a `dbt_project/macros/generate_*_name.sql` macro changed on main
+  since prod's build, it stops with "dbt settings changed since prod's last build; re-run after
+  the next building nightly". dbt's state comparison does not see a vars, packages or
+  relation-naming change.
   ⚠ **There is no shared `ci` target**: with one, a merge request that rebuilt nothing would read
   tables another branch had built. Details and the
   full table: [`dbt_project/docs/layering.md`](../dbt_project/docs/layering.md).

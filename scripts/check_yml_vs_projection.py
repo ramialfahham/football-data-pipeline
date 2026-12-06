@@ -20,7 +20,8 @@ against it would find every model "missing" its columns, or worse, find nothing.
   * `data:build:mr` judges only the models its own build selected (`--selected`, from `dbt ls`),
     from the catalogue of its own datasets (`--selected-catalog`), so neither a prod model older
     than main's code nor a table an earlier push left behind is judged. Prod's catalogue there
-    serves the guard alone, with the selected models counted as present, since one may be new.
+    serves the guard alone, with the models main changed since prod's build (`--behind`) counted
+    as present, since main may have added one that no catalogue holds yet.
 
 A `parent.field` entry (a struct field, `recent_meetings.goals_for`) is matched by its full
 path: dbt-bigquery's catalogue reads `INFORMATION_SCHEMA.COLUMN_FIELD_PATHS`, so it holds the
@@ -36,7 +37,7 @@ Fails CLOSED.
 
     python scripts/check_yml_vs_projection.py --catalog dbt_project/target/catalog.json
     python scripts/check_yml_vs_projection.py --catalog <prod> --selected <models.txt>
-        --selected-catalog <mr>
+        --selected-catalog <mr> --behind <behind.txt>
 """
 from __future__ import annotations
 
@@ -136,11 +137,12 @@ def check(
     catalog_path: pathlib.Path,
     selected: set[str] | None = None,
     selected_catalog_path: pathlib.Path | None = None,
+    behind: frozenset[str] | set[str] = frozenset(),
 ) -> tuple[list[str], dict[str, int]]:
     """(findings, census); every guard that can refuse the run raises Abort here.
 
     With `selected`, only those models are judged, from `selected_catalog_path`; `catalog_path`
-    then serves the presence guard alone.
+    and `behind` then serve the presence guard alone.
     """
     models = models_on_disk()
     if len(models) < MIN_MODELS:
@@ -166,7 +168,7 @@ def check(
                 f"catalogue of what this run built: {', '.join(unbuilt[:5])}"
             )
         judged = selected
-        present = catalog.keys() | selected
+        present = catalog.keys() | selected | behind
         catalog = {**catalog, **{name: built[name] for name in selected}}
     else:
         present = catalog.keys()
@@ -216,12 +218,14 @@ def main(
     catalog_path: pathlib.Path,
     selected_path: pathlib.Path | None = None,
     selected_catalog_path: pathlib.Path | None = None,
+    behind_path: pathlib.Path | None = None,
 ) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
     try:
         selected = model_names(selected_path) if selected_path else None
-        findings, census = check(catalog_path, selected, selected_catalog_path)
+        behind = model_names(behind_path) if behind_path else frozenset()
+        findings, census = check(catalog_path, selected, selected_catalog_path, behind)
     except Abort as exc:
         print(f"ABORT: {exc}")
         return 1
@@ -251,10 +255,12 @@ def _cli(argv: list[str] | None = None) -> int:
                         help="the models this run built, one per line; only these are judged.")
     parser.add_argument("--selected-catalog", type=pathlib.Path,
                         help="dbt catalog.json of the datasets this run built into.")
+    parser.add_argument("--behind", type=pathlib.Path,
+                        help="models main changed since prod's build, one per line; present though uncatalogued.")
     args = parser.parse_args(argv)
-    if (args.selected is None) != (args.selected_catalog is None):
-        parser.error("--selected and --selected-catalog go together")
-    return main(args.catalog, args.selected, args.selected_catalog)
+    if (args.selected is None) != (args.selected_catalog is None) or (args.behind and not args.selected):
+        parser.error("--selected and --selected-catalog go together, and --behind needs them")
+    return main(args.catalog, args.selected, args.selected_catalog, args.behind)
 
 
 if __name__ == "__main__":
