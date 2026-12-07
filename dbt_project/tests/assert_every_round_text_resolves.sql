@@ -1,8 +1,8 @@
 -- Every round of a competition's latest season has a name: a round_names copy key, and the number
 -- or group letter that name shows. A round without one shows no name on a page, never the
--- provider's English, so this warns rather than skipping the marts downstream; the stored rows
--- name each round a round_names row is missing for.
-{{ config(store_failures = true, severity = 'warn') }}
+-- provider's English. A missing round_names row is our own configuration, so the build fails until
+-- the row is added; the stored rows name each round a round_names row is missing for.
+{{ config(store_failures = true, severity = 'error') }}
 select
     league_code,
     season_api_year,

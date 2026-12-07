@@ -30,16 +30,16 @@ AFCON,,280,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday
 AFCON,,290,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds,true,https://www.cafonline.com/media/2c0jm3gj/afcon-regulations.pdf
 AFCON,,300,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds,true,https://www.cafonline.com/media/2c0jm3gj/afcon-regulations.pdf
 AFCON,,310,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds,true,https://www.cafonline.com/media/2c0jm3gj/afcon-regulations.pdf
-APD,,320,^1st phase - 8th finals$,,,,,knockout,Apertura play-offs,false,https://assets1.afa.com.ar/6616.pdf
-APD,,330,^1st phase - (\d+)$,,,,,table,Copa de la Liga group stage,,
+APD,,320,^1st phase - 8th finals$,roundOf16,Round of 16,,,knockout,Apertura play-offs,false,https://assets1.afa.com.ar/6616.pdf
+APD,,330,^1st phase - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Copa de la Liga group stage,,
 APD,2025,340,^1st phase - (\d+)$,,,,,table,Apertura,,
-APD,,350,^1st phase - final$,,,,,final,Copa de la Liga play-offs,true,https://assets1.afa.com.ar/6616.pdf
+APD,,350,^1st phase - final$,roundFinal,Final,,,final,Copa de la Liga play-offs,true,https://assets1.afa.com.ar/6616.pdf
 APD,2025,360,^1st phase - final$,,,,,final,Apertura play-offs,true,https://assets1.afa.com.ar/6616.pdf
-APD,,370,^1st phase - quarter-finals$,,,,,knockout,Copa de la Liga play-offs,false,https://assets1.afa.com.ar/6616.pdf
+APD,,370,^1st phase - quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Copa de la Liga play-offs,false,https://assets1.afa.com.ar/6616.pdf
 APD,2025,380,^1st phase - quarter-finals$,,,,,knockout,Apertura play-offs,false,https://assets1.afa.com.ar/6616.pdf
-APD,,390,^1st phase - semi-finals$,,,,,knockout,Copa de la Liga play-offs,false,https://assets1.afa.com.ar/6616.pdf
+APD,,390,^1st phase - semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Copa de la Liga play-offs,false,https://assets1.afa.com.ar/6616.pdf
 APD,2025,400,^1st phase - semi-finals$,,,,,knockout,Apertura play-offs,false,https://assets1.afa.com.ar/6616.pdf
-APD,,410,^2nd phase - (\d+)$,,,,,table,Regular season,,
+APD,,410,^2nd phase - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season,,
 APD,2025,420,^2nd phase - (\d+)$,,,,,table,Clausura,,
 APD,,430,^apertura - (\d+)$,roundAperturaMatchday,Apertura · Matchday {n},(\d+)$,,table,Apertura,,
 APD,,440,^apertura - final$,roundFinal,Final,,,final,Apertura play-offs,true,https://www.ligaprofesional.ar/wp-content/uploads/2026/01/Reglamento-Torneos-LPF-Primera-2026.pdf
@@ -57,31 +57,31 @@ APD,,550,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Clausura play-offs
 BL1,,560,^final$,roundFinal,Final,,,final,Promotion and relegation play-offs,true,https://www.dfb.de/news/detail/von-bundesliga-bis-3-liga-alle-infos-zu-den-relegationen-260997
 BL1,,570,^finals$,roundFinal,Final,,,final,Promotion and relegation play-offs,true,https://www.dfb.de/news/detail/von-bundesliga-bis-3-liga-alle-infos-zu-den-relegationen-260997
 BL1,,580,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season,,
-BL1,,590,^relegation round$,,,,,knockout,Promotion and relegation play-offs,true,https://www.dfb.de/news/detail/von-bundesliga-bis-3-liga-alle-infos-zu-den-relegationen-260997
+BL1,,590,^relegation round$,roundRelegationPlayoff,Relegation play-off,,,knockout,Promotion and relegation play-offs,true,https://www.dfb.de/news/detail/von-bundesliga-bis-3-liga-alle-infos-zu-den-relegationen-260997
 BL2,,600,^final$,roundFinal,Final,,,final,Promotion and relegation play-offs,true,https://www.dfb.de/news/detail/von-bundesliga-bis-3-liga-alle-infos-zu-den-relegationen-260997
 BL2,,610,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season,,
-BL2,,620,^relegation round$,,,,,knockout,Promotion and relegation play-offs,true,https://www.dfb.de/news/detail/von-bundesliga-bis-3-liga-alle-infos-zu-den-relegationen-260997
-BPL,,630,^championship group - (\d+)$,,,,,table,Championship round,,
-BPL,,640,^championship round - (\d+)$,,,,,table,Championship round,,
-BPL,,650,^conference league group - (\d+)$,,,,,table,Conference League play-off group,,
-BPL,,660,^conference league play-off group - (\d+)$,,,,,table,Conference League play-off group,,
-BPL,,670,^conference league play-offs - final$,,,,,knockout,Conference League play-offs,true,https://www.espn.com/soccer/match/_/gameId/401873711
+BL2,,620,^relegation round$,roundRelegationPlayoff,Relegation play-off,,,knockout,Promotion and relegation play-offs,true,https://www.dfb.de/news/detail/von-bundesliga-bis-3-liga-alle-infos-zu-den-relegationen-260997
+BPL,,630,^championship group - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table,Championship round,,
+BPL,,640,^championship round - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table,Championship round,,
+BPL,,650,^conference league group - (\d+)$,roundConfPlayoffGroupMatchday,Conference League play-off group · Matchday {n},(\d+)$,,table,Conference League play-off group,,
+BPL,,660,^conference league play-off group - (\d+)$,roundConfPlayoffGroupMatchday,Conference League play-off group · Matchday {n},(\d+)$,,table,Conference League play-off group,,
+BPL,,670,^conference league play-offs - final$,roundPlayoffFinal,Play-off final,,,knockout,Conference League play-offs,true,https://www.espn.com/soccer/match/_/gameId/401873711
 BPL,,680,^final$,roundFinal,Final,,,final,Promotion and relegation play-offs,true,https://www.rtbf.be/article/courtrai-tremble-face-a-lommel-mais-se-maintient-in-extremis-en-d1a-11379435
 BPL,,690,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Promotion and relegation play-offs,true,https://sporza.be/nl/matches/voetbal/challenger-pro-league/2025-2026/halve-finale/01/lommel-sk-fc-luik-lommel-neemt-optie-op-finale-promotie-play-offs-patro-slikt-diep-in-extra-tijd-zure-gelijkmaker-tegen-beerschot~1775830021287.consumer/
 BPL,,700,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season,,
-BPL,,710,^relegation group - (\d+)$,,,,,table,Relegation group,,
-BPL,,720,^relegation round$,,,,,knockout,Promotion and relegation play-offs,true,https://www.rtbf.be/article/courtrai-tremble-face-a-lommel-mais-se-maintient-in-extremis-en-d1a-11379435
-BPL,,730,^relegation round - (\d+)$,,,,,table,Relegation group,,
+BPL,,710,^relegation group - (\d+)$,roundVlRelegationMatchday,Relegation group · Matchday {n},(\d+)$,,table,Relegation group,,
+BPL,,720,^relegation round$,roundRelegationPlayoff,Relegation play-off,,,knockout,Promotion and relegation play-offs,true,https://www.rtbf.be/article/courtrai-tremble-face-a-lommel-mais-se-maintient-in-extremis-en-d1a-11379435
+BPL,,730,^relegation round - (\d+)$,roundVlRelegationMatchday,Relegation group · Matchday {n},(\d+)$,,table,Relegation group,,
 BPL,,740,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Promotion and relegation play-offs,true,https://sporza.be/nl/matches/voetbal/challenger-pro-league/2025-2026/halve-finale/01/lommel-sk-fc-luik-lommel-neemt-optie-op-finale-promotie-play-offs-patro-slikt-diep-in-extra-tijd-zure-gelijkmaker-tegen-beerschot~1775830021287.consumer/
 BSA,,750,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season,,
 CAFCL,,760,^1st preliminary round$,roundPreliminaryRound1,First preliminary round,,,knockout,Qualifying rounds,false,https://www.cafonline.com/media/5lcnnvja/caf-cl-regulations.pdf
-CAFCL,,770,^1st round$,,,,,knockout,Qualifying rounds,false,https://www.cafonline.com/media/5lcnnvja/caf-cl-regulations.pdf
+CAFCL,,770,^1st round$,roundFirstRound,First round,,,knockout,Qualifying rounds,false,https://www.cafonline.com/media/5lcnnvja/caf-cl-regulations.pdf
 CAFCL,,780,^2nd preliminary round$,roundPreliminaryRound2,Second preliminary round,,,knockout,Qualifying rounds,false,https://www.cafonline.com/media/5lcnnvja/caf-cl-regulations.pdf
 CAFCL,,790,^final$,roundFinal,Final,,,final,Final,false,https://www.cafonline.com/media/5lcnnvja/caf-cl-regulations.pdf
 CAFCL,2021,791,^final$,roundFinal,Final,,,final,Final,true,https://en.wikipedia.org/wiki/2022_CAF_Champions_League_final
 CAFCL,,800,^group ([abcd]) - (\d+)$,roundGroupMatchday,Group {g} · Matchday {n},(\d+)$,^group ([a-l]),table,Group stage,,
 CAFCL,,810,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage,,
-CAFCL,,820,^preliminary round$,,,,,knockout,Qualifying rounds,false,https://www.cafonline.com/media/5lcnnvja/caf-cl-regulations.pdf
+CAFCL,,820,^preliminary round$,roundPreliminaryRound,Preliminary round,,,knockout,Qualifying rounds,false,https://www.cafonline.com/media/5lcnnvja/caf-cl-regulations.pdf
 CAFCL,,830,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds,false,https://www.cafonline.com/media/5lcnnvja/caf-cl-regulations.pdf
 CAFCL,,840,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Group stage,,
 CAFCL,,850,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds,false,https://www.cafonline.com/media/5lcnnvja/caf-cl-regulations.pdf
@@ -114,8 +114,8 @@ CCCU,2021,944,^semi-finals$,roundSemifinalsAm,Semifinals,,,knockout,Knockout rou
 CCCU,2022,945,^semi-finals$,roundSemifinalsAm,Semifinals,,,knockout,Knockout rounds,false,https://stconcacafwp001.blob.core.windows.net/media/lq5blvbb/2023-sccl-regulations_eng.pdf
 CCCU,2023,946,^semi-finals$,roundSemifinalsAm,Semifinals,,,knockout,Knockout rounds,false,https://stconcacafwp001.blob.core.windows.net/media/lq5blvbb/2023-sccl-regulations_eng.pdf
 CDF,,950,^1/128-finals$,roundSeventhRound,Seventh round,,,knockout,Knockout rounds,false,https://media.fff.fr/uploads/documents/reglement-de-la-coupe-de-france-20262027.pdf
-CDF,,970,^7th round$,,,,,knockout,Knockout rounds,false,https://media.fff.fr/uploads/documents/reglement-de-la-coupe-de-france-20262027.pdf
-CDF,,980,^8th round$,,,,,knockout,Knockout rounds,false,https://media.fff.fr/uploads/documents/reglement-de-la-coupe-de-france-20262027.pdf
+CDF,,970,^7th round$,roundSeventhRound,Seventh round,,,knockout,Knockout rounds,false,https://media.fff.fr/uploads/documents/reglement-de-la-coupe-de-france-20262027.pdf
+CDF,,980,^8th round$,roundEighthRound,Eighth round,,,knockout,Knockout rounds,false,https://media.fff.fr/uploads/documents/reglement-de-la-coupe-de-france-20262027.pdf
 CDF,,990,^final$,roundFinal,Final,,,final,Final,true,https://media.fff.fr/uploads/documents/reglement-de-la-coupe-de-france-20262027.pdf
 CDF,,1000,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds,false,https://media.fff.fr/uploads/documents/reglement-de-la-coupe-de-france-20262027.pdf
 CDF,,1010,^round of 128$,roundEighthRound,Eighth round,,,knockout,Knockout rounds,false,https://media.fff.fr/uploads/documents/reglement-de-la-coupe-de-france-20262027.pdf
@@ -123,30 +123,30 @@ CDF,,1030,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds,false,h
 CDF,,1040,^round of 32$,roundOf32,Round of 32,,,knockout,Knockout rounds,false,https://media.fff.fr/uploads/documents/reglement-de-la-coupe-de-france-20262027.pdf
 CDF,,1050,^round of 64$,roundOf,Round of {n},(\d+)$,,knockout,Knockout rounds,false,https://media.fff.fr/uploads/documents/reglement-de-la-coupe-de-france-20262027.pdf
 CDF,,1060,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds,false,https://media.fff.fr/uploads/documents/reglement-de-la-coupe-de-france-20262027.pdf
-CDR,,1070,^1/128-finals$,,,,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
+CDR,,1070,^1/128-finals$,roundOf,Round of {n},^1/(\d+)-finals$,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
 CDR,2026,1080,^1/128-finals$,roundPreliminaryRound,Preliminary round,,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
-CDR,,1090,^1st round$,,,,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
-CDR,,1100,^2nd round$,,,,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
+CDR,,1090,^1st round$,roundFirstRound,First round,,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
+CDR,,1100,^2nd round$,roundSecondRound,Second round,,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
 CDR,,1110,^final$,roundFinal,Final,,,final,Final,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
-CDR,,1120,^preliminary round$,,,,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
+CDR,,1120,^preliminary round$,roundPreliminaryRound,Preliminary round,,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
 CDR,,1130,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
-CDR,,1140,^round of 128$,,,,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
+CDR,,1140,^round of 128$,roundOf,Round of {n},(\d+)$,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
 CDR,2026,1150,^round of 128$,roundFirstRound,First round,,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
 CDR,,1160,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
 CDR,,1170,^round of 32$,roundOf32,Round of 32,,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
 CDR,,1180,^round of 64$,roundOf,Round of {n},(\d+)$,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
 CDR,,1190,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
-CIT,,1200,^1st round$,,,,,knockout,Knockout rounds,false,https://img.legaseriea.it/vimages/66b3723c/253%20-%20Regolamento%20Coppa%20Italia%20Frecciarossa%202024-2027%20(1).pdf
+CIT,,1200,^1st round$,roundFirstRound,First round,,,knockout,Knockout rounds,false,https://img.legaseriea.it/vimages/66b3723c/253%20-%20Regolamento%20Coppa%20Italia%20Frecciarossa%202024-2027%20(1).pdf
 CIT,2021,1201,^1st round$,,,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
 CIT,2022,1202,^1st round$,,,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
 CIT,2023,1203,^1st round$,,,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
-CIT,,1210,^2nd round$,,,,,knockout,Knockout rounds,false,https://img.legaseriea.it/vimages/66b3723c/253%20-%20Regolamento%20Coppa%20Italia%20Frecciarossa%202024-2027%20(1).pdf
+CIT,,1210,^2nd round$,roundSecondRound,Second round,,,knockout,Knockout rounds,false,https://img.legaseriea.it/vimages/66b3723c/253%20-%20Regolamento%20Coppa%20Italia%20Frecciarossa%202024-2027%20(1).pdf
 CIT,2021,1211,^2nd round$,,,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
 CIT,2022,1212,^2nd round$,,,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
 CIT,2023,1213,^2nd round$,,,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
-CIT,,1220,^3rd round$,,,,,knockout,Knockout rounds,false,https://img.legaseriea.it/vimages/66b3723c/253%20-%20Regolamento%20Coppa%20Italia%20Frecciarossa%202024-2027%20(1).pdf
+CIT,,1220,^3rd round$,roundThirdRound,Third round,,,knockout,Knockout rounds,false,https://img.legaseriea.it/vimages/66b3723c/253%20-%20Regolamento%20Coppa%20Italia%20Frecciarossa%202024-2027%20(1).pdf
 CIT,,1230,^final$,roundFinal,Final,,,final,Final,true,https://img.legaseriea.it/vimages/66b3723c/253%20-%20Regolamento%20Coppa%20Italia%20Frecciarossa%202024-2027%20(1).pdf
-CIT,,1240,^preliminary round$,,,,,knockout,Knockout rounds,false,https://img.legaseriea.it/vimages/66b3723c/253%20-%20Regolamento%20Coppa%20Italia%20Frecciarossa%202024-2027%20(1).pdf
+CIT,,1240,^preliminary round$,roundPreliminaryRound,Preliminary round,,,knockout,Knockout rounds,false,https://img.legaseriea.it/vimages/66b3723c/253%20-%20Regolamento%20Coppa%20Italia%20Frecciarossa%202024-2027%20(1).pdf
 CIT,2021,1241,^preliminary round$,,,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
 CIT,2022,1242,^preliminary round$,,,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
 CIT,2023,1243,^preliminary round$,,,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
@@ -179,29 +179,29 @@ COAM,,1400,^final$,roundFinal,Final,,,final,Final,true,https://cdn.conmebol.com/
 COAM,,1410,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage,,
 COAM,,1420,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout,Knockout rounds,false,https://cdn.conmebol.com/wp-content/uploads/2024/06/CONMEBOL-Copa-America-2024-Reglamento_2024.06.15_EN-1.pdf
 COAM,,1430,^semi-finals$,roundSemifinalsAm,Semifinals,,,knockout,Knockout rounds,false,https://cdn.conmebol.com/wp-content/uploads/2024/06/CONMEBOL-Copa-America-2024-Reglamento_2024.06.15_EN-1.pdf
-CWC,,1440,^1st round$,,,,,knockout,Knockout rounds,true,https://www.beinsports.com/en-us/soccer/fifa-club-world-cup/articles-video/will-extra-time-be-played-in-the-round-of-16-of-the-club-world-cup-2025-06-27
-CWC,,1450,^2nd round$,,,,,knockout,Knockout rounds,true,https://www.beinsports.com/en-us/soccer/fifa-club-world-cup/articles-video/will-extra-time-be-played-in-the-round-of-16-of-the-club-world-cup-2025-06-27
+CWC,,1440,^1st round$,roundFirstRound,First round,,,knockout,Knockout rounds,true,https://www.beinsports.com/en-us/soccer/fifa-club-world-cup/articles-video/will-extra-time-be-played-in-the-round-of-16-of-the-club-world-cup-2025-06-27
+CWC,,1450,^2nd round$,roundSecondRound,Second round,,,knockout,Knockout rounds,true,https://www.beinsports.com/en-us/soccer/fifa-club-world-cup/articles-video/will-extra-time-be-played-in-the-round-of-16-of-the-club-world-cup-2025-06-27
 CWC,,1460,^3rd place final$,roundThirdPlace,Third-place play-off,,,placement,Placement matches,false,https://www.espn.com/soccer/report/_/gameId/409205
-CWC,,1470,^5th place final$,,,,,placement,Placement matches,false,https://www.espn.com/soccer/report/_/gameId/409205
+CWC,,1470,^5th place final$,roundFifthPlace,Fifth-place play-off,,,placement,Placement matches,false,https://www.espn.com/soccer/report/_/gameId/409205
 CWC,,1480,^8th finals$,roundOf16,Round of 16,,,knockout,Knockout rounds,true,https://www.beinsports.com/en-us/soccer/fifa-club-world-cup/articles-video/will-extra-time-be-played-in-the-round-of-16-of-the-club-world-cup-2025-06-27
 CWC,,1490,^final$,roundFinal,Final,,,final,Final,true,https://www.beinsports.com/en-us/soccer/fifa-club-world-cup/articles-video/will-extra-time-be-played-in-the-round-of-16-of-the-club-world-cup-2025-06-27
 CWC,,1500,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage,,
 CWC,,1510,^play-offs$,roundPlayoffRound,Play-off round,,,knockout,Knockout rounds,true,https://www.beinsports.com/en-us/soccer/fifa-club-world-cup/articles-video/will-extra-time-be-played-in-the-round-of-16-of-the-club-world-cup-2025-06-27
 CWC,,1520,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds,true,https://www.beinsports.com/en-us/soccer/fifa-club-world-cup/articles-video/will-extra-time-be-played-in-the-round-of-16-of-the-club-world-cup-2025-06-27
 CWC,,1530,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds,true,https://www.beinsports.com/en-us/soccer/fifa-club-world-cup/articles-video/will-extra-time-be-played-in-the-round-of-16-of-the-club-world-cup-2025-06-27
-DFBP,,1540,^1st round$,,,,,knockout,Knockout rounds,true,https://dfb.de/fileadmin/_dfbdam/304263-Heft_04_Spielordnung_Schiedsrichterordnung_20240601.pdf
-DFBP,,1550,^2nd round$,,,,,knockout,Knockout rounds,true,https://dfb.de/fileadmin/_dfbdam/304263-Heft_04_Spielordnung_Schiedsrichterordnung_20240601.pdf
+DFBP,,1540,^1st round$,roundFirstRound,First round,,,knockout,Knockout rounds,true,https://dfb.de/fileadmin/_dfbdam/304263-Heft_04_Spielordnung_Schiedsrichterordnung_20240601.pdf
+DFBP,,1550,^2nd round$,roundSecondRound,Second round,,,knockout,Knockout rounds,true,https://dfb.de/fileadmin/_dfbdam/304263-Heft_04_Spielordnung_Schiedsrichterordnung_20240601.pdf
 DFBP,,1560,^final$,roundFinal,Final,,,final,Final,true,https://dfb.de/fileadmin/_dfbdam/304263-Heft_04_Spielordnung_Schiedsrichterordnung_20240601.pdf
 DFBP,,1570,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds,true,https://dfb.de/fileadmin/_dfbdam/304263-Heft_04_Spielordnung_Schiedsrichterordnung_20240601.pdf
 DFBP,,1580,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds,true,https://dfb.de/fileadmin/_dfbdam/304263-Heft_04_Spielordnung_Schiedsrichterordnung_20240601.pdf
 DFBP,,1590,^round of 32$,roundSecondRound,Second round,,,knockout,Knockout rounds,true,https://dfb.de/fileadmin/_dfbdam/304263-Heft_04_Spielordnung_Schiedsrichterordnung_20240601.pdf
 DFBP,,1600,^round of 64$,roundFirstRound,First round,,,knockout,Knockout rounds,true,https://dfb.de/fileadmin/_dfbdam/304263-Heft_04_Spielordnung_Schiedsrichterordnung_20240601.pdf
 DFBP,,1610,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds,true,https://dfb.de/fileadmin/_dfbdam/304263-Heft_04_Spielordnung_Schiedsrichterordnung_20240601.pdf
-ED,,1620,^conference league play-offs - final$,,,,,knockout,Conference League play-offs,true,https://www.knvb.nl/downloads/bestand/29579/reglement-play-off-europees-ticket-seizoen-2025-26
-ED,,1630,^conference league play-offs - semi-finals$,,,,,knockout,Conference League play-offs,true,https://www.knvb.nl/downloads/bestand/29579/reglement-play-off-europees-ticket-seizoen-2025-26
+ED,,1620,^conference league play-offs - final$,roundPlayoffFinal,Play-off final,,,knockout,Conference League play-offs,true,https://www.knvb.nl/downloads/bestand/29579/reglement-play-off-europees-ticket-seizoen-2025-26
+ED,,1630,^conference league play-offs - semi-finals$,roundPlayoffSemiFinals,Play-off semi-finals,,,knockout,Conference League play-offs,true,https://www.knvb.nl/downloads/bestand/29579/reglement-play-off-europees-ticket-seizoen-2025-26
 ED,,1640,^final$,roundFinal,Final,,,final,Conference League play-offs,true,https://www.knvb.nl/downloads/bestand/29579/reglement-play-off-europees-ticket-seizoen-2025-26
 ED,,1650,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season,,
-ED,,1660,^relegation round$,,,,,playoff_unsplit,Promotion and relegation play-offs,true,https://www.knvb.nl/downloads/bestand/29580/reglement-play-off-promotie-degradatie-2025-26
+ED,,1660,^relegation round$,roundRelegationPlayoff,Relegation play-off,,,playoff_unsplit,Promotion and relegation play-offs,true,https://www.knvb.nl/downloads/bestand/29580/reglement-play-off-promotie-degradatie-2025-26
 ED,,1670,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Conference League play-offs,true,https://www.knvb.nl/downloads/bestand/29579/reglement-play-off-europees-ticket-seizoen-2025-26
 EKS,,1680,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season,,
 EURO,,1690,^final$,roundFinal,Final,,,final,Final,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-European-Football-Championship-2022-24/Article-22-Extra-time-and-kicks-from-the-penalty-mark-Online
@@ -209,30 +209,30 @@ EURO,,1700,^group ([abcdef]) - (\d+)$,roundGroupMatchday,Group {g} · Matchday {
 EURO,,1710,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-European-Football-Championship-2022-24/Article-22-Extra-time-and-kicks-from-the-penalty-mark-Online
 EURO,,1720,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-European-Football-Championship-2022-24/Article-22-Extra-time-and-kicks-from-the-penalty-mark-Online
 EURO,,1730,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-European-Football-Championship-2022-24/Article-22-Extra-time-and-kicks-from-the-penalty-mark-Online
-FAC,,1740,^1/128-finals$,,,,,knockout,Knockout rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2026-27/rules/rules-of-the-fa-challenge-cup-2026-27.ashx
+FAC,,1740,^1/128-finals$,roundOf,Round of {n},^1/(\d+)-finals$,,knockout,Knockout rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2026-27/rules/rules-of-the-fa-challenge-cup-2026-27.ashx
 FAC,2026,1750,^1/128-finals$,roundFaFirstRoundProper,First Round Proper,,,knockout,Knockout rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
-FAC,,1760,^1st round$,,,,,knockout,Knockout rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
+FAC,,1760,^1st round$,roundFirstRound,First round,,,knockout,Knockout rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
 FAC,,1770,^1st round qualifying$,roundFaQualifying1,First Round Qualifying,,,knockout,Qualifying rounds,,
 FAC,,1780,^1st round qualifying replays$,roundFaQualifying1Replay,First Round Qualifying Replay,,,knockout,Qualifying rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
-FAC,,1790,^1st round replays$,,,,,knockout,Knockout rounds,true,https://mail.nwcfl.com/league_admin/rules/Rules%20of%20The%20FA%20Challenge%20Cup%202023-24.docx.pdf
-FAC,,1800,^2nd round$,,,,,knockout,Knockout rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
+FAC,,1790,^1st round replays$,roundFirstRoundReplay,First round replay,,,knockout,Knockout rounds,true,https://mail.nwcfl.com/league_admin/rules/Rules%20of%20The%20FA%20Challenge%20Cup%202023-24.docx.pdf
+FAC,,1800,^2nd round$,roundSecondRound,Second round,,,knockout,Knockout rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
 FAC,,1810,^2nd round qualifying$,roundFaQualifying2,Second Round Qualifying,,,knockout,Qualifying rounds,,
 FAC,,1820,^2nd round qualifying replays$,roundFaQualifying2Replay,Second Round Qualifying Replay,,,knockout,Qualifying rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
-FAC,,1830,^2nd round replays$,,,,,knockout,Knockout rounds,true,https://mail.nwcfl.com/league_admin/rules/Rules%20of%20The%20FA%20Challenge%20Cup%202023-24.docx.pdf
-FAC,,1840,^3rd round$,,,,,knockout,Knockout rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
+FAC,,1830,^2nd round replays$,roundSecondRoundReplay,Second round replay,,,knockout,Knockout rounds,true,https://mail.nwcfl.com/league_admin/rules/Rules%20of%20The%20FA%20Challenge%20Cup%202023-24.docx.pdf
+FAC,,1840,^3rd round$,roundThirdRound,Third round,,,knockout,Knockout rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
 FAC,,1850,^3rd round qualifying$,roundFaQualifying3,Third Round Qualifying,,,knockout,Qualifying rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
 FAC,,1860,^3rd round qualifying replays$,roundFaQualifying3Replay,Third Round Qualifying Replay,,,knockout,Qualifying rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
-FAC,,1870,^3rd round replays$,,,,,knockout,Knockout rounds,true,https://mail.nwcfl.com/league_admin/rules/Rules%20of%20The%20FA%20Challenge%20Cup%202023-24.docx.pdf
-FAC,,1880,^4th round$,,,,,knockout,Knockout rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
+FAC,,1870,^3rd round replays$,roundThirdRoundReplay,Third round replay,,,knockout,Knockout rounds,true,https://mail.nwcfl.com/league_admin/rules/Rules%20of%20The%20FA%20Challenge%20Cup%202023-24.docx.pdf
+FAC,,1880,^4th round$,roundFourthRound,Fourth round,,,knockout,Knockout rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
 FAC,,1890,^4th round qualifying$,roundFaQualifying4,Fourth Round Qualifying,,,knockout,Qualifying rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2026-27/rules/rules-of-the-fa-challenge-cup-2026-27.ashx
 FAC,,1900,^4th round qualifying replays$,roundFaQualifying4Replay,Fourth Round Qualifying Replay,,,knockout,Qualifying rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
-FAC,,1910,^4th round replays$,,,,,knockout,Knockout rounds,true,https://mail.nwcfl.com/league_admin/rules/Rules%20of%20The%20FA%20Challenge%20Cup%202023-24.docx.pdf
-FAC,,1920,^5th round$,,,,,knockout,Knockout rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
-FAC,,1930,^extra preliminary round$,,,,,knockout,Qualifying rounds,,
-FAC,,1940,^extra preliminary round replays$,,,,,knockout,Qualifying rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
+FAC,,1910,^4th round replays$,roundFourthRoundReplay,Fourth round replay,,,knockout,Knockout rounds,true,https://mail.nwcfl.com/league_admin/rules/Rules%20of%20The%20FA%20Challenge%20Cup%202023-24.docx.pdf
+FAC,,1920,^5th round$,roundFifthRound,Fifth round,,,knockout,Knockout rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
+FAC,,1930,^extra preliminary round$,roundExtraPreliminaryRound,Extra preliminary round,,,knockout,Qualifying rounds,,
+FAC,,1940,^extra preliminary round replays$,roundExtraPreliminaryRoundReplay,Extra preliminary round replay,,,knockout,Qualifying rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
 FAC,,1950,^final$,roundFinal,Final,,,final,Final,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
-FAC,,1960,^preliminary round$,,,,,knockout,Qualifying rounds,,
-FAC,,1970,^preliminary round replays$,,,,,knockout,Qualifying rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
+FAC,,1960,^preliminary round$,roundPreliminaryRound,Preliminary round,,,knockout,Qualifying rounds,,
+FAC,,1970,^preliminary round replays$,roundPreliminaryRoundReplay,Preliminary round replay,,,knockout,Qualifying rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
 FAC,,1980,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
 FAC,,1990,^round of 128$,roundOf,Round of {n},(\d+)$,,knockout,Knockout rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
 FAC,,2000,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds,true,https://www.thefa.com/-/media/thefacom-new/files/competitions/2025-26/rules/rules-of-the-fa-challenge-cup-2025-26.ashx
@@ -256,16 +256,16 @@ J1,2026,2170,^final$,roundFinal,Final,,,final,Play-offs,true,https://www.jleague
 J1,,2180,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table,Regular season,false,https://www.jleague.jp/special/2026specialseason/j1/
 J1,2026,2190,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table,Regional league,false,https://www.jleague.jp/special/2026specialseason/j1/
 KL1,,2200,^championship group - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table,Championship round,,
-KL1,,2210,^championship round - (\d+)$,,,,,table,Championship round,,
+KL1,,2210,^championship round - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table,Championship round,,
 KL1,,2220,^final$,roundFinal,Final,,,final,Promotion and relegation play-offs,true,https://www.kleague.com/about/competition.do
 KL1,,2230,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season,,
 KL1,,2240,^relegation group - (\d+)$,roundVlRelegationMatchday,Relegation group · Matchday {n},(\d+)$,,table,Relegation group,,
-KL1,,2250,^relegation round$,,,,,knockout,Promotion and relegation play-offs,true,https://www.kleague.com/about/competition.do
-KL1,,2260,^relegation round - (\d+)$,,,,,table,Relegation group,,
+KL1,,2250,^relegation round$,roundRelegationPlayoff,Relegation play-off,,,knockout,Promotion and relegation play-offs,true,https://www.kleague.com/about/competition.do
+KL1,,2260,^relegation round - (\d+)$,roundVlRelegationMatchday,Relegation group · Matchday {n},(\d+)$,,table,Relegation group,,
 L1,,2270,^final$,roundFinal,Final,,,final,Promotion and relegation play-offs,true,https://ligue1.com/fr/articles/l1_article_3785-2025-2026-tout-savoir-sur-les-play-offs-et-les-barrages-de-ligue-2-bkt
 L1,,2280,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season,,
-L1,,2290,^relegation round$,,,,,knockout,Promotion and relegation play-offs,true,https://ligue1.com/fr/articles/l1_article_3785-2025-2026-tout-savoir-sur-les-play-offs-et-les-barrages-de-ligue-2-bkt
-L1,,2300,^relegation round - quarter-finals$,,,,,knockout,Promotion and relegation play-offs,false,https://ligue1.com/fr/articles/l1_article_3785-2025-2026-tout-savoir-sur-les-play-offs-et-les-barrages-de-ligue-2-bkt
+L1,,2290,^relegation round$,roundRelegationPlayoff,Relegation play-off,,,knockout,Promotion and relegation play-offs,true,https://ligue1.com/fr/articles/l1_article_3785-2025-2026-tout-savoir-sur-les-play-offs-et-les-barrages-de-ligue-2-bkt
+L1,,2300,^relegation round - quarter-finals$,roundRelegationQuarterFinals,Relegation play-off quarter-finals,,,knockout,Promotion and relegation play-offs,false,https://ligue1.com/fr/articles/l1_article_3785-2025-2026-tout-savoir-sur-les-play-offs-et-les-barrages-de-ligue-2-bkt
 L1,,2310,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Promotion and relegation play-offs,false,https://ligue1.com/fr/articles/l1_article_3785-2025-2026-tout-savoir-sur-les-play-offs-et-les-barrages-de-ligue-2-bkt
 LIBER,,2320,^1st round$,roundLiberStage1,First stage,,,knockout,Qualifying rounds,false,https://cdn.conmebol.com/wp-content/uploads/2025/12/CL-2026-Manual-de-Clubes-ESP-Jun.pdf
 LIBER,,2330,^2nd round$,roundLiberStage2,Second stage,,,knockout,Qualifying rounds,false,https://cdn.conmebol.com/wp-content/uploads/2025/12/CL-2026-Manual-de-Clubes-ESP-Jun.pdf
@@ -283,27 +283,27 @@ LIBER,,2440,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds,false
 LIBER,,2450,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds,false,https://cdn.conmebol.com/wp-content/uploads/2025/12/CL-2026-Manual-de-Clubes-ESP-Jun.pdf
 LMX,,2460,^apertura - (\d+)$,roundAperturaMatchday,Apertura · Matchday {n},(\d+)$,,table,Apertura,,
 LMX,,2470,^apertura - final$,roundFinal,Final,,,final,Apertura play-offs,true,https://fmf.mx/docs/reglamentos/507.pdf
-LMX,,2480,^apertura - play-in final$,,,,,knockout,Apertura play-offs,false,https://fmf.mx/docs/reglamentos/497.pdf
-LMX,,2490,^apertura - play-in semi-finals$,,,,,knockout,Apertura play-offs,false,https://fmf.mx/docs/reglamentos/497.pdf
-LMX,,2500,^apertura - play-offs$,,,,,knockout,Apertura play-offs,false,https://fmf.mx/docs/reglamentos/414.pdf
+LMX,,2480,^apertura - play-in final$,roundPlayInFinal,Play-In final,,,knockout,Apertura play-offs,false,https://fmf.mx/docs/reglamentos/497.pdf
+LMX,,2490,^apertura - play-in semi-finals$,roundPlayInSemiFinals,Play-In semi-finals,,,knockout,Apertura play-offs,false,https://fmf.mx/docs/reglamentos/497.pdf
+LMX,,2500,^apertura - play-offs$,roundPlayoffRound,Play-off round,,,knockout,Apertura play-offs,false,https://fmf.mx/docs/reglamentos/414.pdf
 LMX,,2510,^apertura - quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Apertura play-offs,,
-LMX,,2520,^apertura - reclasificación$,,,,,knockout,Apertura play-offs,false,https://fmf.mx/docs/reglamentos/75.pdf
+LMX,,2520,^apertura - reclasificación$,roundReclassification,Reclassification round,,,knockout,Apertura play-offs,false,https://fmf.mx/docs/reglamentos/75.pdf
 LMX,,2530,^apertura - semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Apertura play-offs,,
 LMX,,2540,^clausura - (\d+)$,roundClausuraMatchday,Clausura · Matchday {n},(\d+)$,,table,Clausura,,
 LMX,,2550,^clausura - final$,roundFinal,Final,,,final,Clausura play-offs,true,https://fmf.mx/docs/reglamentos/507.pdf
-LMX,,2560,^clausura - play-offs$,,,,,knockout,Clausura play-offs,false,https://fmf.mx/docs/reglamentos/414.pdf
+LMX,,2560,^clausura - play-offs$,roundPlayoffRound,Play-off round,,,knockout,Clausura play-offs,false,https://fmf.mx/docs/reglamentos/414.pdf
 LMX,,2570,^clausura - quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Clausura play-offs,,
-LMX,,2580,^clausura - reclasificacion$,,,,,knockout,Clausura play-offs,false,https://fmf.mx/docs/reglamentos/75.pdf
+LMX,,2580,^clausura - reclasificacion$,roundReclassification,Reclassification round,,,knockout,Clausura play-offs,false,https://fmf.mx/docs/reglamentos/75.pdf
 LMX,,2590,^clausura - semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Clausura play-offs,,
 LP,,2600,^final$,roundFinal,Final,,,final,Promotion and relegation play-offs,true,https://www.abola.pt/noticias/estrela-da-amadora-vence-nos-penaltis-e-volta-a-ser-de-primeira-apos-14-anos-2023081005232412078
 LP,,2610,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season,,
-LP,,2620,^relegation round$,,,,,knockout,Promotion and relegation play-offs,true,https://www.abola.pt/noticias/estrela-da-amadora-vence-nos-penaltis-e-volta-a-ser-de-primeira-apos-14-anos-2023081005232412078
+LP,,2620,^relegation round$,roundRelegationPlayoff,Relegation play-off,,,knockout,Promotion and relegation play-offs,true,https://www.abola.pt/noticias/estrela-da-amadora-vence-nos-penaltis-e-volta-a-ser-de-primeira-apos-14-anos-2023081005232412078
 MLS,,2630,^final$,roundFinal,Final,,,final,MLS Cup play-offs,true,https://www.mlssoccer.com/news/audi-2026-mls-cup-playoffs-format-how-it-works
-MLS,,2640,^mls cup - conference finals$,,,,,knockout,MLS Cup play-offs,true,https://www.mlssoccer.com/news/major-league-soccer-announces-audi-2023-mls-cup-playoffs-format-and-schedule
-MLS,,2650,^mls cup - conference semi-finals$,,,,,knockout,MLS Cup play-offs,true,https://www.mlssoccer.com/news/major-league-soccer-announces-audi-2023-mls-cup-playoffs-format-and-schedule
-MLS,,2660,^mls cup - final$,,,,,final,MLS Cup play-offs,true,https://www.mlssoccer.com/news/major-league-soccer-announces-audi-2023-mls-cup-playoffs-format-and-schedule
-MLS,,2670,^mls cup - play-in round$,,,,,knockout,MLS Cup play-offs,false,https://www.mlssoccer.com/news/major-league-soccer-announces-audi-2023-mls-cup-playoffs-format-and-schedule
-MLS,,2680,^mls cup - round 1$,,,,,series,MLS Cup play-offs,false,https://www.mlssoccer.com/news/major-league-soccer-announces-audi-2023-mls-cup-playoffs-format-and-schedule
+MLS,,2640,^mls cup - conference finals$,roundConferenceFinals,Conference finals,,,knockout,MLS Cup play-offs,true,https://www.mlssoccer.com/news/major-league-soccer-announces-audi-2023-mls-cup-playoffs-format-and-schedule
+MLS,,2650,^mls cup - conference semi-finals$,roundConferenceSemiFinals,Conference semi-finals,,,knockout,MLS Cup play-offs,true,https://www.mlssoccer.com/news/major-league-soccer-announces-audi-2023-mls-cup-playoffs-format-and-schedule
+MLS,,2660,^mls cup - final$,roundFinal,Final,,,final,MLS Cup play-offs,true,https://www.mlssoccer.com/news/major-league-soccer-announces-audi-2023-mls-cup-playoffs-format-and-schedule
+MLS,,2670,^mls cup - play-in round$,roundPlayInRound,Play-In round,,,knockout,MLS Cup play-offs,false,https://www.mlssoccer.com/news/major-league-soccer-announces-audi-2023-mls-cup-playoffs-format-and-schedule
+MLS,,2680,^mls cup - round 1$,roundFirstRound,First round,,,series,MLS Cup play-offs,false,https://www.mlssoccer.com/news/major-league-soccer-announces-audi-2023-mls-cup-playoffs-format-and-schedule
 MLS,2022,2690,^mls cup - round 1$,,,,,knockout,MLS Cup play-offs,true,https://www.mlssoccer.com/news/audi-mls-cup-playoffs-101-what-to-know-about-the-2022-postseason
 MLS,,2700,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,MLS Cup play-offs,true,https://www.mlssoccer.com/news/audi-2026-mls-cup-playoffs-format-how-it-works
 MLS,,2710,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season,,
@@ -313,7 +313,7 @@ MLS,,2740,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,MLS Cup play-offs
 PD,,2750,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season,,
 PL,,2760,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table,Regular season,,
 SA,,2770,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season,,
-SA,,2780,^relegation decider$,,,,,knockout,Relegation play-off,false,https://www.figc.it/media/233508/214-deroga-art-51-noif-determinazione-classifica-campionato-serie-a-ss-2024-2025.pdf
+SA,,2780,^relegation decider$,roundRelegationPlayoff,Relegation play-off,,,knockout,Relegation play-off,false,https://www.figc.it/media/233508/214-deroga-art-51-noif-determinazione-classifica-campionato-serie-a-ss-2024-2025.pdf
 SPL,,2790,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table,Regular season,,
 TSL,,2800,^regular season - (\d+)$,roundWeek,Week {n},(\d+)$,,table,Regular season,,
 UCL,,2810,^1st qualifying round$,roundQualifyingRound1,First qualifying round,,,knockout,Qualifying rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Champions-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online
@@ -328,8 +328,8 @@ UCL,,2890,^league stage - (\d+)$,roundLeaguePhaseMatchday,League phase · Matchd
 UCL,,2900,^play-offs$,roundPlayoffRound,Play-off round,,,knockout,Qualifying rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Champions-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online
 UCL,,2910,^preliminary round - final$,roundPreliminaryFinal,Preliminary round · Final,,,knockout,Qualifying rounds,true,https://www.wikiwand.com/en/articles/2019%E2%80%9320_UEFA_Champions_League_qualifying_phase_and_play-off_round
 UCL,,2920,^preliminary round - semi-finals$,roundPreliminarySemiFinals,Preliminary round · Semi-finals,,,knockout,Qualifying rounds,true,https://www.wikiwand.com/en/articles/2019%E2%80%9320_UEFA_Champions_League_qualifying_phase_and_play-off_round
-UCL,,2930,^preliminary round 1$,,,,,knockout,Qualifying rounds,true,https://www.wikiwand.com/en/articles/2019%E2%80%9320_UEFA_Champions_League_qualifying_phase_and_play-off_round
-UCL,,2940,^preliminary round 2$,,,,,knockout,Qualifying rounds,true,https://www.wikiwand.com/en/articles/2019%E2%80%9320_UEFA_Champions_League_qualifying_phase_and_play-off_round
+UCL,,2930,^preliminary round 1$,roundPreliminaryRound1,First preliminary round,,,knockout,Qualifying rounds,true,https://www.wikiwand.com/en/articles/2019%E2%80%9320_UEFA_Champions_League_qualifying_phase_and_play-off_round
+UCL,,2940,^preliminary round 2$,roundPreliminaryRound2,Second preliminary round,,,knockout,Qualifying rounds,true,https://www.wikiwand.com/en/articles/2019%E2%80%9320_UEFA_Champions_League_qualifying_phase_and_play-off_round
 UCL,,2950,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Champions-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online
 UCL,,2960,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Champions-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online
 UCL,,2970,^round of 32$,roundOf32,Round of 32,,,knockout,Knockout rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Champions-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online
@@ -339,7 +339,7 @@ UECL,,3000,^2nd qualifying round$,roundQualifyingRound2,Second qualifying round,
 UECL,,3010,^3rd qualifying round$,roundQualifyingRound3,Third qualifying round,,,knockout,Qualifying rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Conference-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online
 UECL,,3020,^final$,roundFinal,Final,,,final,Final,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Conference-League-2026/27/Article-22-Match-system-final-Online
 UECL,,3030,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage,,
-UECL,,3040,^knockout round play-offs$,,,,,knockout,Knockout rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Conference-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online
+UECL,,3040,^knockout round play-offs$,roundKnockoutPlayoffs,Knockout phase play-offs,,,knockout,Knockout rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Conference-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online
 UECL,,3050,^league stage - (\d+)$,roundLeaguePhaseMatchday,League phase · Matchday {n},(\d+)$,,table,League phase,,
 UECL,,3060,^play-offs$,roundPlayoffRound,Play-off round,,,knockout,Qualifying rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Conference-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online
 UECL,,3070,^playoff round$,roundPlayoffRound,Play-off round,,,knockout,Qualifying rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Conference-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online
@@ -356,10 +356,10 @@ UEL,,3170,^final$,roundFinal,Final,,,final,Final,true,https://documents.uefa.com
 UEL,,3180,^group ([abcdefgh]) - (\d+)$,roundGroupMatchday,Group {g} · Matchday {n},(\d+)$,^group ([a-l]),table,Group stage,,
 UEL,2020,3190,^group ([ijkl]) - (\d+)$,roundGroupMatchday,Group {g} · Matchday {n},(\d+)$,^group ([a-l]),table,Group stage,,
 UEL,,3200,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage,,
-UEL,,3210,^knockout round play-offs$,,,,,knockout,Knockout rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Europa-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online
+UEL,,3210,^knockout round play-offs$,roundKnockoutPlayoffs,Knockout phase play-offs,,,knockout,Knockout rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Europa-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online
 UEL,,3220,^league stage - (\d+)$,roundLeaguePhaseMatchday,League phase · Matchday {n},(\d+)$,,table,League phase,,
 UEL,,3230,^play-offs$,roundPlayoffRound,Play-off round,,,knockout,Qualifying rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Europa-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online
-UEL,,3240,^preliminary round$,,,,,knockout,Qualifying rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Europa-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online
+UEL,,3240,^preliminary round$,roundPreliminaryRound,Preliminary round,,,knockout,Qualifying rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Europa-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online
 UEL,,3250,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Europa-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online
 UEL,,3260,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Europa-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online
 UEL,,3270,^round of 32$,roundOf32,Round of 32,,,knockout,Knockout rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Europa-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online
@@ -378,14 +378,14 @@ UNL,,3338,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout
 UNL,,3339,^play-offs c/d$,roundNlPlayoffsCD,League C/D play-offs,,,knockout,Promotion and relegation play-offs,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Nations-League-2026/27/Article-18-Extra-time-and-penalty-shoot-outs-Online
 VL,,3340,^championship group - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table,Championship round,,
 VL,,3350,^championship round - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table,Championship round,,
-VL,,3360,^conference league play-offs - 1st round$,,,,,knockout,Conference League play-offs,true,https://aws.fbref.com/en/matches/fe3b1c8d/Haka-IF-Gnistan-October-26-2024-Veikkausliiga
-VL,,3370,^conference league play-offs - 2nd round$,,,,,knockout,Conference League play-offs,true,https://aws.fbref.com/en/matches/fe3b1c8d/Haka-IF-Gnistan-October-26-2024-Veikkausliiga
-VL,,3380,^conference league play-offs - final$,,,,,knockout,Conference League play-offs,,
+VL,,3360,^conference league play-offs - 1st round$,roundFirstRound,First round,,,knockout,Conference League play-offs,true,https://aws.fbref.com/en/matches/fe3b1c8d/Haka-IF-Gnistan-October-26-2024-Veikkausliiga
+VL,,3370,^conference league play-offs - 2nd round$,roundSecondRound,Second round,,,knockout,Conference League play-offs,true,https://aws.fbref.com/en/matches/fe3b1c8d/Haka-IF-Gnistan-October-26-2024-Veikkausliiga
+VL,,3380,^conference league play-offs - final$,roundPlayoffFinal,Play-off final,,,knockout,Conference League play-offs,,
 VL,,3390,^final$,roundVlEuroFinal,European play-off final,,,knockout,Promotion and relegation play-offs,,
 VL,,3400,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season,,
 VL,,3410,^relegation$,roundVlRelegationPlayoff,Relegation play-off,,,knockout,Promotion and relegation play-offs,,
 VL,,3420,^relegation group - (\d+)$,roundVlRelegationMatchday,Relegation group · Matchday {n},(\d+)$,,table,Relegation group,,
-VL,,3430,^relegation round$,,,,,knockout,Promotion and relegation play-offs,,
+VL,,3430,^relegation round$,roundVlRelegationPlayoff,Relegation play-off,,,knockout,Promotion and relegation play-offs,,
 VL,,3440,^relegation round - (\d+)$,roundVlRelegationMatchday,Relegation group · Matchday {n},(\d+)$,,table,Relegation group,,
 WC,,3450,^3rd place final$,roundWcBronzeFinal,Bronze final,,,placement,Placement matches,true,https://www.cbsnews.com/news/world-cup-2026-soccer-rules/
 WC,,3460,^final$,roundFinal,Final,,,final,Final,true,https://www.cbsnews.com/news/world-cup-2026-soccer-rules/
