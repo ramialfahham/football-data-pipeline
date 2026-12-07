@@ -77,6 +77,19 @@ import_dim_round as (
     select * from {{ ref('dim_round') }}
 ),
 
+-- A venue_country_corrections row for the fixture wins, then one for its venue name and city
+-- (the provider sends no venue id, the placeholder 0, or one id for several stadiums), then
+-- dim_venue's country for its venue id.
+import_fixture_venue_corrections as (
+    select * from {{ ref('venue_country_corrections') }}
+    where fixture_id is not null
+),
+
+import_named_venue_corrections as (
+    select * from {{ ref('venue_country_corrections') }}
+    where fixture_id is null and venue_api_id is null
+),
+
 fixtures as (
     select
         import_base_apif__fixtures_next.*,
@@ -85,10 +98,27 @@ fixtures as (
         fixture_clock.kickoff_zone_label,
         import_dim_round.round_stage_kind,
         import_dim_round.counts_in_team_totals,
-        import_dim_round.counts_in_player_totals
+        import_dim_round.counts_in_player_totals,
+        coalesce(
+            import_fixture_venue_corrections.venue_country,
+            import_named_venue_corrections.venue_country,
+            fixture_venue.venue_country
+        ) as venue_country
     from import_base_apif__fixtures_next
     left join fixture_clock
         on import_base_apif__fixtures_next.fixture_id = fixture_clock.fixture_id
+    left join import_dim_venue as fixture_venue
+        on
+            import_base_apif__fixtures_next.venue_id = fixture_venue.venue_api_id
+            and import_base_apif__fixtures_next.venue_id != '0'
+    left join import_fixture_venue_corrections
+        on import_base_apif__fixtures_next.fixture_id = import_fixture_venue_corrections.fixture_id
+    left join import_named_venue_corrections
+        on
+            coalesce(import_base_apif__fixtures_next.venue_name, '')
+            = coalesce(import_named_venue_corrections.venue_name, '')
+            and coalesce(import_base_apif__fixtures_next.venue_city, '')
+            = coalesce(import_named_venue_corrections.venue_city, '')
     left join import_dim_round
         on
             import_base_apif__fixtures_next.league_code = import_dim_round.league_code
@@ -152,5 +182,6 @@ select
     venue_id as venue_api_id,
     venue_name as venue_name_snapshot,
     venue_city as venue_city_snapshot,
+    venue_country,
     raw_ingested_at
 from fixtures

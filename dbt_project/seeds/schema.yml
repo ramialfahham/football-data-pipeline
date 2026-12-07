@@ -1893,6 +1893,54 @@ seeds:
         description: "URL of the official page that lists the team with its country."
       - name: note
         description: "What the provider sends, and which competition lists the team."
+  - name: venue_country_corrections
+    description: >
+      A venue's football association territory where the provider gives none or the resolved one
+      is wrong: one row per venue, keyed by venue_api_id where the provider sends a real id, else
+      by venue_name and venue_city (no id, the placeholder 0, or one id for several stadiums), else
+      by fixture_id where the fixture names no venue at all. The territory is the association's,
+      not the sovereign state's: Wales, Martinique, French Guiana and Macao are their own. Applied
+      in `base_apif__venues` (by id) and `fct_fixture` (by fixture, and by name and city).
+      Every row cites a page that places the venue.
+    config:
+      column_types:
+        fixture_id: int64
+        venue_api_id: string
+        venue_name: string
+        venue_city: string
+        venue_country: string
+        provider_country: string
+        source: string
+        note: string
+    tests:
+      - not_null_columns:
+          name: not_null_columns_venue_country_corrections
+          columns:
+            - venue_country
+            - source
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [fixture_id, venue_api_id, venue_name, venue_city]
+    columns:
+      - name: fixture_id
+        description: "The fixture the row places, for a fixture that names no venue; empty otherwise."
+      - name: venue_api_id
+        description: "The provider's venue id; empty for a row keyed by name and city, or by fixture."
+      - name: venue_name
+        description: "The venue name the fixtures carry; empty for a row keyed by id or by fixture."
+      - name: venue_city
+        description: "The venue city the fixtures carry; empty for a row keyed by id or by fixture, or where the fixtures carry none."
+      - name: venue_country
+        description: "The territory the venue lies in, as named in `countries`."
+        tests:
+          - relationships:
+              to: ref('countries')
+              field: country_name
+      - name: provider_country
+        description: "The country the warehouse resolved when the row was written; empty when it resolved none."
+      - name: source
+        description: "URL of a page that places the venue in its city and territory."
+      - name: note
+        description: "What the venue is, and why the row is needed."
   - name: player_id_overrides
     description: >
       A player's id where the provider's is wrong: one player the provider holds under two ids (one
