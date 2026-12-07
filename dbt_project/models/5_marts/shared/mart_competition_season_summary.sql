@@ -18,9 +18,12 @@
   is not a run: until some team has strung two together the run is NULL and its holders empty,
   so a page shows no "longest run" held by every team after the first round.
 
-  Home and away wins are NULL for national-team competitions: their matches are mostly played at
-  neutral venues, where the provider's "home" side is an administrative label, and a count of
-  home wins would be a number nobody means. league_code discriminates the competition and is
+  The home/draw/away split counts the matches played at the home side's ground. A national-team
+  match counts only in a round played at the teams' home grounds (dim_round.played_at_home_grounds)
+  and only where its venue lies in the home team's territory (fct_fixture.venue_country): at a
+  host's venue or a neutral ground the provider's "home" side is an administrative label. A match
+  awarded without being played counts in none; one played and then awarded counts by its score on
+  the pitch. A season with no such match has no split, all four columns NULL. league_code discriminates the competition and is
   not a BigQuery partition or cluster key.
 
   Grain: (league_code, season_api_year).
@@ -28,20 +31,20 @@
 
 with legs as (
     select
-        fixture_sk,
-        league_code,
-        season_api_year,
-        team_sk,
-        home_away,
-        kickoff_datetime,
-        round_name,
-        goals,
-        goals_against,
-        result,
-        competition_type,
-        entity_type
-    from {{ ref('int_legs__team_match') }}
-    where counts_in_season
+        l.fixture_sk,
+        l.league_code,
+        l.season_api_year,
+        l.team_sk,
+        l.home_away,
+        l.kickoff_datetime,
+        l.round_name,
+        l.goals,
+        l.goals_against,
+        l.result,
+        l.competition_type,
+        l.entity_type
+    from {{ ref('int_legs__team_match') }} as l
+    where l.counts_in_season
 ),
 
 -- One row per finished match, seen from the home side.
@@ -62,6 +65,32 @@ matches as (
     where home_away = 'home'
 ),
 
+-- Whether the match counts in the home/draw/away split, and its result there.
+home_away_split as (
+    select
+        m.fixture_sk,
+        f.award_kind is distinct from 'not_played'
+        and (
+            m.entity_type = 'club'
+            or (coalesce(r.played_at_home_grounds, false) and f.venue_country = t.team_country)
+        ) as in_home_away_split,
+        if(
+            f.award_kind in ('played', 'abandoned'),
+            case sign(f.on_pitch_home - f.on_pitch_away) when 1 then 'W' when 0 then 'D' when -1 then 'L' end,
+            m.home_result
+        ) as split_result
+    from matches as m
+    inner join {{ ref('fct_fixture') }} as f
+        on m.fixture_sk = f.fixture_sk
+    left join {{ ref('dim_round') }} as r
+        on
+            f.league_code = r.league_code
+            and f.season_api_year = r.season_api_year
+            and f.round_name = r.round_name
+    left join {{ ref('dim_team') }} as t
+        on m.home_team_sk = t.team_sk
+),
+
 away_sides as (
     select
         fixture_sk,
@@ -72,17 +101,21 @@ away_sides as (
 
 season_totals as (
     select
-        league_code,
-        season_api_year,
-        {{ one_value('competition_type') }} as competition_type,
-        {{ one_value('entity_type') }} as entity_type,
+        m.league_code,
+        m.season_api_year,
+        {{ one_value('m.competition_type') }} as competition_type,
+        {{ one_value('m.entity_type') }} as entity_type,
         count(*) as matches_played,
-        sum(goals_home + goals_away) as total_goals,
-        countif(home_result = 'W') as home_wins,
-        countif(home_result = 'L') as away_wins,
-        countif(home_result = 'D') as drawn_matches
-    from matches
-    group by league_code, season_api_year
+        sum(m.goals_home + m.goals_away) as total_goals,
+        countif(m.home_result = 'D') as drawn_matches,
+        countif(s.in_home_away_split) as home_away_matches,
+        countif(s.in_home_away_split and s.split_result = 'W') as home_wins,
+        countif(s.in_home_away_split and s.split_result = 'L') as away_wins,
+        countif(s.in_home_away_split and s.split_result = 'D') as home_away_draws
+    from matches as m
+    inner join home_away_split as s
+        on m.fixture_sk = s.fixture_sk
+    group by m.league_code, m.season_api_year
 ),
 
 biggest_margin as (
@@ -193,8 +226,10 @@ select
     if(r.longest_winless_run >= 2, r.longest_winless_run, null) as longest_winless_run,
     if(r.longest_winless_run >= 2, r.longest_winless_team_sks, []) as longest_winless_team_sks,
     round(t.total_goals / t.matches_played, 2) as goals_per_match_played,
-    if(t.entity_type = 'national', null, t.home_wins) as home_wins,
-    if(t.entity_type = 'national', null, t.away_wins) as away_wins
+    nullif(t.home_away_matches, 0) as home_away_matches,
+    if(t.home_away_matches > 0, t.home_wins, null) as home_wins,
+    if(t.home_away_matches > 0, t.home_away_draws, null) as home_away_draws,
+    if(t.home_away_matches > 0, t.away_wins, null) as away_wins
 from season_totals as t
 left join biggest_margin as b
     on

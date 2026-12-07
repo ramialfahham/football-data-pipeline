@@ -753,9 +753,10 @@ export interface SeasonSummary {
   matches_played: number | null;
   total_goals: number | null;
   goals_per_match: number | null;
+  home_away_matches: number | null;
   home_wins: number | null;
   away_wins: number | null;
-  drawn_matches: number | null;
+  home_away_draws: number | null;
   biggest_margin: FixtureRef | null;
   most_goals: FixtureRef | null;
   longest_unbeaten_run: number | null;

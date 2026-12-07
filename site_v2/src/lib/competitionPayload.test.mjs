@@ -48,8 +48,8 @@ test("boards file under their groups in the catalogue's order, the export's orde
 });
 
 const summary = {
-  matches_played: 27, total_goals: 104, goals_per_match: 3.85, home_wins: 14, away_wins: 8,
-  drawn_matches: 5,
+  matches_played: 27, total_goals: 104, goals_per_match: 3.85, home_away_matches: 27, home_wins: 14,
+  away_wins: 8, home_away_draws: 5,
   biggest_margin: { fixture_id: 1, slug: "a", goals_home: 0, goals_away: 5, home: {}, away: {} },
   most_goals: { fixture_id: 2, slug: "b", goals_home: 3, goals_away: 4, home: {}, away: {} },
   longest_unbeaten_run: 3, longest_unbeaten_teams: [{ name: "Freiburg" }],

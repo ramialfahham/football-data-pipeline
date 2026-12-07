@@ -7,8 +7,9 @@
     lowest priority. The row gives the copy key the page names the round by, its number and group
     letter read from the text with the row's own expressions, its stage kind (a round played for a
     table, a final, a placement match, a best-of-three series, or another round of ties), the
-    phase of the competition the round belongs to, and whether its regulations play extra time
-    before a penalty shoot-out. A text no row of its competition matches has no phase.
+    phase of the competition the round belongs to, whether its regulations play extra time
+    before a penalty shoot-out, and whether a national-team round is played at the teams' home
+    grounds. A text no row of its competition matches has no phase.
 
     Grain: (league_code, season_api_year, round_name).
 #}
@@ -36,7 +37,8 @@ matched as (
         names.g_regex,
         names.stage_kind,
         names.phase,
-        names.extra_time_before_shootout
+        names.extra_time_before_shootout,
+        names.played_at_home_grounds
     from fixture_rounds as rounds
     inner join import_round_names as names
         on
@@ -57,6 +59,7 @@ select
     matched.stage_kind as round_stage_kind,
     matched.phase,
     matched.extra_time_before_shootout,
+    matched.played_at_home_grounds,
     safe_cast(regexp_extract(lower(trim(rounds.round_name)), matched.n_regex) as int64) as round_number,
     upper(regexp_extract(lower(trim(rounds.round_name)), matched.g_regex)) as round_letter,
     matched.n_regex is not null as needs_number,

@@ -1,7 +1,8 @@
 {#
     dim_round — every provider round of every competition-season as its competition declares it:
     the round's name and stage kind (base_apif__fixture_rounds), whether its regulations play extra
-    time before a penalty shoot-out, the phase it belongs to, and what
+    time before a penalty shoot-out, whether a national-team round is played at the teams' home
+    grounds, the phase it belongs to, and what
     that phase decides in the round's season (competition_phases: the season's own row, else the
     phase's row for every season): whether its matches count in a team's and in a player's season
     totals, whether it decides the title, the other decisions it makes, and whether its two-legged
@@ -31,6 +32,7 @@ select
     rounds.needs_letter,
     rounds.phase,
     rounds.extra_time_before_shootout,
+    rounds.played_at_home_grounds,
     coalesce(
         season_phase.counts_in_team_totals,
         every_season_phase.counts_in_team_totals
