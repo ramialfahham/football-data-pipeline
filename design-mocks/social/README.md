@@ -9,6 +9,7 @@ Run these from the repository root, with the repository's Python environment, a 
 | Player | `python design-mocks/social/player.py <player_sk> --lang de` (or `en`) | `design-mocks/social/out/player_<player_sk>_<lang>/player_<player_sk>_linkedin_<lang>.png` |
 | Team | `python design-mocks/social/team.py <team_sk> --lang de` (or `en`) | `design-mocks/social/out/team_<team_sk>_<lang>/team_<team_sk>_linkedin_<lang>.png` |
 | League | `python design-mocks/social/league.py <league_code>` (e.g. `PL`), or `--all --pdf` for the five leagues and one carousel PDF | `design-mocks/social/out/league_<league_code>/<league_code>_deserved_en.png`, carousel `design-mocks/social/out/league_deserved_carousel.pdf` |
+| Position matrix | `python design-mocks/social/matrix.py` | `design-mocks/social/out/matrix/top7_matrix_en.png` |
 
 Each image is 1080x1350. Git ignores `out/`.
 
@@ -53,5 +54,7 @@ The team run also stops on these:
 - names or lines that do not fit the image
 
 The league image is the Deserved points table of the competition page, in English, for the league's latest season with deserved points in `mart_team_profile`. Its teams stand in the served deserved order. When the teams' match counts differ, the kick line names the range, for example "Matchdays 13–14". The run stops when a team lacks a value or a rank does not follow from the deserved points. The column heads are in `HEADS` in `league.py`, because the site has no short forms of them yet.
+
+The position matrix is in English and names the leader per position and metric across the seven leagues in `LEAGUES` in `matrix.py`, per 90 minutes, from `mart_player_competition_benchmarks`. A player whose metric is blank in that mart is not ranked and does not stand in the grid. The run stops when a cell has no leader, a leader has no club, a league is missing or the leagues are not in one season.
 
 **Frozen:** `assets/` holds the templates' own copies of the CSS, the Inter font with its licence, and the logo. A site change does not change an image. The designs, the labels and the metric order change only on request.

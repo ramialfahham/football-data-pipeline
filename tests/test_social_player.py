@@ -36,6 +36,8 @@ def sample():
             "position_role": None, "current_club_team_sk": 10, "current_club_name": "Home & Town",
         },
         "peers": rows,
+        "shirt": [{"shirt_number": 9}],
+        "cards": [{"metric_key": key, "metric_value": value} for key, value in zip(player.CARD_KEYS, (17.0, 16.0, 0.0))],
         "competitions": [{"league_code": "LG", "competition_name": "The League"}],
     }
 
@@ -55,13 +57,13 @@ def facts(markup):
 
 @pytest.mark.parametrize("lang, status, section, lines, others, line_of_facts", [
     ("de", "Spielerprofil", "Im Vergleich zu anderen Spielern",
-     ["Rang unter 4 Stürmern mit mindestens der Hälfte der Mannschaftsminuten (höchstens 270)", "Alle Werte pro 90 Minuten",
-      "Yann &lt;Young&gt;: 1.260 Minuten als Stürmer in 14 Einsätzen"],
-     "Andere Stürmer", ["Stürmer", "Home &amp; Town", "Spanien", "Alter 21", "183 cm"]),
+     ["Rang unter Stürmern mit mindestens der Hälfte der Mannschaftsminuten (max. 270)",
+      "Alle Werte pro 90 Minuten. Yann &lt;Young&gt;: 1.260 Minuten als Stürmer in 14 Einsätzen"],
+     "Andere Stürmer", ["Stürmer", "#9", "Home &amp; Town", "Spanien", "Alter 21", "183 cm"]),
     ("en", "Player profile", "Compared with other players",
-     ["Ranked among 4 forwards with at least half of their team's minutes (270 at most)", "All values per 90 minutes",
-      "Yann &lt;Young&gt;: 1,260 minutes as a forward in 14 appearances"],
-     "Other forwards", ["Forward", "Home &amp; Town", "Spain", "Age 21", "183 cm"]),
+     ["Ranked among forwards with at least half their team's minutes (max. 270)",
+      "Per 90 minutes. Yann &lt;Young&gt;: 1,260 minutes as a forward in 14 appearances"],
+     "Other forwards", ["Forward", "#9", "Home &amp; Town", "Spain", "Age 21", "183 cm"]),
 ])
 def test_each_language_states_its_own_words(lang, status, section, lines, others, line_of_facts):
     markup = draw(sample(), lang)
@@ -92,7 +94,7 @@ def test_a_line_with_one_value_holds_its_dots_in_the_middle():
     assert player.place(2.0, 2.0, 2.0) == 50
 
 
-def test_a_metric_with_fewer_peers_keeps_the_positions_count_in_the_note():
+def test_a_metric_with_fewer_peers_leaves_the_note_unchanged():
     data = sample()
     data["peers"] = [r for r in data["peers"] if not (r["metric_key"] == KEYS[4] and r["player_sk"] == 8)]
     for row in data["peers"]:
@@ -100,7 +102,7 @@ def test_a_metric_with_fewer_peers_keeps_the_positions_count_in_the_note():
             row["peer_count"] = 2
             if row["player_sk"] == ME:
                 row["rank_best_first"] = 1
-    assert notes(draw(data))[0] == "Ranked among 4 forwards with at least half of their team's minutes (270 at most)"
+    assert notes(draw(data))[0] == "Ranked among forwards with at least half their team's minutes (max. 270)"
 
 
 @pytest.mark.parametrize("value, lang, shown", [
@@ -132,7 +134,7 @@ def test_the_pool_is_the_pages_position(pool, role, word):
     for row in data["peers"]:
         row["position_group"] = served
     assert player.pool_of(data["profile"]) == served
-    assert notes(draw(data, "de"))[0] == f"Rang unter 4 {word} mit mindestens der Hälfte der Mannschaftsminuten (höchstens 270)"
+    assert notes(draw(data, "de"))[0] == f"Rang unter {word} mit mindestens der Hälfte der Mannschaftsminuten (max. 270)"
 
 
 def test_another_role_the_mart_holds_for_the_player_stops_the_run():
@@ -227,6 +229,15 @@ REFUSALS = [
     _rows(_every, "position_player_count", 2),
     _rows(_every, "appearances", 1),
     lambda data: data.update(competitions=[]),
+    lambda data: data.update(shirt=[]),
+    lambda data: data["shirt"].append({"shirt_number": 17}),
+    lambda data: data["shirt"][0].update(shirt_number=None),
+    lambda data: data["shirt"][0].update(shirt_number=0),
+    lambda data: data.update(cards=[]),
+    lambda data: data["cards"].pop(),
+    lambda data: data["cards"].append(dict(data["cards"][0])),
+    lambda data: data["cards"][0].update(metric_value=None),
+    lambda data: data["cards"][1].update(metric_value=-1.0),
 ]
 
 
@@ -247,6 +258,14 @@ def test_a_player_has_one_featured_season(rows):
 def seed_rows():
     with (ROOT / "dbt_project" / "seeds" / "metric_catalogue.csv").open(encoding="utf-8", newline="") as seed:
         return [row for row in csv.DictReader(seed) if row["entity"] == "player"]
+
+
+def test_the_season_cards_stand_in_the_pages_order_with_a_zero_drawn():
+    markup = player.page(player.model(sample(), "en"))
+    cards = markup.split('class="kpi-row" data-n="3">')[1].split("</section>")[0]
+    assert [c.split("<")[0] for c in cards.split('class="kpi-v">')[1:]] == ["17", "16", "0"]
+    assert [c.split("<")[0] for c in cards.split('class="kpi-l">')[1:]] == [
+        "Appearances", "Goals", "Assists"]
 
 
 def test_the_rows_are_the_key_metrics_in_the_catalogues_order():

@@ -34,6 +34,10 @@ def sample():
             {"team_sk": 10, "contributing_competitions": ["CUP", "LG"], **window},
             {"team_sk": 20, "contributing_competitions": ["LG", "EUR"], **window},
         ],
+        "form": [
+            {"team_sk": sk, "window_type": "last_5", "recency_rank": rank, "result": result, "result_after_shootout": None}
+            for sk in (10, 20) for rank, result in enumerate("WDLLW", 1)
+        ],
         "standing": [{"team_sk": 10, **standing}, {"team_sk": 20, **standing}],
         "competitions": [
             {"league_code": "LG", "competition_name": "Zeta League"},
@@ -48,11 +52,21 @@ def test_every_stated_value_comes_from_the_data():
     for text in (
         "Spielvorschau · Zeta League", "<span>7. Spieltag</span>", "<span>So., 2. März 2031</span>",
         "<span>18:30 CET</span>", "<span>Ground &amp; Park</span>",
-        "Letzte 5 Pflichtspiele · Zeta League, Alpha Trophy und Beta Cup",
+        "Letzte 5 Pflichtspiele je Team",
         'Home Town <span class="nb">FC</span>', '<span class="nb">Awayside</span>',
         "#<b>3</b>", "<b>20</b> Punkte", "Diff. <b>−4</b>", 'src="crests/10-104.webp"',
     ):
         assert text in markup
+
+
+def test_the_last_results_stand_as_chips_with_the_most_recent_on_the_right():
+    data = sample()
+    data["form"][0]["result"], data["form"][0]["result_after_shootout"] = "D", "W"
+    markup = prematch.page(prematch.model(data))
+    chips = markup.split('<div class="cmp-head">')[1].split("</div><div></div>")[0]
+    assert chips.count('class="pill ') == 5
+    assert [c.split('"')[0] for c in chips.split('class="pill ')[1:]] == list("WLLDW")
+    assert chips.startswith('<div class="pills"><span class="pill W">S</span>')
 
 
 def test_labels_and_order_are_the_approved_ones():
@@ -120,6 +134,10 @@ REFUSALS = [
     _set(("standing", 0, "is_knockout"), True),
     _set(("standing",), []),
     _set(("window",), []),
+    _set(("form",), []),
+    _set(("form", 0, "recency_rank"), 9),
+    _set(("form", 0, "result"), "X"),
+    _set(("form", 5, "window_type"), "qualifiers"),
     _set(("window", 0, "window_type"), "qualifiers"),
     _set(("window", 0, "games_in_window"), 4),
     _set(("window", 0, "games_with_team_stats"), 4),
