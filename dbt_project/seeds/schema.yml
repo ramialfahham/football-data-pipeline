@@ -176,8 +176,9 @@ seeds:
   - name: round_names
     description: >
       Declares each provider round text of a competition: the copy key it is named by in EN, DE
-      and FI, its stage kind, the phase of the competition it belongs to, and whether the
-      competition's regulations play extra time before a penalty shoot-out in it. Every row names its
+      and FI, its stage kind, the phase of the competition it belongs to, whether the
+      competition's regulations play extra time before a penalty shoot-out in it, and, for a
+      national-team competition, whether it is played at the teams' home grounds. Every row names its
       competition and serves no other. A row matches the lower-cased round text with its pattern,
       which varies at most the matchday number and the group letter; the competition-season's own
       row wins over the competition's row for every season, each by lowest priority. Season rows
@@ -187,6 +188,7 @@ seeds:
     config:
       column_types:
         extra_time_before_shootout: boolean
+        played_at_home_grounds: boolean
     tests:
       - not_null_columns:
           name: not_null_columns_round_names
@@ -231,6 +233,10 @@ seeds:
         description: "true where the competition's regulations for the round's season play 30 minutes of extra time before a penalty shoot-out (in a two-legged tie: after the second leg), false where a level match goes straight to penalties; empty for a round never settled by a shoot-out. A shoot-out in a round with no value has no match length, and base_apif__fixtures_checked's not-null test fails on it."
       - name: extra_time_before_shootout_source
         description: "Where the competition's regulations state the value: the organiser's own regulations text where one is published, else the most specific secondary source. Empty where extra_time_before_shootout is."
+      - name: played_at_home_grounds
+        description: "For a national-team competition: true where the round's matches are played at a home ground of one of the two teams (home and away, or at the home of a designated team), false where they are played at venues the organiser chose (a host country's, or a centralised venue). Empty for a club competition."
+      - name: played_at_home_grounds_source
+        description: "The page that states where the round's matches are played in the seasons the row holds for. Empty where played_at_home_grounds is."
 
   - name: competition_phase_places
     description: >

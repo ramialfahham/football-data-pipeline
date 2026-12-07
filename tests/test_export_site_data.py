@@ -400,7 +400,7 @@ _SUMMARY_TEAMS = {
 def _summary_row(**overrides) -> dict:
     row = {
         "matches_played": 27, "total_goals": 104, "goals_per_match_played": 3.85,
-        "home_wins": 14, "away_wins": 8, "drawn_matches": 5,
+        "home_away_matches": 27, "home_wins": 14, "away_wins": 8, "home_away_draws": 5,
         "biggest_margin_fixture_sk": 1575154, "biggest_margin_home_team_sk": 160,
         "biggest_margin_away_team_sk": 163, "biggest_margin_goals_home": 5,
         "biggest_margin_goals_away": 0, "biggest_margin_round_name": "Regular Season - 3",
@@ -425,7 +425,8 @@ _SUMMARY_SLUGS = {
 def test_shape_season_summary_resolves_teams_and_fixtures_to_what_the_page_links():
     s = shape_season_summary(_summary_row(), _SUMMARY_TEAMS, _SUMMARY_SLUGS)
     assert s["matches_played"] == 27 and s["total_goals"] == 104 and s["goals_per_match"] == 3.85
-    assert s["home_wins"] == 14 and s["away_wins"] == 8 and s["drawn_matches"] == 5
+    assert s["home_away_matches"] == 27 and s["home_wins"] == 14
+    assert s["away_wins"] == 8 and s["home_away_draws"] == 5
     bm = s["biggest_margin"]
     assert bm["fixture_id"] == 1575154 and bm["goals_home"] == 5 and bm["goals_away"] == 0
     assert bm["slug"] == "2026-09-12-sc-freiburg-vs-gladbach", "the served slug, never built here"

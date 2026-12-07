@@ -358,6 +358,8 @@ models:
         description: The phase of the competition the round belongs to, from the round_names row that names it; its decisions are in competition_phases. NULL when no row of the competition covers the text.
       - name: extra_time_before_shootout
         description: "True where the round's regulations play 30 minutes of extra time before a penalty shoot-out, false where a level match goes straight to penalties, from the round_names row that names it. NULL for a round that is never settled by a shoot-out."
+      - name: played_at_home_grounds
+        description: "For a national-team competition, true where the round is played at a home ground of one of the two teams, false where it is played at venues the organiser chose, from the round_names row that names it. NULL for a club competition's round."
 
   - name: base_apif__standings
     description: >

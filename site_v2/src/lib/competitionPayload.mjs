@@ -54,9 +54,9 @@ export function seasonFacts(summary) {
     facts.push({ key: "goalsPerMatch", value: { number: summary.goals_per_match, decimals: 1 },
                  context: { goals: summary.total_goals, matches: summary.matches_played } });
   }
-  if (summary.home_wins != null && summary.matches_played != null) {
-    facts.push({ key: "homeWins", value: { count: summary.home_wins, of: summary.matches_played },
-                 context: { draws: summary.drawn_matches, awayWins: summary.away_wins } });
+  if (summary.home_wins != null && summary.home_away_matches != null) {
+    facts.push({ key: "homeWins", value: { count: summary.home_wins, of: summary.home_away_matches },
+                 context: { draws: summary.home_away_draws, awayWins: summary.away_wins } });
   }
   if (summary.biggest_margin) {
     facts.push({ key: "biggestMargin", value: { score: summary.biggest_margin }, context: { match: summary.biggest_margin } });

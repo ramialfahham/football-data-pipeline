@@ -1934,7 +1934,7 @@ models:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [league_code, season_api_year]
       - dbt_utils.expression_is_true:
-          expression: "home_wins is null or matches_played = home_wins + away_wins + drawn_matches"
+          expression: "home_wins is null or home_away_matches = home_wins + away_wins + home_away_draws"
           name: competition_season_summary_results_sum_to_matches
       - dbt_utils.expression_is_true:
           expression: "matches_played >= 1"
@@ -1969,10 +1969,14 @@ models:
         description: "Goals scored in those matches, both sides."
       - name: goals_per_match_played
         description: "Total goals divided by matches played, two decimals. A tally of the season, not the team metric of the same idea."
+      - name: home_away_matches
+        description: "The finished matches the home/draw/away split counts, the matches played at the home side's ground: every match of a club competition; of a national-team competition only the matches of rounds played at the teams' home grounds (dim_round.played_at_home_grounds) whose venue lies in the home team's territory (fct_fixture.venue_country), so a host's venue or a neutral ground counts in none. A match awarded without being played counts in none; one played and then awarded counts by its score on the pitch. NULL where the season has no such match."
       - name: home_wins
-        description: "Matches the home side won; null for national-team competitions."
+        description: "Of home_away_matches, the matches the home side won; NULL where home_away_matches is."
+      - name: home_away_draws
+        description: "Of home_away_matches, the matches drawn; NULL where home_away_matches is."
       - name: away_wins
-        description: "Matches the away side won; null for national-team competitions."
+        description: "Of home_away_matches, the matches the away side won; NULL where home_away_matches is."
       - name: drawn_matches
         description: "Matches drawn."
       - name: biggest_margin_fixture_sk
