@@ -2,7 +2,8 @@
 -- Entity resolution for dim_venue: the fixtures give a venue id, name and city but no country,
 -- and the country comes from the other sources, in this order: the country of the competitions
 -- its fixtures belong to, the country of a team whose home ground the venue is, the country most
--- of its home teams belong to. Grain: venue_api_id.
+-- of its home teams belong to. A venue_country_corrections row for the venue id wins over all
+-- three. Grain: venue_api_id.
 
 with import_fixtures as (
     select * from {{ ref('base_apif__fixtures_next') }}
@@ -14,6 +15,11 @@ import_teams as (
 
 import_leagues as (
     select * from {{ ref('base_apif__league_entity') }}
+),
+
+import_venue_country_corrections as (
+    select * from {{ ref('venue_country_corrections') }}
+    where fixture_id is null and venue_api_id is not null
 ),
 
 fixture_venues as (
@@ -84,6 +90,7 @@ select
     latest_label.venue_name,
     latest_label.venue_city,
     coalesce(
+        import_venue_country_corrections.venue_country,
         competition_country.country_name,
         ground_country.country_name,
         home_team_country.country_name
@@ -95,3 +102,5 @@ left join ground_country
     on latest_label.venue_api_id = ground_country.venue_api_id
 left join home_team_country
     on latest_label.venue_api_id = home_team_country.venue_api_id
+left join import_venue_country_corrections
+    on latest_label.venue_api_id = import_venue_country_corrections.venue_api_id

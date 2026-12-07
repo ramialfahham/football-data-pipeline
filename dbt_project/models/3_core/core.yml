@@ -197,7 +197,7 @@ models:
 
       The fixtures carry no venue country. It is taken from the competitions its fixtures belong
       to, else from a team whose home ground the venue is, else from the country most of its home
-      teams belong to.
+      teams belong to; a `venue_country_corrections` row for the venue id wins over all three.
       The zone is the venue's row in the `venue_time_zones` seed, else its country's default. A
       venue of a country that spans zones, with no seed row, has no zone and fails the not_null
       test: a wrong zone is never guessed.
@@ -1125,6 +1125,8 @@ models:
         description: "Venue name at the time the fixture was ingested."
       - name: venue_city_snapshot
         description: "Venue city at the time the fixture was ingested."
+      - name: venue_country
+        description: "The football association territory the venue lies in (Wales, Martinique and Macao are their own): the venue_country_corrections row for the fixture, else the one for its venue name and city, else dim_venue's country. NULL where none gives one."
       - name: raw_ingested_at
         description: "{{ doc('raw_ingested_at') }}"
 
