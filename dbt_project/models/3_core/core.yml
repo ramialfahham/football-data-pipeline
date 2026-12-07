@@ -737,14 +737,6 @@ models:
         description: "General/listed position, from /players/profiles."
       - name: raw_ingested_at
         description: "{{ doc('raw_ingested_at') }}"
-      - name: player_squad_age
-        description: "The age on the player's newest squad list, in whole years when that list was fetched. NULL when no list gives one."
-        tests:
-          - dbt_utils.accepted_range:
-              min_value: 13
-              max_value: 100
-      - name: player_squad_age_at
-        description: "When the squad list that gives player_squad_age was fetched. NULL when player_squad_age is."
 
   - name: dim_player_team_season_mapping
     description: >

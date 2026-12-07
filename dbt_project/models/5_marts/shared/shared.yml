@@ -1654,10 +1654,8 @@ models:
         description: "First and last name; the provider's short name when either is missing."
       - name: player_age
         description: >
-          The player's age in whole years today, from the birth date. Without one, the age on the
-          player's newest squad list plus the whole years since that list was fetched, so it can be a
-          year low. NULL when neither source gives one. Checked by
-          tests/assert_player_age_from_birth_date_or_squad_list.sql.
+          The player's age in whole years today, from the birth date. NULL without a birth date. The
+          rule is the age_on macro, checked by tests/assert_age_on_fixed_dates.sql.
       - name: position_group
         description: "GK, DEF, MID or ATT: the player's position as int_player__page_profile sets it, the same on each of the player's rows. NULL only for a player with no position in any match that counts. Checked by tests/assert_player_position_from_match_data.sql."
         tests:

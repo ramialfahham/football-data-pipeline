@@ -62,7 +62,6 @@ BASE_READERS = [
     ("base_apif__lineup_fetches.sql", "stg_apif__lineups", ["fixture_id is not null", "team_id is not null"]),
     ("base_apif__squads.sql", "stg_apif__squads", ["team_id is not null"]),
     ("base_apif__squads.sql", "stg_apif__squads", ["team_id is not null", "player_id is not null"]),
-    ("base_apif__squad_player_ages.sql", "stg_apif__squads", ["player_id is not null", "team_id is not null"]),
     ("base_apif__standings.sql", "stg_apif__standings", ["team_id is not null", "season is not null"]),
     ("base_apif__coaches.sql", "stg_apif__coaches", ["stg.coach_id is not null"]),
     ("base_apif__coach_career.sql", "stg_apif__coach_career", ["coach_id is not null", "team_id is not null"]),
