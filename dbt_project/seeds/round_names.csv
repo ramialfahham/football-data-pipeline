@@ -167,8 +167,8 @@ CNL,2023,1311,^3rd place final$,roundThirdPlace,Third-place play-off,,,placement
 CNL,2024,1312,^3rd place final$,roundThirdPlace,Third-place play-off,,,placement,Placement matches,true,https://www.concacaf.com/media/5qsbolpb/2024-concacaf-nations-league-regulations-eng.pdf
 CNL,,1320,^final$,roundFinal,Final,,,final,Final,true,https://www.concacaf.com/media/2x2dafie/20260119-2894-regulations-cnl-2026-27-english.pdf
 CNL,,1330,^league ([abc]) - (\d+)$,roundNationsLeagueMatchday,League {g} · Matchday {n},(\d+)$,^league ([a-d]),table,League phase,,
-CNL,,1340,^play-in final$,,,,,knockout,Knockout rounds,true,https://www.concacaf.com/media/2x2dafie/20260119-2894-regulations-cnl-2026-27-english.pdf
-CNL,,1350,^play-in round$,,,,,knockout,Knockout rounds,true,https://www.concacaf.com/media/5qsbolpb/2024-concacaf-nations-league-regulations-eng.pdf
+CNL,,1340,^play-in final$,roundPlayInFinal,Play-In final,,,knockout,Knockout rounds,true,https://www.concacaf.com/media/2x2dafie/20260119-2894-regulations-cnl-2026-27-english.pdf
+CNL,,1350,^play-in round$,roundPlayInRound,Play-In round,,,knockout,Knockout rounds,true,https://www.concacaf.com/media/5qsbolpb/2024-concacaf-nations-league-regulations-eng.pdf
 CNL,,1360,^play-offs$,roundPlayoffRound,Play-off round,,,knockout,Knockout rounds,,
 CNL,,1370,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout,Knockout rounds,true,https://www.concacaf.com/media/5qsbolpb/2024-concacaf-nations-league-regulations-eng.pdf
 CNL,,1380,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds,false,https://www.concacaf.com/media/2x2dafie/20260119-2894-regulations-cnl-2026-27-english.pdf
@@ -368,14 +368,14 @@ UESC,,3290,^final$,roundFinal,Final,,,final,Final,false,https://documents.uefa.c
 UESC,2021,3291,^final$,roundFinal,Final,,,final,Final,true,https://en.wikipedia.org/wiki/2022_UEFA_Super_Cup
 UESC,2022,3292,^final$,roundFinal,Final,,,final,Final,true,https://en.wikipedia.org/wiki/2022_UEFA_Super_Cup
 UNL,,3300,^league ([abcd]) - (\d+)$,roundNationsLeagueMatchday,League {g} · Matchday {n},(\d+)$,^league ([a-d]),table,League phase,,
-UNL,,3310,^play-offs a/b$,,,,,knockout,Promotion and relegation play-offs,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Nations-League-2026/27/Article-18-Extra-time-and-penalty-shoot-outs-Online
-UNL,,3320,^play-offs b/c$,,,,,knockout,Promotion and relegation play-offs,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Nations-League-2026/27/Article-18-Extra-time-and-penalty-shoot-outs-Online
-UNL,,3330,^quarter-finals - league a$,,,,,knockout,Knockout rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Nations-League-2026/27/Article-18-Extra-time-and-penalty-shoot-outs-Online
+UNL,,3310,^play-offs a/b$,roundNlPlayoffsAB,League A/B play-offs,,,knockout,Promotion and relegation play-offs,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Nations-League-2026/27/Article-18-Extra-time-and-penalty-shoot-outs-Online
+UNL,,3320,^play-offs b/c$,roundNlPlayoffsBC,League B/C play-offs,,,knockout,Promotion and relegation play-offs,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Nations-League-2026/27/Article-18-Extra-time-and-penalty-shoot-outs-Online
+UNL,,3330,^quarter-finals - league a$,roundNlQuarterFinalsLeagueA,"League A, Quarter-finals",,,knockout,Knockout rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Nations-League-2026/27/Article-18-Extra-time-and-penalty-shoot-outs-Online
 UNL,,3332,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Nations-League-2026/27/Article-18-Extra-time-and-penalty-shoot-outs-Online
 UNL,,3334,^3rd place final$,roundThirdPlace,Third-place play-off,,,placement,Placement matches,false,https://documents.uefa.com/r/Regulations-of-the-UEFA-Nations-League-2026/27/Article-18-Extra-time-and-penalty-shoot-outs-Online
 UNL,,3336,^final$,roundFinal,Final,,,final,Final,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Nations-League-2026/27/Article-18-Extra-time-and-penalty-shoot-outs-Online
 UNL,,3338,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Nations-League-2026/27/Article-18-Extra-time-and-penalty-shoot-outs-Online
-UNL,,3339,^play-offs c/d$,,,,,knockout,Promotion and relegation play-offs,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Nations-League-2026/27/Article-18-Extra-time-and-penalty-shoot-outs-Online
+UNL,,3339,^play-offs c/d$,roundNlPlayoffsCD,League C/D play-offs,,,knockout,Promotion and relegation play-offs,true,https://documents.uefa.com/r/Regulations-of-the-UEFA-Nations-League-2026/27/Article-18-Extra-time-and-penalty-shoot-outs-Online
 VL,,3340,^championship group - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table,Championship round,,
 VL,,3350,^championship round - (\d+)$,roundVlChampionshipMatchday,Championship group · Matchday {n},(\d+)$,,table,Championship round,,
 VL,,3360,^conference league play-offs - 1st round$,,,,,knockout,Conference League play-offs,true,https://aws.fbref.com/en/matches/fe3b1c8d/Haka-IF-Gnistan-October-26-2024-Veikkausliiga
