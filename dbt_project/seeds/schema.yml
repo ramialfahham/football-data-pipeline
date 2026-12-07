@@ -184,7 +184,7 @@ seeds:
       row wins over the competition's row for every season, each by lowest priority. Season rows
       hold rounds whose meaning follows that season's format. Hand-authored;
       base_apif__fixture_rounds applies it, assert_every_round_is_declared fails on a round no row
-      declares, and assert_every_round_text_resolves fails on a latest-season round with no name.
+      declares, and assert_every_round_text_resolves fails on a round with no name.
     config:
       column_types:
         extra_time_before_shootout: boolean
@@ -215,7 +215,7 @@ seeds:
       - name: pattern
         description: A BigQuery regular expression matched against the whole lower-cased, trimmed round text.
       - name: label_i18n_key
-        description: "The copy key the round is named by on a page. Empty for a round no approved name covers yet: it shows no name, and assert_every_round_text_resolves fails the build when it is in a latest season."
+        description: "The copy key the round is named by on a page. assert_every_round_text_resolves fails the build on a round with no name."
       - name: label_en
         description: The name in English, for a reader of the seed; the site's copy is in strings.ts.
       - name: n_regex
