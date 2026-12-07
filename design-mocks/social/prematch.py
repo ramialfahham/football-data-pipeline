@@ -40,6 +40,7 @@ METRICS = (
     ("passes_share_pct", "Ballbesitz", "pct", "high"),
 )
 # The German short forms of Intl's de-DE, which the site prints.
+RESULT_LETTERS = {"W": "S", "D": "U", "L": "N"}
 WEEKDAYS = ("Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", "So.")
 MONTHS = ("Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez.")
 
@@ -56,6 +57,10 @@ QUERIES = {
                contributing_competitions, {", ".join(m[0] for m in METRICS)}
         from `{MARTS}.mart_team_window_metrics`
         where fixture_sk = @fixture_sk""",
+    "form": f"""
+        select team_sk, window_type, recency_rank, result, result_after_shootout
+        from `{MARTS}.mart_team_momentum_window`
+        where upcoming_fixture_sk = @fixture_sk""",
     "standing": f"""
         select team_sk, is_knockout, league_rank, standing_points, standing_goals_diff
         from `{MARTS}.mart_fixture_standing_context`
@@ -179,12 +184,23 @@ def model(data):
             raise Refused(f"window of {name}: `contributing_competitions` has no value")
         contributing += codes
 
+        results = sorted(
+            (r for r in data["form"] if r["team_sk"] == sk and r.get("window_type") == "last_5"),
+            key=lambda r: r.get("recency_rank") or 99,
+        )
+        if [r.get("recency_rank") for r in results] != list(range(1, WINDOW + 1)):
+            raise Refused(f"form of {name}: expected the last {WINDOW} matches ranked 1 to {WINDOW}")
+        form = [r.get("result_after_shootout") or r.get("result") for r in reversed(results)]
+        if any(result not in RESULT_LETTERS for result in form):
+            raise Refused(f"form of {name}: a result is not W, D or L")
+
         teams.append({
             "sk": sk,
             "name": name,
             "rank": need(stand, "league_rank", f"standing of {name}"),
             "points": need(stand, "standing_points", f"standing of {name}"),
             "goal_diff": need(stand, "standing_goals_diff", f"standing of {name}"),
+            "form": form,
             "metrics": {m[0]: need(window, m[0], f"window of {name}") for m in METRICS},
         })
 
@@ -268,6 +284,12 @@ def cmp_row(label, sub, shown, widths, side):
     )
 
 
+def form_pills(team, letters=RESULT_LETTERS):
+    """The side's last results, the most recent on the right, as the match page's result chips."""
+    chips = "".join(f'<span class="pill {r}">{letters[r]}</span>' for r in team["form"])
+    return f'<div class="pills">{chips}</div>'
+
+
 def metric_row(home, away, column, label, kind, better):
     h, a = home["metrics"][column], away["metrics"][column]
     hd, ad = fmt(h, kind), fmt(a, kind)
@@ -306,8 +328,8 @@ def page(m):
         m, "Spielvorschau",
         f'{team_block(m["home"])}<div class="vs">gegen</div>{team_block(m["away"])}',
         f"""<div class="sechead"><span class="eyebrow">Formvergleich</span></div>
-<p class="li-note">Letzte {WINDOW} Pflichtspiele · {esc(joined(m["window_competitions"]))}</p>
-<div class="cmp">{rows}</div>""",
+<p class="li-note">Letzte {WINDOW} Pflichtspiele je Team</p>
+<div class="cmp"><div class="cmp-head">{form_pills(m["home"])}<div></div>{form_pills(m["away"])}</div>{rows}</div>""",
     )
 
 

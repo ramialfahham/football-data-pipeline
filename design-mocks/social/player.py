@@ -39,9 +39,11 @@ TEXT = {
     "de": {
         "status": "Spielerprofil",
         "section": "Im Vergleich zu anderen Spielern",
-        "ranked": "Rang unter {count} {among} mit mindestens der Hälfte der Mannschaftsminuten (höchstens {cap})",
-        "per90": "Alle Werte pro 90 Minuten",
+        "ranked": "Rang unter {among} mit mindestens der Hälfte der Mannschaftsminuten (max. {cap})",
+        "per90": "Alle Werte pro 90 Minuten.",
         "sample": "{name}: {minutes} Minuten {role} in {appearances} Einsätzen",
+        "season": "Diese Saison",
+        "cards": ("Einsätze", "Tore", "Vorlagen"),
         "others": "Andere {others}",
         "median": "Median",
         "age": "Alter {age}",
@@ -50,9 +52,11 @@ TEXT = {
     "en": {
         "status": "Player profile",
         "section": "Compared with other players",
-        "ranked": "Ranked among {count} {among} with at least half of their team's minutes ({cap} at most)",
-        "per90": "All values per 90 minutes",
+        "ranked": "Ranked among {among} with at least half their team's minutes (max. {cap})",
+        "per90": "Per 90 minutes.",
         "sample": "{name}: {minutes} minutes {role} in {appearances} appearances",
+        "season": "This season",
+        "cards": ("Appearances", "Goals", "Assists"),
         "others": "Other {others}",
         "median": "Median",
         "age": "Age {age}",
@@ -90,7 +94,7 @@ GERMAN_NATIONS = {"Spain": "Spanien"}
 LANGS = tuple(TEXT)
 
 PROFILE_COLUMNS = (
-    "player_sk", "season_sk", "season_label", "league_code", "entity_type", "is_featured_season",
+    "player_sk", "season_sk", "season_api_year", "season_label", "league_code", "entity_type", "is_featured_season",
     "player_name", "player_nationality", "player_age", "player_height", "position_group", "position_role",
     "current_club_team_sk", "current_club_name",
 )
@@ -98,7 +102,18 @@ PEER_COLUMNS = (
     "player_sk", "season_sk", "position_group", "page_tab", "metric_key", "metric_value", "peer_median",
     "peer_count", "position_player_count", "rank_best_first", "minutes", "appearances",
 )
+CARD_KEYS = ("appearances", "goals_player", "assists_player")
 QUERIES = {
+    "cards": f"""
+        select metric_key, metric_value
+        from `{base.MARTS}.mart_player_window_metrics`
+        where player_sk = @player_sk and page_tab = 'club' and is_card
+          and metric_key in ({", ".join(repr(key) for key in CARD_KEYS)})""",
+    "shirt": f"""
+        select distinct shirt_number
+        from `{base.MARTS}.mart_player_fixture_stats`
+        where player_sk = @player_sk and team_sk = @team_sk and season_api_year = @season_year
+          and page_tab = 'club' and has_stat_line""",
     "profile": f"""
         select {", ".join(PROFILE_COLUMNS)}
         from `{base.MARTS}.mart_player_profile`
@@ -222,6 +237,18 @@ def model(data, lang):
     if appearances < 2:
         raise Refused("the player's rows: the note has no wording for fewer than 2 appearances")
 
+    served = {r.get("metric_key"): r.get("metric_value") for r in data["cards"]}
+    if len(data["cards"]) != len(CARD_KEYS) or set(served) != set(CARD_KEYS):
+        raise Refused(f"cards: expected one row each of {', '.join(CARD_KEYS)}, found {len(data['cards'])} rows")
+    cards = [number(served, key, "cards") for key in CARD_KEYS]
+    if any(value < 0 for value in cards):
+        raise Refused("cards: a value is below zero")
+
+    numbers = {r.get("shirt_number") for r in data["shirt"]}
+    if len(numbers) != 1:
+        raise Refused(f"shirt: expected one shirt number at the club this season, found {sorted(map(str, numbers))}")
+    shirt = whole({"shirt_number": numbers.pop()}, "shirt_number", "shirt")
+
     competition = base.competition_names(data)
     club_sk = need(profile, "current_club_team_sk", "profile")
     return {
@@ -235,10 +262,11 @@ def model(data, lang):
         "nation": nation_word(need(profile, "player_nationality", "profile"), lang),
         "age": whole(profile, "player_age", "profile"),
         "height": whole(profile, "player_height", "profile"),
-        "count": entered,
         "minutes": minutes,
         "appearances": appearances,
         "metrics": metrics,
+        "cards": cards,
+        "shirt": shirt,
     }
 
 
@@ -262,6 +290,20 @@ def ordinal(rank, lang):
 def place(value, low, high):
     """Where a value stands on its line in percent, inside an inset that keeps each dot whole."""
     return 50 if high == low else 3 + (value - low) / (high - low) * 94
+
+
+def card_row(m):
+    """The Player page's This season cards: appearances, goals, assists."""
+    lang = m["lang"]
+    shown = [base.rounded(value, "1") for value in m["cards"]]
+    cards = "".join(
+        f'<div class="kpi"><div class="kpi-in"><span class="kpi-v">{grouped(int(value), lang)}</span>'
+        f'<span class="kpi-t"><span class="kpi-l">{label}</span></span></div></div>'
+        for value, label in zip(shown, TEXT[lang]["cards"])
+    )
+    return (
+        f'<div class="kpis"><div class="kpi-row" data-n="{len(shown)}">{cards}</div></div>'
+    )
 
 
 def strip_row(metric, label, lang):
@@ -288,6 +330,7 @@ def page(m):
         f"<span>{fact}</span>"
         for fact in (
             word,
+            f"#{m['shirt']}",
             f"<b>{esc(m['club'])}</b>",
             esc(m["nation"]),
             text["age"].format(age=m["age"]),
@@ -295,9 +338,8 @@ def page(m):
         )
     )
     notes = "<br>".join((
-        text["ranked"].format(count=grouped(m["count"], lang), among=among, cap=MIN_MINUTES),
-        text["per90"],
-        text["sample"].format(
+        text["ranked"].format(among=among, cap=MIN_MINUTES),
+        text["per90"] + " " + text["sample"].format(
             name=name, minutes=grouped(m["minutes"], lang), role=role, appearances=m["appearances"]
         ),
     ))
@@ -316,6 +358,9 @@ def page(m):
 <div class="pname">{name}</div>
 <div class="facts-line">{facts}</div></div>
 </header>
+<section class="cards">
+{card_row(m)}
+</section>
 <section>
 <div class="sechead"><span class="eyebrow">{text["section"]}</span></div>
 <p class="li-note">{notes}</p>
@@ -378,9 +423,11 @@ def fetch(player_sk):
             query_parameters=[bigquery.ScalarQueryParameter(*p) for p in params], **kwargs
         )
 
-    def params(name, season="", pool=""):
+    def params(name, season="", pool="", team=0, year=0):
         return {
             "profile": [("player_sk", "INT64", player_sk)],
+            "cards": [("player_sk", "INT64", player_sk)],
+            "shirt": [("player_sk", "INT64", player_sk), ("team_sk", "INT64", team), ("season_year", "INT64", year)],
             "peers": [("season_sk", "STRING", season), ("position_group", "STRING", pool)],
             "competitions": [],
         }[name]
@@ -404,7 +451,11 @@ def fetch(player_sk):
 
     profile = featured(run("profile", params("profile")))
     peers = run("peers", params("peers", need(profile, "season_sk", "profile"), pool_of(profile)))
-    data = {"profile": profile, "peers": peers, "competitions": run("competitions", params("competitions"))}
+    shirt = run("shirt", params(
+        "shirt", team=int(need(profile, "current_club_team_sk", "profile")),
+        year=int(need(profile, "season_api_year", "profile")),
+    ))
+    data = {"profile": profile, "peers": peers, "shirt": shirt, "cards": run("cards", params("cards")), "competitions": run("competitions", params("competitions"))}
     print(f"BigQuery billed: {billed / 1e6:.1f} MB")
     return json.loads(json.dumps(data, default=str, ensure_ascii=False))
 
