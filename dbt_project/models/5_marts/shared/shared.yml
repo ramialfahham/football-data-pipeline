@@ -1605,8 +1605,13 @@ models:
             - season_sk
             - league_code
             - is_current_team
+            - season_label
+            - player_full_name
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [player_sk, season_sk]
+      - dbt_utils.expression_is_true:
+          expression: "not has_club_tab or (current_club_team_sk is not null and current_club_name is not null)"
+          name: player_profile_club_tab_has_current_club
       - dbt_utils.expression_is_true:
           expression: "passes_accuracy_player_pct is null or (passes_accuracy_player_pct between 0 and 1)"
           name: player_profile_passes_accuracy_player_pct_in_range
@@ -1648,9 +1653,13 @@ models:
       - name: player_full_name
         description: "First and last name; the provider's short name when either is missing."
       - name: player_age
-        description: "The player's age in whole years today. NULL without a birth date."
+        description: >
+          The player's age in whole years today, from the birth date. Without one, the age on the
+          player's newest squad list plus the whole years since that list was fetched, so it can be a
+          year low. NULL when neither source gives one. Checked by
+          tests/assert_player_age_from_birth_date_or_squad_list.sql.
       - name: position_group
-        description: "GK, DEF, MID or ATT: the player's position as int_player__page_profile sets it, the same on each of the player's rows."
+        description: "GK, DEF, MID or ATT: the player's position as int_player__page_profile sets it, the same on each of the player's rows. NULL only for a player with no position in any match that counts. Checked by tests/assert_player_position_from_match_data.sql."
         tests:
           - accepted_values:
               values: ["GK", "DEF", "MID", "ATT"]

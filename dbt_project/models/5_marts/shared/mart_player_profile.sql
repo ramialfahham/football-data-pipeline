@@ -142,8 +142,13 @@ select
     p.player_first_name,
     p.player_last_name,
     p.player_full_name,
-    date_diff(current_date(), p.player_birth_date, year)
-    - if(format_date('%m%d', current_date()) < format_date('%m%d', p.player_birth_date), 1, 0) as player_age,
+    coalesce(
+        date_diff(current_date(), p.player_birth_date, year)
+        - if(format_date('%m%d', current_date()) < format_date('%m%d', p.player_birth_date), 1, 0),
+        p.player_squad_age
+        + date_diff(current_date(), date(p.player_squad_age_at), year)
+        - if(format_date('%m%d', current_date()) < format_date('%m%d', date(p.player_squad_age_at)), 1, 0)
+    ) as player_age,
     p.player_nationality,
     nt.team_sk as nationality_team_sk,
     p.player_birth_date,
