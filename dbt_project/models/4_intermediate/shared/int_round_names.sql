@@ -1,10 +1,9 @@
 {#
     int_round_names — every distinct round text of a competition-season as its competition
-    declares it, from dim_round, with the competition's latest season marked.
+    declares it, from dim_round.
 
-    Grain: (league_code, season_api_year, round_name). is_latest_season marks the season the
-    competition pages show; assert_every_round_text_resolves fails on a round of that season with
-    no name.
+    Grain: (league_code, season_api_year, round_name). assert_every_round_text_resolves fails on a
+    round with no name.
 #}
 
 select
@@ -18,6 +17,5 @@ select
     needs_number,
     needs_letter,
     decides_title,
-    away_goals_rule,
-    season_api_year = max(season_api_year) over (partition by league_code) as is_latest_season
+    away_goals_rule
 from {{ ref('dim_round') }}

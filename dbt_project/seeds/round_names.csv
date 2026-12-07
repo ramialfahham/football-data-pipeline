@@ -32,15 +32,15 @@ AFCON,,300,^round of 16$,roundOf16,Round of 16,,,knockout,Knockout rounds,true,h
 AFCON,,310,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds,true,https://www.cafonline.com/media/2c0jm3gj/afcon-regulations.pdf
 APD,,320,^1st phase - 8th finals$,roundOf16,Round of 16,,,knockout,Apertura play-offs,false,https://assets1.afa.com.ar/6616.pdf
 APD,,330,^1st phase - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Copa de la Liga group stage,,
-APD,2025,340,^1st phase - (\d+)$,,,,,table,Apertura,,
+APD,2025,340,^1st phase - (\d+)$,roundAperturaMatchday,Apertura · Matchday {n},(\d+)$,,table,Apertura,,
 APD,,350,^1st phase - final$,roundFinal,Final,,,final,Copa de la Liga play-offs,true,https://assets1.afa.com.ar/6616.pdf
-APD,2025,360,^1st phase - final$,,,,,final,Apertura play-offs,true,https://assets1.afa.com.ar/6616.pdf
+APD,2025,360,^1st phase - final$,roundFinal,Final,,,final,Apertura play-offs,true,https://assets1.afa.com.ar/6616.pdf
 APD,,370,^1st phase - quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Copa de la Liga play-offs,false,https://assets1.afa.com.ar/6616.pdf
-APD,2025,380,^1st phase - quarter-finals$,,,,,knockout,Apertura play-offs,false,https://assets1.afa.com.ar/6616.pdf
+APD,2025,380,^1st phase - quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Apertura play-offs,false,https://assets1.afa.com.ar/6616.pdf
 APD,,390,^1st phase - semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Copa de la Liga play-offs,false,https://assets1.afa.com.ar/6616.pdf
-APD,2025,400,^1st phase - semi-finals$,,,,,knockout,Apertura play-offs,false,https://assets1.afa.com.ar/6616.pdf
+APD,2025,400,^1st phase - semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Apertura play-offs,false,https://assets1.afa.com.ar/6616.pdf
 APD,,410,^2nd phase - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season,,
-APD,2025,420,^2nd phase - (\d+)$,,,,,table,Clausura,,
+APD,2025,420,^2nd phase - (\d+)$,roundClausuraMatchday,Clausura · Matchday {n},(\d+)$,,table,Clausura,,
 APD,,430,^apertura - (\d+)$,roundAperturaMatchday,Apertura · Matchday {n},(\d+)$,,table,Apertura,,
 APD,,440,^apertura - final$,roundFinal,Final,,,final,Apertura play-offs,true,https://www.ligaprofesional.ar/wp-content/uploads/2026/01/Reglamento-Torneos-LPF-Primera-2026.pdf
 APD,,450,^apertura - quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Apertura play-offs,true,https://www.ligaprofesional.ar/wp-content/uploads/2026/01/Reglamento-Torneos-LPF-Primera-2026.pdf
@@ -137,19 +137,19 @@ CDR,,1170,^round of 32$,roundOf32,Round of 32,,,knockout,Knockout rounds,true,ht
 CDR,,1180,^round of 64$,roundOf,Round of {n},(\d+)$,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
 CDR,,1190,^semi-finals$,roundSemiFinals,Semi-finals,,,knockout,Knockout rounds,true,https://rfef.es/sites/default/files/2025-06/5._Torneos_Federacion.pdf
 CIT,,1200,^1st round$,roundFirstRound,First round,,,knockout,Knockout rounds,false,https://img.legaseriea.it/vimages/66b3723c/253%20-%20Regolamento%20Coppa%20Italia%20Frecciarossa%202024-2027%20(1).pdf
-CIT,2021,1201,^1st round$,,,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
-CIT,2022,1202,^1st round$,,,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
-CIT,2023,1203,^1st round$,,,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
+CIT,2021,1201,^1st round$,roundFirstRound,First round,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
+CIT,2022,1202,^1st round$,roundFirstRound,First round,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
+CIT,2023,1203,^1st round$,roundFirstRound,First round,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
 CIT,,1210,^2nd round$,roundSecondRound,Second round,,,knockout,Knockout rounds,false,https://img.legaseriea.it/vimages/66b3723c/253%20-%20Regolamento%20Coppa%20Italia%20Frecciarossa%202024-2027%20(1).pdf
-CIT,2021,1211,^2nd round$,,,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
-CIT,2022,1212,^2nd round$,,,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
-CIT,2023,1213,^2nd round$,,,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
+CIT,2021,1211,^2nd round$,roundSecondRound,Second round,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
+CIT,2022,1212,^2nd round$,roundSecondRound,Second round,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
+CIT,2023,1213,^2nd round$,roundSecondRound,Second round,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
 CIT,,1220,^3rd round$,roundThirdRound,Third round,,,knockout,Knockout rounds,false,https://img.legaseriea.it/vimages/66b3723c/253%20-%20Regolamento%20Coppa%20Italia%20Frecciarossa%202024-2027%20(1).pdf
 CIT,,1230,^final$,roundFinal,Final,,,final,Final,true,https://img.legaseriea.it/vimages/66b3723c/253%20-%20Regolamento%20Coppa%20Italia%20Frecciarossa%202024-2027%20(1).pdf
 CIT,,1240,^preliminary round$,roundPreliminaryRound,Preliminary round,,,knockout,Knockout rounds,false,https://img.legaseriea.it/vimages/66b3723c/253%20-%20Regolamento%20Coppa%20Italia%20Frecciarossa%202024-2027%20(1).pdf
-CIT,2021,1241,^preliminary round$,,,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
-CIT,2022,1242,^preliminary round$,,,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
-CIT,2023,1243,^preliminary round$,,,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
+CIT,2021,1241,^preliminary round$,roundPreliminaryRound,Preliminary round,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
+CIT,2022,1242,^preliminary round$,roundPreliminaryRound,Preliminary round,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
+CIT,2023,1243,^preliminary round$,roundPreliminaryRound,Preliminary round,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
 CIT,,1250,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds,false,https://img.legaseriea.it/vimages/66b3723c/253%20-%20Regolamento%20Coppa%20Italia%20Frecciarossa%202024-2027%20(1).pdf
 CIT,2021,1251,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
 CIT,2022,1252,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,Knockout rounds,true,https://sport.sky.it/calcio/coppa-italia/coppa-italia-regolamento-2021-2024
@@ -243,15 +243,15 @@ GCUP,,2040,^final$,roundFinal,Final,,,final,Final,true,https://www.concacaf.com/
 GCUP,,2050,^group stage - (\d+)$,roundGroupStageMatchday,Group stage · Matchday {n},(\d+)$,,table,Group stage,,
 GCUP,,2060,^quarter-finals$,roundQuarterfinalsAm,Quarterfinals,,,knockout,Knockout rounds,false,https://www.concacaf.com/competitions/gold-cup/news/2025-concacaf-gold-cup-knockout-stage-matchups-and-match-schedule
 GCUP,,2070,^semi-finals$,roundSemifinalsAm,Semifinals,,,knockout,Knockout rounds,false,https://www.concacaf.com/competitions/gold-cup/news/2025-concacaf-gold-cup-knockout-stage-matchups-and-match-schedule
-J1,2026,2080,^11th place$,,,,,placement,Play-offs,true,https://www.jleague.jp/special/2026specialseason/j1/
-J1,2026,2090,^13th place$,,,,,placement,Play-offs,true,https://www.jleague.jp/special/2026specialseason/j1/
-J1,2026,2100,^15th place$,,,,,placement,Play-offs,true,https://www.jleague.jp/special/2026specialseason/j1/
-J1,2026,2110,^17th place$,,,,,placement,Play-offs,true,https://www.jleague.jp/special/2026specialseason/j1/
-J1,2026,2120,^19th place$,,,,,placement,Play-offs,true,https://www.jleague.jp/special/2026specialseason/j1/
+J1,2026,2080,^11th place$,roundPlacePlayoff,Play-off for place {n},^(\d+),,placement,Play-offs,true,https://www.jleague.jp/special/2026specialseason/j1/
+J1,2026,2090,^13th place$,roundPlacePlayoff,Play-off for place {n},^(\d+),,placement,Play-offs,true,https://www.jleague.jp/special/2026specialseason/j1/
+J1,2026,2100,^15th place$,roundPlacePlayoff,Play-off for place {n},^(\d+),,placement,Play-offs,true,https://www.jleague.jp/special/2026specialseason/j1/
+J1,2026,2110,^17th place$,roundPlacePlayoff,Play-off for place {n},^(\d+),,placement,Play-offs,true,https://www.jleague.jp/special/2026specialseason/j1/
+J1,2026,2120,^19th place$,roundPlacePlayoff,Play-off for place {n},^(\d+),,placement,Play-offs,true,https://www.jleague.jp/special/2026specialseason/j1/
 J1,2026,2130,^3rd place$,roundThirdPlace,Third-place play-off,,,placement,Play-offs,true,https://www.jleague.jp/special/2026specialseason/j1/
-J1,2026,2140,^5th place$,,,,,placement,Play-offs,true,https://www.jleague.jp/special/2026specialseason/j1/
-J1,2026,2150,^7th place$,,,,,placement,Play-offs,true,https://www.jleague.jp/special/2026specialseason/j1/
-J1,2026,2160,^9th place$,,,,,placement,Play-offs,true,https://www.jleague.jp/special/2026specialseason/j1/
+J1,2026,2140,^5th place$,roundFifthPlace,Fifth-place play-off,,,placement,Play-offs,true,https://www.jleague.jp/special/2026specialseason/j1/
+J1,2026,2150,^7th place$,roundPlacePlayoff,Play-off for place {n},^(\d+),,placement,Play-offs,true,https://www.jleague.jp/special/2026specialseason/j1/
+J1,2026,2160,^9th place$,roundPlacePlayoff,Play-off for place {n},^(\d+),,placement,Play-offs,true,https://www.jleague.jp/special/2026specialseason/j1/
 J1,2026,2170,^final$,roundFinal,Final,,,final,Play-offs,true,https://www.jleague.jp/special/2026specialseason/j1/
 J1,,2180,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table,Regular season,false,https://www.jleague.jp/special/2026specialseason/j1/
 J1,2026,2190,^regular season - (\d+)$,roundMatchweek,Matchweek {n},(\d+)$,,table,Regional league,false,https://www.jleague.jp/special/2026specialseason/j1/
@@ -304,7 +304,7 @@ MLS,,2650,^mls cup - conference semi-finals$,roundConferenceSemiFinals,Conferenc
 MLS,,2660,^mls cup - final$,roundFinal,Final,,,final,MLS Cup play-offs,true,https://www.mlssoccer.com/news/major-league-soccer-announces-audi-2023-mls-cup-playoffs-format-and-schedule
 MLS,,2670,^mls cup - play-in round$,roundPlayInRound,Play-In round,,,knockout,MLS Cup play-offs,false,https://www.mlssoccer.com/news/major-league-soccer-announces-audi-2023-mls-cup-playoffs-format-and-schedule
 MLS,,2680,^mls cup - round 1$,roundFirstRound,First round,,,series,MLS Cup play-offs,false,https://www.mlssoccer.com/news/major-league-soccer-announces-audi-2023-mls-cup-playoffs-format-and-schedule
-MLS,2022,2690,^mls cup - round 1$,,,,,knockout,MLS Cup play-offs,true,https://www.mlssoccer.com/news/audi-mls-cup-playoffs-101-what-to-know-about-the-2022-postseason
+MLS,2022,2690,^mls cup - round 1$,roundFirstRound,First round,,,knockout,MLS Cup play-offs,true,https://www.mlssoccer.com/news/audi-mls-cup-playoffs-101-what-to-know-about-the-2022-postseason
 MLS,,2700,^quarter-finals$,roundQuarterFinals,Quarter-finals,,,knockout,MLS Cup play-offs,true,https://www.mlssoccer.com/news/audi-2026-mls-cup-playoffs-format-how-it-works
 MLS,,2710,^regular season - (\d+)$,compFactMatchday,Matchday {n},(\d+)$,,table,Regular season,,
 MLS,,2720,^round of 16$,roundOf16,Round of 16,,,series,MLS Cup play-offs,false,https://www.mlssoccer.com/news/audi-2026-mls-cup-playoffs-format-how-it-works
