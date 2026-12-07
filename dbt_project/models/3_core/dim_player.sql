@@ -4,6 +4,10 @@ with players as (
 
 profiles as (
     select * from {{ ref('base_apif__player_profiles') }}
+),
+
+squad_ages as (
+    select * from {{ ref('base_apif__squad_player_ages') }}
 )
 
 select
@@ -15,6 +19,8 @@ select
     profiles.player_weight,
     profiles.player_position,
     players.raw_ingested_at,
+    squad_ages.player_age as player_squad_age,
+    squad_ages.raw_ingested_at as player_squad_age_at,
     -- surrogate key + profile-wins descriptors (/players/profiles is the richer bio source;
     -- fall back to the identity source where absent)
     cast(players.player_api_id as int64) as player_sk,
@@ -27,3 +33,5 @@ select
 from players
 left join profiles
     on players.player_api_id = profiles.player_api_id
+left join squad_ages
+    on cast(players.player_api_id as int64) = squad_ages.player_api_id

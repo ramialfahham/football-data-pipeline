@@ -1113,6 +1113,32 @@ models:
       - name: raw_ingested_at
         description: "{{ doc('raw_ingested_at') }}"
 
+  - name: base_apif__squad_player_ages
+    description: >
+      Each player's age from the newest squad list that gives one, over every fetch of every team,
+      deduped from stg_apif__squads. Grain: (player_api_id).
+    config:
+      tags: ["base", "api_football", "squads"]
+    tests:
+      - not_null_columns:
+          name: not_null_columns_base_apif__squad_player_ages
+          columns:
+            - player_api_id
+            - player_age
+            - raw_ingested_at
+    columns:
+      - name: player_api_id
+        description: "{{ doc('player_api_id') }}"
+        tests: [unique]
+      - name: player_age
+        description: "The player's age on the list, in whole years when it was fetched. An age under 13 or over 100 is the provider's placeholder and gives no row."
+        tests:
+          - dbt_utils.accepted_range:
+              min_value: 13
+              max_value: 100
+      - name: raw_ingested_at
+        description: "{{ doc('raw_ingested_at') }}"
+
   - name: base_apif__transfers
     description: >
       Dated player transfers (moves), deduped from stg_apif__transfers. By-team fetching
