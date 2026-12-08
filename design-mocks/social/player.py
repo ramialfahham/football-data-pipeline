@@ -42,7 +42,7 @@ TEXT = {
         "ranked": "Rang unter {among} mit mindestens der Hälfte der Mannschaftsminuten (max. {cap})",
         "per90": "Alle Werte pro 90 Minuten.",
         "sample": "{name}: {minutes} Minuten {role} in {appearances} Einsätzen",
-        "season": "Diese Saison",
+        "season": "Alle Vereinswettbewerbe",
         "cards": ("Einsätze", "Tore", "Vorlagen"),
         "others": "Andere {others}",
         "median": "Median",
@@ -55,7 +55,7 @@ TEXT = {
         "ranked": "Ranked among {among} with at least half their team's minutes (max. {cap})",
         "per90": "Per 90 minutes.",
         "sample": "{name}: {minutes} minutes {role} in {appearances} appearances",
-        "season": "This season",
+        "season": "All club competitions",
         "cards": ("Appearances", "Goals", "Assists"),
         "others": "Other {others}",
         "median": "Median",
@@ -359,6 +359,7 @@ def page(m):
 <div class="facts-line">{facts}</div></div>
 </header>
 <section class="cards">
+<div class="sechead"><span class="eyebrow">{text["season"]}</span></div>
 {card_row(m)}
 </section>
 <section>
