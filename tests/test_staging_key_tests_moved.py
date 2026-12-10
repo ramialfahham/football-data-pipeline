@@ -121,7 +121,8 @@ def _tests(tests):
             found.append((test, {}))
         else:
             (name, body), = test.items()
-            found.append((name, body or {}))
+            body = body or {}
+            found.append((name, {**{k: v for k, v in body.items() if k != "arguments"}, **(body.get("arguments") or {})}))
     return found
 
 

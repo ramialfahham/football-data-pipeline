@@ -41,7 +41,7 @@ def test_thresholds_come_from_sources_yml_and_match_it():
     doc = yaml.safe_load(SOURCES_YML.read_text(encoding="utf-8"))
     expected = {
         (t.get("identifier") or t["name"])
-        for s in doc["sources"] for t in s["tables"] if t.get("freshness")
+        for s in doc["sources"] for t in s["tables"] if t.get("config", {}).get("freshness")
     }
     assert load_thresholds() .keys() == expected, (
         "the sentinel's table set diverged from sources.yml. It must be derived, never listed."
@@ -55,7 +55,7 @@ def test_sources_without_a_threshold_are_never_checked():
     without = {
         (t.get("identifier") or t["name"])
         for s in doc["sources"] for t in s["tables"]
-        if t.get("loaded_at_field") and not t.get("freshness")
+        if t.get("config", {}).get("loaded_at_field") and not t.get("config", {}).get("freshness")
     }
     assert without, "expected some sources to be deliberately threshold-free; sources.yml changed"
     assert not (without & load_thresholds().keys()), (

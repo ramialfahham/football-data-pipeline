@@ -54,7 +54,8 @@ class Model:
         self.grain: set[str] = set()
         for t in entry.get("tests") or entry.get("data_tests") or []:
             if isinstance(t, dict) and "dbt_utils.unique_combination_of_columns" in t:
-                combo = (t["dbt_utils.unique_combination_of_columns"] or {}).get("combination_of_columns") or []
+                body = t["dbt_utils.unique_combination_of_columns"] or {}
+                combo = (body.get("arguments") or body).get("combination_of_columns") or []
                 self.grain.update(str(c) for c in combo)
 
 

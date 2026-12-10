@@ -25,7 +25,8 @@ def _tests(raw):
             yield test, {}
         else:
             ((name, body),) = test.items()
-            yield name, body or {}
+            body = body or {}
+            yield name, {**{k: v for k, v in body.items() if k != "arguments"}, **(body.get("arguments") or {})}
 
 
 def _nodes():

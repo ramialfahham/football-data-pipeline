@@ -90,7 +90,7 @@ def load_thresholds(path: Path | None = None) -> dict[str, dict[str, float]]:
     out: dict[str, dict[str, float]] = {}
     for source in doc.get("sources") or []:
         for table in source.get("tables") or []:
-            fresh = table.get("freshness")
+            fresh = (table.get("config") or {}).get("freshness")
             if not fresh:
                 continue
             error_h = _to_hours(fresh.get("error_after") or {})

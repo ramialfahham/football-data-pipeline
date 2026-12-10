@@ -16,14 +16,16 @@ models:
       the keys are corrected; the display name still comes from whichever source carries one.
     config:
       tags: ["base", "api_football", "team_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__teams
-          columns:
-            - league_code
-            - team_api_id
+          arguments:
+            columns:
+              - league_code
+              - team_api_id
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, team_api_id]
+          arguments:
+            combination_of_columns: [league_code, team_api_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -47,15 +49,17 @@ models:
       build.
     config:
       tags: ["base", "api_football", "team_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__teams_global
-          columns:
-            - team_api_id
-            - league_code
-            - country_needs_research
+          arguments:
+            columns:
+              - team_api_id
+              - league_code
+              - country_needs_research
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [team_api_id]
+          arguments:
+            combination_of_columns: [team_api_id]
     columns:
       - name: team_api_id
         description: "{{ doc('team_api_id') }}"
@@ -69,14 +73,16 @@ models:
       Each fixture's latest fetch of its fixture-details bundle, over the player stats, line-ups,
       events and statistics staging models, and whether its player stats wait for their second
       fetch (latest fetch under 72 hours after kickoff). Grain: fixture_id.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__fixture_fetches
-          columns:
-            - fixture_id
-            - is_awaiting_second_fetch
+          arguments:
+            columns:
+              - fixture_id
+              - is_awaiting_second_fetch
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [fixture_id]
+          arguments:
+            combination_of_columns: [fixture_id]
     columns:
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
@@ -97,16 +103,18 @@ models:
       the name we show rather than the provider's.
     config:
       tags: ["base", "api_football", "league_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__leagues
-          columns:
-            - league_code
-            - league_name
-            - league_api_id
-            - season_api_year
+          arguments:
+            columns:
+              - league_code
+              - league_name
+              - league_api_id
+              - season_api_year
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, league_api_id, season_api_year]
+          arguments:
+            combination_of_columns: [league_code, league_api_id, season_api_year]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -128,14 +136,16 @@ models:
       raw_ingested_at. Entity resolution for dim_league. Grain: league_api_id.
     config:
       tags: ["base", "api_football", "league_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__league_entity
-          columns:
-            - league_api_id
-            - league_code
+          arguments:
+            columns:
+              - league_api_id
+              - league_code
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_api_id]
+          arguments:
+            combination_of_columns: [league_api_id]
     columns:
       - name: league_api_id
         description: "{{ doc('league_api_id') }}"
@@ -153,15 +163,16 @@ models:
       one.
     config:
       tags: ["base", "api_football", "venue_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__venues
-          columns:
-            - venue_api_id
+          arguments:
+            columns:
+              - venue_api_id
     columns:
       - name: venue_api_id
         description: "The provider's venue id, as the fixtures carry it."
-        tests: [unique]
+        data_tests: [unique]
       - name: venue_name
         description: "The venue's name as its latest fixture row spells it."
       - name: venue_city
@@ -176,15 +187,17 @@ models:
       Grain: (league_api_id, season_api_year).
     config:
       tags: ["base", "api_football", "league_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__competition_seasons
-          columns:
-            - league_api_id
-            - season_api_year
-            - league_code
+          arguments:
+            columns:
+              - league_api_id
+              - season_api_year
+              - league_code
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_api_id, season_api_year]
+          arguments:
+            combination_of_columns: [league_api_id, season_api_year]
     columns:
       - name: league_api_id
         description: "{{ doc('league_api_id') }}"
@@ -207,19 +220,21 @@ models:
       are blank. Grain: fixture_id.
     config:
       tags: ["base", "api_football", "fixture_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__fixtures_next
-          columns:
-            - fixture_id
-            - league_code
-            - result_needs_research
-            - is_finished
-            - is_played
-            - is_awarded_result
-            - is_shootout
+          arguments:
+            columns:
+              - fixture_id
+              - league_code
+              - result_needs_research
+              - is_finished
+              - is_played
+              - is_awarded_result
+              - is_shootout
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [fixture_id]
+          arguments:
+            combination_of_columns: [fixture_id]
     columns:
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
@@ -293,18 +308,21 @@ models:
       Grain: fixture_id.
     config:
       tags: ["base", "api_football", "fixture_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__fixtures_checked
-          columns:
-            - fixture_id
-            - result_needs_research
-            - score_stops_at_90
-            - match_length_minutes
+          arguments:
+            columns:
+              - fixture_id
+              - result_needs_research
+              - score_stops_at_90
+              - match_length_minutes
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [fixture_id]
+          arguments:
+            combination_of_columns: [fixture_id]
       - dbt_utils.equal_rowcount:
-          compare_model: ref('base_apif__fixtures_next')
+          arguments:
+            compare_model: ref('base_apif__fixtures_next')
     columns:
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
@@ -323,15 +341,17 @@ models:
       the stage kind and phase the row gives. Grain: (league_code, season_api_year, round_name).
     config:
       tags: ["base", "api_football", "fixture_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__fixture_rounds
-          columns:
-            - league_code
-            - season_api_year
-            - round_name
+          arguments:
+            columns:
+              - league_code
+              - season_api_year
+              - round_name
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, season_api_year, round_name]
+          arguments:
+            combination_of_columns: [league_code, season_api_year, round_name]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -343,9 +363,10 @@ models:
         description: The copy key a page names the round by. NULL when no round_names pattern covers the text.
       - name: round_stage_kind
         description: "table for a round played for a table, final, placement for a placement match, series for a best-of-three series, playoff_unsplit for a play-off filed under one round name for all its stages, or knockout for every other round of ties, from the round_names row that names it; NULL when no row covers the text."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["table", "knockout", "final", "placement", "series", "playoff_unsplit"]
+              arguments:
+                values: ["table", "knockout", "final", "placement", "series", "playoff_unsplit"]
       - name: round_number
         description: The number the round's name shows (the matchday, or the round in a cup's sequence); NULL when the name shows none.
       - name: round_letter
@@ -375,17 +396,19 @@ models:
       provider_*.
     config:
       tags: ["base", "api_football", "standings_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__standings
-          columns:
-            - league_code
-            - season
-            - team_id
-            - standing_section_order
-            - standing_rank
+          arguments:
+            columns:
+              - league_code
+              - season
+              - team_id
+              - standing_section_order
+              - standing_rank
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, season, team_id, group_name]
+          arguments:
+            combination_of_columns: [league_code, season, team_id, group_name]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -438,17 +461,19 @@ models:
       {{ doc('cleaning_rules') }}
     config:
       tags: ["base", "api_football", "fixture_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__fixture_statistics
-          columns:
-            - league_code
-            - fixture_id
-            - team_id
-            - has_stat_line
-            - team_needs_research
+          arguments:
+            columns:
+              - league_code
+              - fixture_id
+              - team_id
+              - has_stat_line
+              - team_needs_research
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, fixture_id, team_id]
+          arguments:
+            combination_of_columns: [league_code, fixture_id, team_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -490,16 +515,18 @@ models:
       base_apif__fixture_statistics can read a player's offsides without a cycle.
     config:
       tags: ["base", "api_football", "fixture_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__fixture_player_lines
-          columns:
-            - league_code
-            - fixture_id
-            - team_id
-            - player_id
+          arguments:
+            columns:
+              - league_code
+              - fixture_id
+              - team_id
+              - player_id
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, fixture_id, team_id, player_id]
+          arguments:
+            combination_of_columns: [league_code, fixture_id, team_id, player_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -532,16 +559,18 @@ models:
       under the wrong team id is attributed to the team that actually played it.
     config:
       tags: ["base", "api_football", "fixture_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__fixture_players
-          columns:
-            - league_code
-            - fixture_id
-            - team_id
-            - player_id
+          arguments:
+            columns:
+              - league_code
+              - fixture_id
+              - team_id
+              - player_id
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, fixture_id, team_id, player_id]
+          arguments:
+            combination_of_columns: [league_code, fixture_id, team_id, player_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -572,19 +601,21 @@ models:
       the provider counted in the match is 0. fct_fixture_player_stats adds these rows to the
       provider's.
       Grain: (league_code, fixture_id, team_id, player_id).
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__fixture_players_from_lineups
-          columns:
-            - league_code
-            - fixture_id
-            - team_id
-            - player_id
-            - goals_need_research
-            - team_needs_research
-            - player_team_needs_research
+          arguments:
+            columns:
+              - league_code
+              - fixture_id
+              - team_id
+              - player_id
+              - goals_need_research
+              - team_needs_research
+              - player_team_needs_research
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, fixture_id, team_id, player_id]
+          arguments:
+            combination_of_columns: [league_code, fixture_id, team_id, player_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -609,15 +640,16 @@ models:
       read it. Grain: (league_code, fixture_id, provider_team_id, raw_ingested_at).
     config:
       tags: ["base", "api_football", "fixture_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__lineup_fetches
-          columns:
-            - league_code
-            - fixture_id
-            - provider_team_id
-            - team_id
-            - raw_ingested_at
+          arguments:
+            columns:
+              - league_code
+              - fixture_id
+              - provider_team_id
+              - team_id
+              - raw_ingested_at
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -640,18 +672,20 @@ models:
       Grain: (league_code, fixture_id, team_id).
     config:
       tags: ["base", "api_football", "fixture_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__lineup_fetch_ties
-          columns:
-            - league_code
-            - fixture_id
-            - team_id
-            - raw_ingested_at
-            - tied_rows
-            - rows_differ
+          arguments:
+            columns:
+              - league_code
+              - fixture_id
+              - team_id
+              - raw_ingested_at
+              - tied_rows
+              - rows_differ
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, fixture_id, team_id]
+          arguments:
+            combination_of_columns: [league_code, fixture_id, team_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -675,28 +709,32 @@ models:
       Grain: (fixture_id, line_table, missing_key).
     config:
       tags: ["base", "api_football", "fixture_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__fixture_lines_without_key
-          columns:
-            - fixture_id
-            - line_table
-            - missing_key
+          arguments:
+            columns:
+              - fixture_id
+              - line_table
+              - missing_key
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [fixture_id, line_table, missing_key]
+          arguments:
+            combination_of_columns: [fixture_id, line_table, missing_key]
     columns:
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
       - name: line_table
         description: "The staging model the line is in: stg_apif__fixture_statistics or stg_apif__lineups."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["stg_apif__fixture_statistics", "stg_apif__lineups"]
+              arguments:
+                values: ["stg_apif__fixture_statistics", "stg_apif__lineups"]
       - name: missing_key
         description: "The key the provider left NULL: team_id."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["team_id"]
+              arguments:
+                values: ["team_id"]
 
   - name: base_apif__lineup_sheets
     description: >
@@ -717,18 +755,20 @@ models:
       keeps its own id there.
     config:
       tags: ["base", "api_football", "fixture_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__lineup_sheets
-          columns:
-            - league_code
-            - fixture_id
-            - team_id
-            - raw_ingested_at
-            - is_starter
-            - sheet_index
+          arguments:
+            columns:
+              - league_code
+              - fixture_id
+              - team_id
+              - raw_ingested_at
+              - is_starter
+              - sheet_index
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, fixture_id, team_id, is_starter, sheet_index]
+          arguments:
+            combination_of_columns: [league_code, fixture_id, team_id, is_starter, sheet_index]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -780,21 +820,24 @@ models:
       keeps its own id there.
     config:
       tags: ["base", "api_football", "fixture_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__lineups
-          columns:
-            - league_code
-            - fixture_id
-            - team_id
-            - player_id
-            - is_starter
-            - lineup_order
-            - lineup_state
+          arguments:
+            columns:
+              - league_code
+              - fixture_id
+              - team_id
+              - player_id
+              - is_starter
+              - lineup_order
+              - lineup_state
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, fixture_id, team_id, player_id]
+          arguments:
+            combination_of_columns: [league_code, fixture_id, team_id, player_id]
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, fixture_id, team_id, lineup_order]
+          arguments:
+            combination_of_columns: [league_code, fixture_id, team_id, lineup_order]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -810,18 +853,20 @@ models:
         description: "{{ doc('shirt_number__lineup') }}"
       - name: position_code
         description: "The player's position as the line-ups give it (G, D, M or F); a position given in words maps to its letter, a winger and a starter given no position by the row on the grid. NULL where they give none."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["G", "D", "M", "F"]
+              arguments:
+                values: ["G", "D", "M", "F"]
       - name: grid_position
         description: "{{ doc('grid_position') }}"
       - name: team_formation
         description: "{{ doc('team_formation') }}"
       - name: midfield_role
         description: "{{ doc('midfield_role') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["DM", "CM", "AM"]
+              arguments:
+                values: ["DM", "CM", "AM"]
       - name: minute_on
         description: "{{ doc('minute_on') }}"
       - name: minute_on_extra
@@ -838,9 +883,10 @@ models:
         description: "{{ doc('lineup_order') }}"
       - name: lineup_state
         description: "{{ doc('lineup_state__sheet') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["confirmed", "researched", "not_available"]
+              arguments:
+                values: ["confirmed", "researched", "not_available"]
       - name: failed_checks
         description: "{{ doc('failed_checks') }}"
       - name: raw_ingested_at
@@ -860,15 +906,17 @@ models:
       dim_player_team_season_mapping and in the facts.
     config:
       tags: ["base", "api_football", "player_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__players
-          columns:
-            - player_api_id
-            - birth_date_needs_research
-            - nationality_needs_research
+          arguments:
+            columns:
+              - player_api_id
+              - birth_date_needs_research
+              - nationality_needs_research
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [player_api_id]
+          arguments:
+            combination_of_columns: [player_api_id]
     columns:
       - name: player_api_id
         description: "{{ doc('player_api_id') }}"
@@ -885,13 +933,15 @@ models:
       Identity-level only — no league_code, team or season. Grain: player_api_id.
     config:
       tags: ["base", "api_football", "player_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__player_profiles
-          columns:
-            - player_api_id
+          arguments:
+            columns:
+              - player_api_id
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [player_api_id]
+          arguments:
+            combination_of_columns: [player_api_id]
     columns:
       - name: player_api_id
         description: "{{ doc('player_api_id') }}"
@@ -919,23 +969,25 @@ models:
       decides, and his events move when they are the side it contradicts.
     config:
       tags: ["base", "api_football", "fixture_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__fixture_events
-          columns:
-            - fixture_id
-            - league_code
-            - is_shootout_kick
-            - is_goal
-            - is_own_goal
-            - is_missed_penalty
-            - has_full_events
-            - is_provider_goal
+          arguments:
+            columns:
+              - fixture_id
+              - league_code
+              - is_shootout_kick
+              - is_goal
+              - is_own_goal
+              - is_missed_penalty
+              - has_full_events
+              - is_provider_goal
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - league_code
-            - fixture_id
-            - event_index
+          arguments:
+            combination_of_columns:
+              - league_code
+              - fixture_id
+              - event_index
     columns:
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
@@ -983,16 +1035,18 @@ models:
       base_apif__fixture_players.
     config:
       tags: ["base", "api_football", "fixture_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__fixture_players_checked
-          columns:
-            - league_code
-            - fixture_id
-            - team_needs_research
-            - player_team_needs_research
+          arguments:
+            columns:
+              - league_code
+              - fixture_id
+              - team_needs_research
+              - player_team_needs_research
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, fixture_id, team_id, player_id]
+          arguments:
+            combination_of_columns: [league_code, fixture_id, team_id, player_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -1024,21 +1078,23 @@ models:
       This is its own model because base_apif__lineups reads base_apif__fixture_events.
     config:
       tags: ["base", "api_football", "fixture_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__fixture_events_checked
-          columns:
-            - league_code
-            - fixture_id
-            - scorer_needs_research
-            - assist_needs_research
-            - team_needs_research
-            - player_team_needs_research
+          arguments:
+            columns:
+              - league_code
+              - fixture_id
+              - scorer_needs_research
+              - assist_needs_research
+              - team_needs_research
+              - player_team_needs_research
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - league_code
-            - fixture_id
-            - event_index
+          arguments:
+            combination_of_columns:
+              - league_code
+              - fixture_id
+              - event_index
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -1064,20 +1120,22 @@ models:
       Grain: (league_code, player_id, team_id, season_year), latest ingest per grain.
     config:
       tags: ["base", "api_football", "player_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__player_team_season
-          columns:
-            - league_code
-            - player_id
-            - team_id
-            - season_year
+          arguments:
+            columns:
+              - league_code
+              - player_id
+              - team_id
+              - season_year
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - league_code
-            - player_id
-            - team_id
-            - season_year
+          arguments:
+            combination_of_columns:
+              - league_code
+              - player_id
+              - team_id
+              - season_year
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -1095,16 +1153,18 @@ models:
       newest fetch found no player has none here. Grain: (team_api_id, player_api_id).
     config:
       tags: ["base", "api_football", "squads"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__squads
-          columns:
-            - league_code
-            - team_api_id
-            - player_api_id
-            - raw_ingested_at
+          arguments:
+            columns:
+              - league_code
+              - team_api_id
+              - player_api_id
+              - raw_ingested_at
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [team_api_id, player_api_id]
+          arguments:
+            combination_of_columns: [team_api_id, player_api_id]
     columns:
       - name: league_code
         description: "{{ doc('league_code_ingest_provenance') }}"
@@ -1124,19 +1184,21 @@ models:
       transfer_date).
     config:
       tags: ["base", "api_football", "transfers"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__transfers
-          columns:
-            - player_id
-            - transfer_date
-            - league_code
+          arguments:
+            columns:
+              - player_id
+              - transfer_date
+              - league_code
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - player_id
-            - team_in_id
-            - team_out_id
-            - transfer_date
+          arguments:
+            combination_of_columns:
+              - player_id
+              - team_in_id
+              - team_out_id
+              - transfer_date
     columns:
       - name: player_id
         description: "{{ doc('player_api_id') }}"
@@ -1153,13 +1215,15 @@ models:
       Grain: coach_api_id.
     config:
       tags: ["base", "api_football", "coach_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__coaches
-          columns:
-            - coach_api_id
+          arguments:
+            columns:
+              - coach_api_id
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [coach_api_id]
+          arguments:
+            combination_of_columns: [coach_api_id]
     columns:
       - name: coach_api_id
         description: "{{ doc('coach_api_id') }}"
@@ -1173,15 +1237,17 @@ models:
       career history names clubs we do not track, so many of these teams have no dim_team row.
     config:
       tags: ["base", "api_football", "coach_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__coach_career
-          columns:
-            - coach_api_id
-            - team_api_id
-            - start_date
+          arguments:
+            columns:
+              - coach_api_id
+              - team_api_id
+              - start_date
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [coach_api_id, team_api_id, start_date]
+          arguments:
+            combination_of_columns: [coach_api_id, team_api_id, start_date]
     columns:
       - name: coach_api_id
         description: "{{ doc('coach_api_id') }}"
@@ -1198,21 +1264,24 @@ models:
       Grain: (crest_kind, provider_id).
     config:
       tags: ["base", "api_football", "crest_context"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_base_apif__crest_objects
-          columns:
-            - crest_kind
-            - provider_id
-            - source_sha256
+          arguments:
+            columns:
+              - crest_kind
+              - provider_id
+              - source_sha256
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [crest_kind, provider_id]
+          arguments:
+            combination_of_columns: [crest_kind, provider_id]
     columns:
       - name: crest_kind
         description: "What the image shows: teams for a team crest, leagues for a league logo."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["teams", "leagues"]
+              arguments:
+                values: ["teams", "leagues"]
       - name: provider_id
         description: "The provider's id of the team or league the image belongs to."
       - name: source_sha256

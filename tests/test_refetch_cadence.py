@@ -224,7 +224,7 @@ def test_freshness_thresholds_exceed_the_cadence(table):
         for s in doc["sources"] for t in s["tables"]
     }
     assert table in tables, f"{table} vanished from sources.yml"
-    fresh = tables[table].get("freshness")
+    fresh = tables[table].get("config", {}).get("freshness")
     assert fresh, f"{table} lost its freshness block; the sentinel would stop checking it"
 
     error_days = _threshold_days(fresh["error_after"])
@@ -249,7 +249,7 @@ def test_the_nightly_sources_keep_their_tight_thresholds():
     for s in doc["sources"]:
         for t in s["tables"]:
             name = t.get("identifier") or t["name"]
-            fresh = t.get("freshness")
+            fresh = t.get("config", {}).get("freshness")
             if not fresh or name in CADENCED_TABLES:
                 continue
             assert _threshold_days(fresh["error_after"]) <= 3, (

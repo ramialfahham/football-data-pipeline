@@ -14,14 +14,16 @@ sources:
           updated in place, so the newest row for a league_code is the current
           picture and older rows are earlier versions of it.
         identifier: RAW_APIF_FIXTURES_NEXT
-        tests:
+        data_tests:
           - dbt_utils.unique_combination_of_columns:
               name: raw_apif_fixtures_next_order_keys_unique
-              combination_of_columns: [league_code, ingested_at]
-        loaded_at_field: ingested_at
-        freshness:
-          warn_after: {count: 30, period: hour}
-          error_after: {count: 54, period: hour}
+              arguments:
+                combination_of_columns: [league_code, ingested_at]
+        config:
+          loaded_at_field: ingested_at
+          freshness:
+            warn_after: {count: 30, period: hour}
+            error_after: {count: 54, period: hour}
 
       - name: raw_apif_standings
         description: >
@@ -32,14 +34,16 @@ sources:
           A cup can return several stage groups in one payload, and a
           competition that has no table returns none at all.
         identifier: RAW_APIF_STANDINGS
-        tests:
+        data_tests:
           - dbt_utils.unique_combination_of_columns:
               name: raw_apif_standings_order_keys_unique
-              combination_of_columns: [league_code, ingested_at]
-        loaded_at_field: ingested_at
-        freshness:
-          warn_after: {count: 30, period: hour}
-          error_after: {count: 54, period: hour}
+              arguments:
+                combination_of_columns: [league_code, ingested_at]
+        config:
+          loaded_at_field: ingested_at
+          freshness:
+            warn_after: {count: 30, period: hour}
+            error_after: {count: 54, period: hour}
 
       - name: raw_apif_teams
         description: >
@@ -50,14 +54,16 @@ sources:
           The provider's team name is not always a usable display name, and one
           real club can appear under more than one provider id.
         identifier: RAW_APIF_TEAMS
-        tests:
+        data_tests:
           - dbt_utils.unique_combination_of_columns:
               name: raw_apif_teams_order_keys_unique
-              combination_of_columns: [league_code, ingested_at]
-        loaded_at_field: ingested_at
-        freshness:
-          warn_after: {count: 30, period: hour}
-          error_after: {count: 54, period: hour}
+              arguments:
+                combination_of_columns: [league_code, ingested_at]
+        config:
+          loaded_at_field: ingested_at
+          freshness:
+            warn_after: {count: 30, period: hour}
+            error_after: {count: 54, period: hour}
 
       - name: raw_apif_leagues
         description: >
@@ -67,14 +73,16 @@ sources:
           that competition in one JSON payload. Append-only, so the newest row
           per league_code is current.
         identifier: RAW_APIF_LEAGUES
-        tests:
+        data_tests:
           - dbt_utils.unique_combination_of_columns:
               name: raw_apif_leagues_order_keys_unique
-              combination_of_columns: [league_code, ingested_at]
-        loaded_at_field: ingested_at
-        freshness:
-          warn_after: {count: 30, period: hour}
-          error_after: {count: 54, period: hour}
+              arguments:
+                combination_of_columns: [league_code, ingested_at]
+        config:
+          loaded_at_field: ingested_at
+          freshness:
+            warn_after: {count: 30, period: hour}
+            error_after: {count: 54, period: hour}
 
       - name: raw_apif_players
         description: >
@@ -84,10 +92,11 @@ sources:
           many rows and a league is only complete once every one of its teams
           has been fetched. Append-only.
         identifier: RAW_APIF_PLAYERS
-        loaded_at_field: ingested_at
-        freshness:
-          warn_after: {count: 30, period: hour}
-          error_after: {count: 54, period: hour}
+        config:
+          loaded_at_field: ingested_at
+          freshness:
+            warn_after: {count: 30, period: hour}
+            error_after: {count: 54, period: hour}
 
       # 7-DAY RE-FETCH CADENCE (#33 item 14), so these thresholds are NOT the 30h/54h the
       # nightly sources use. Managers change rarely and /coachs cost 18.7 min a night to
@@ -112,10 +121,11 @@ sources:
           Some career stints carry a club NAME but no club id, so a stint cannot
           always be resolved to a known team.
         identifier: RAW_APIF_COACHES
-        loaded_at_field: ingested_at
-        freshness:
-          warn_after: {count: 8, period: day}
-          error_after: {count: 10, period: day}
+        config:
+          loaded_at_field: ingested_at
+          freshness:
+            warn_after: {count: 8, period: day}
+            error_after: {count: 10, period: day}
 
       - name: raw_apif_fixture_details
         description: >
@@ -134,10 +144,11 @@ sources:
           Statistics are absent for competitions the provider does not cover to
           that depth, and absent is not the same as zero.
         identifier: RAW_APIF_FIXTURE_DETAILS
-        loaded_at_field: ingested_at
-        freshness:
-          warn_after: {count: 30, period: hour}
-          error_after: {count: 54, period: hour}
+        config:
+          loaded_at_field: ingested_at
+          freshness:
+            warn_after: {count: 30, period: hour}
+            error_after: {count: 54, period: hour}
 
       # 7-DAY RE-FETCH CADENCE (#33 item 14) — see the note on raw_apif_coaches above for why
       # these thresholds differ from the nightly sources and why they are load-bearing.
@@ -152,14 +163,16 @@ sources:
           Fetched BY TEAM, so a move between two clubs in the same competition
           comes back twice, once from each side.
         identifier: RAW_APIF_TRANSFERS
-        tests:
+        data_tests:
           - dbt_utils.unique_combination_of_columns:
               name: raw_apif_transfers_order_keys_unique
-              combination_of_columns: [league_code, ingested_at]
-        loaded_at_field: ingested_at
-        freshness:
-          warn_after: {count: 8, period: day}
-          error_after: {count: 10, period: day}
+              arguments:
+                combination_of_columns: [league_code, ingested_at]
+        config:
+          loaded_at_field: ingested_at
+          freshness:
+            warn_after: {count: 8, period: day}
+            error_after: {count: 10, period: day}
 
       # Player-data tables (PR-a): slow-moving (bio/career/squad), backfilled then refreshed
       # rarely — no aggressive freshness thresholds (they would false-alarm between refreshes).
@@ -173,11 +186,13 @@ sources:
           The provider sometimes lists the same player twice in one squad, so
           one row per player per team is the intent and not a guarantee.
         identifier: RAW_APIF_SQUADS
-        tests:
+        data_tests:
           - dbt_utils.unique_combination_of_columns:
               name: raw_apif_squads_order_keys_unique
-              combination_of_columns: [league_code, ingested_at]
-        loaded_at_field: ingested_at
+              arguments:
+                combination_of_columns: [league_code, ingested_at]
+        config:
+          loaded_at_field: ingested_at
 
       - name: raw_apif_player_profiles
         description: >
@@ -188,7 +203,8 @@ sources:
           is never refreshed. A player whose bio changes at the provider keeps
           the version first captured here.
         identifier: RAW_APIF_PLAYER_PROFILES
-        loaded_at_field: ingested_at
+        config:
+          loaded_at_field: ingested_at
 
       - name: raw_apif_player_teams
         description: >
@@ -199,7 +215,8 @@ sources:
           stored, so an existing row is never refreshed and clubs a player joins
           after that first capture are missing until they are fetched again.
         identifier: RAW_APIF_PLAYER_TEAMS
-        loaded_at_field: ingested_at
+        config:
+          loaded_at_field: ingested_at
 
       - name: raw_apif_crest_objects
         description: >

@@ -31,21 +31,22 @@ models:
     description: >
       One row per upcoming fixture per league from GET /fixtures. Grain: (league_code, fixture_id).
       Latest ingestion snapshot selected per league_code before unnest, so each fixture_id appears once.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_stg_apif__fixtures_next
-          columns:
-            - league_code
-            - fixture_date
-            - home_team_id
-            - away_team_id
-            - raw_ingested_at
+          arguments:
+            columns:
+              - league_code
+              - fixture_date
+              - home_team_id
+              - away_team_id
+              - raw_ingested_at
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: fixture_id
         description: "{{ doc('fixture_api_id') }}"
-        tests: [unique]
+        data_tests: [unique]
       - name: fixture_date
         description: "{{ doc('fixture_date') }}"
       - name: home_team_id
@@ -116,22 +117,24 @@ models:
       One row per team per stage group per season per league from GET /standings.
       Latest ingestion snapshot selected per league_code before unnest.
       Grain: (league_code, season, team_id) — unique within a single league/season snapshot.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_stg_apif__standings
-          columns:
-            - league_code
-            - raw_ingested_at
-            - standing_section_order
+          arguments:
+            columns:
+              - league_code
+              - raw_ingested_at
+              - standing_section_order
       - dbt_utils.unique_combination_of_columns:
           name: stg_apif__standings_order_keys_unique
-          combination_of_columns:
-            - league_code
-            - season
-            - team_id
-            - group_name
-            - raw_ingested_at
-            - standing_section_order
+          arguments:
+            combination_of_columns:
+              - league_code
+              - season
+              - team_id
+              - group_name
+              - raw_ingested_at
+              - standing_section_order
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -187,16 +190,18 @@ models:
     description: >
       One row per team per season per league from GET /teams. Deduped to latest ingestion per
       league_code. Grain: (league_code, season, team_id).
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_stg_apif__teams
-          columns:
-            - league_code
-            - team_name
-            - raw_ingested_at
+          arguments:
+            columns:
+              - league_code
+              - team_name
+              - raw_ingested_at
       - dbt_utils.unique_combination_of_columns:
           name: stg_apif__teams_order_keys_unique
-          combination_of_columns: [league_code, team_id, season, raw_ingested_at]
+          arguments:
+            combination_of_columns: [league_code, team_id, season, raw_ingested_at]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -238,12 +243,13 @@ models:
       One row per team per delivery from GET /teams, every stored delivery kept, with only the
       team id and country. base_apif__teams_global reads it to see whether a team's country
       changed between deliveries. Grain: (league_code, raw_ingested_at, team_id).
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_stg_apif__team_deliveries
-          columns:
-            - league_code
-            - raw_ingested_at
+          arguments:
+            columns:
+              - league_code
+              - raw_ingested_at
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -258,15 +264,17 @@ models:
     description: >
       One row per season per league from GET /leagues. Deduped to latest ingestion per
       league_code. Grain: (league_code, league_api_id, season_api_year).
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_stg_apif__leagues
-          columns:
-            - league_code
-            - raw_ingested_at
+          arguments:
+            columns:
+              - league_code
+              - raw_ingested_at
       - dbt_utils.unique_combination_of_columns:
           name: stg_apif__leagues_order_keys_unique
-          combination_of_columns: [league_code, league_api_id, season_api_year, raw_ingested_at]
+          arguments:
+            combination_of_columns: [league_code, league_api_id, season_api_year, raw_ingested_at]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -329,12 +337,13 @@ models:
       append-only and stores one row per (team, season) PER FETCH, so staging reads ALL rows
       faithfully (no latest-snapshot qualify); current-per-entity is assembled in base. Grain
       after base: (league_code, team_id, season_year, player_id).
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_stg_apif__players
-          columns:
-            - league_code
-            - raw_ingested_at
+          arguments:
+            columns:
+              - league_code
+              - raw_ingested_at
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -369,16 +378,18 @@ models:
       latest-snapshot qualify, the grain is sub-league; choosing between versions is
       base_apif__fixture_events' job: it keeps each fixture's latest fetch that has events. Grain at
       staging: (fixture_id, event_index, raw_ingested_at).
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_stg_apif__fixture_events
-          columns:
-            - league_code
-            - event_index
-            - raw_ingested_at
+          arguments:
+            columns:
+              - league_code
+              - event_index
+              - raw_ingested_at
       - dbt_utils.unique_combination_of_columns:
           name: stg_apif__fixture_events_order_keys_unique
-          combination_of_columns: [league_code, fixture_id, event_index, raw_ingested_at]
+          arguments:
+            combination_of_columns: [league_code, fixture_id, event_index, raw_ingested_at]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -418,15 +429,16 @@ models:
       (no latest-snapshot qualify — sub-league grain); current-per-entity is assembled in
       base_apif__fixture_players, which takes all of a match's rows from one fetch. Grain
       at staging: (fixture_id, team_id, player_id, raw_ingested_at).
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_stg_apif__fixture_players
-          columns:
-            - league_code
-            - fixture_id
-            - team_id
-            - player_id
-            - raw_ingested_at
+          arguments:
+            columns:
+              - league_code
+              - fixture_id
+              - team_id
+              - player_id
+              - raw_ingested_at
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -516,12 +528,13 @@ models:
       only — staging reads ALL rows (no latest-snapshot qualify, sub-league grain); the pivot to
       wide columns and the dedup both happen in base_apif__fixture_statistics (business reshaping
       belongs in base). Grain at staging: (fixture_id, team_id, stat_type, raw_ingested_at).
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_stg_apif__fixture_statistics
-          columns:
-            - league_code
-            - raw_ingested_at
+          arguments:
+            columns:
+              - league_code
+              - raw_ingested_at
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -547,12 +560,13 @@ models:
       finer than a league. That means a fixture fetched five times has five rows here, and
       resolving which version to use is left to whatever reads it. The provider can list one
       team's sheet twice in one fetch. base_apif__lineup_fetch_ties finds those sheets.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_stg_apif__lineups
-          columns:
-            - league_code
-            - raw_ingested_at
+          arguments:
+            columns:
+              - league_code
+              - raw_ingested_at
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -580,12 +594,13 @@ models:
       then faithful 1:1 flatten. NO dedup here — by-team fetching returns each move twice
       (once per involved team); entity dedup is in base_apif__transfers. player_id /
       transfer_date may be null (filtered in base). Grain at staging: one raw transfer row.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_stg_apif__transfers
-          columns:
-            - league_code
-            - raw_ingested_at
+          arguments:
+            columns:
+              - league_code
+              - raw_ingested_at
     columns:
       - name: league_code
         description: "{{ doc('league_code_ingest_provenance') }}"
@@ -611,12 +626,13 @@ models:
       row with no player_id. Nominal grain (league_code, raw_ingested_at, team_id, player_id), but
       NO unique test — the provider occasionally lists a player twice in a squad; faithful
       staging keeps them and base takes each team's newest fetch and dedups.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_stg_apif__squads
-          columns:
-            - league_code
-            - raw_ingested_at
+          arguments:
+            columns:
+              - league_code
+              - raw_ingested_at
     columns:
       - name: league_code
         description: "{{ doc('league_code_ingest_provenance') }}"
@@ -644,12 +660,13 @@ models:
       response[].profile_payload[].player. NO dedup here — base assembles current-per-player.
       Grain at staging: one raw profile row (player_id, raw_ingested_at). league_code is
       ingest provenance (MIN per player), not identity.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_stg_apif__player_profiles
-          columns:
-            - league_code
-            - raw_ingested_at
+          arguments:
+            columns:
+              - league_code
+              - raw_ingested_at
     columns:
       - name: league_code
         description: "{{ doc('league_code_ingest_provenance') }}"
@@ -693,14 +710,15 @@ models:
       not_null-tested — the provider's seasons[] array carries occasional null/non-year entries
       (~0.4% in real data) which faithful staging passes through and base filters, mirroring the
       nullable keys in stg_apif__transfers. league_code is ingest provenance, not identity.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_stg_apif__player_teams
-          columns:
-            - league_code
-            - player_id
-            - team_id
-            - raw_ingested_at
+          arguments:
+            columns:
+              - league_code
+              - player_id
+              - team_id
+              - raw_ingested_at
     columns:
       - name: league_code
         description: "{{ doc('league_code_ingest_provenance') }}"
@@ -723,12 +741,13 @@ models:
       snapshot rather than the latest per league, deliberately: that preserves every coach ever
       seen, the same way player and team staging do. Deduplication across leagues and snapshots
       happens in base, which is why there is no unique test here.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_stg_apif__coaches
-          columns:
-            - league_code
-            - raw_ingested_at
+          arguments:
+            columns:
+              - league_code
+              - raw_ingested_at
     columns:
       - name: league_code
         description: "{{ doc('league_code_ingest_provenance') }}"
@@ -761,12 +780,13 @@ models:
       RAW_APIF_COACHES response[].coach.career[]. Faithful unnest; base dedups the stints. team.id is
       PROVIDER-NULLABLE (~6k career stints carry a team name with a null team.id) — faithful staging
       passes them through and base_apif__coach_career drops them (mirrors the standings team_id pattern).
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_stg_apif__coach_career
-          columns:
-            - league_code
-            - raw_ingested_at
+          arguments:
+            columns:
+              - league_code
+              - raw_ingested_at
     columns:
       - name: league_code
         description: "{{ doc('league_code_ingest_provenance') }}"
@@ -788,33 +808,37 @@ models:
     description: >
       One row per crest or league logo in the newest state the crest phase wrote, from
       RAW_APIF_CREST_OBJECTS. Grain: (crest_kind, provider_id).
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_stg_apif__crest_objects
-          columns:
-            - raw_ingested_at
-            - crest_kind
-            - provider_id
-            - crest_status
-            - checked_at
+          arguments:
+            columns:
+              - raw_ingested_at
+              - crest_kind
+              - provider_id
+              - crest_status
+              - checked_at
       - dbt_utils.unique_combination_of_columns:
           name: stg_apif__crest_objects_keys_unique
-          combination_of_columns: [crest_kind, provider_id]
+          arguments:
+            combination_of_columns: [crest_kind, provider_id]
     columns:
       - name: raw_ingested_at
         description: "{{ doc('raw_ingested_at') }}"
       - name: crest_kind
         description: "What the image shows: teams for a team crest, leagues for a league logo."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["teams", "leagues"]
+              arguments:
+                values: ["teams", "leagues"]
       - name: provider_id
         description: "The provider's id of the team or league the image belongs to."
       - name: crest_status
         description: "ok when the image is stored in the crest bucket, missing when the provider answered 404 for it."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["ok", "missing"]
+              arguments:
+                values: ["ok", "missing"]
       - name: source_sha256
         description: "The SHA-256 of the provider's image as last fetched. NULL for a missing image."
       - name: fetched_at
