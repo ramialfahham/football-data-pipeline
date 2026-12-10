@@ -10,49 +10,56 @@ models:
       played match page's Match leaders boards rank in mart_leaderboards (window_type match).
     config:
       tags: ["intermediate", "football", "player"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_player_match__metrics
-          columns:
-            - fixture_sk
-            - player_sk
-            - team_sk
-            - league_code
+          arguments:
+            columns:
+              - fixture_sk
+              - player_sk
+              - team_sk
+              - league_code
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - fixture_sk
-            - player_sk
+          arguments:
+            combination_of_columns:
+              - fixture_sk
+              - player_sk
     columns:
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }} The played match this row's numbers come from."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: team_sk
         description: "{{ doc('team_sk') }} Here it is the side the player's stat line names in this match."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: league_sk
         description: "{{ doc('league_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year

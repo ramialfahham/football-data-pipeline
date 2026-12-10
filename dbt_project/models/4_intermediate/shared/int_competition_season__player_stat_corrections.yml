@@ -8,16 +8,18 @@ models:
       and mart_leaderboards, mart_player_competition_benchmarks, mart_player_squad_benchmarks and
       mart_team_competition_benchmarks then withhold the competition-season.
       Grain: (league_code, season_api_year).
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_competition_season__player_stat_corrections
-          columns:
-            - league_code
-            - name: season_sk
-              where: "stats_need_research"
-            - stats_need_research
+          arguments:
+            columns:
+              - league_code
+              - name: season_sk
+                where: "stats_need_research"
+              - stats_need_research
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, season_api_year]
+          arguments:
+            combination_of_columns: [league_code, season_api_year]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -25,10 +27,11 @@ models:
         description: "{{ doc('season_api_year') }}"
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: corrected_rows
         description: "Player-match rows of final matches with a non-empty stat_corrections."
       - name: player_rows

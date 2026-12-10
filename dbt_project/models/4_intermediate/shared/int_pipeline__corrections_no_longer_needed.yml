@@ -8,22 +8,25 @@ models:
       fixture_card_corrections) that the provider no longer needs, because its own data now carries
       the corrected values. Each such row is to be removed from its seed.
       mart_competition_research_list reads it. Grain: (seed, correction).
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_pipeline__corrections_no_longer_needed
-          columns:
-            - seed
-            - correction
-            - league_code
-            - season_api_year
+          arguments:
+            columns:
+              - seed
+              - correction
+              - league_code
+              - season_api_year
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [seed, correction]
+          arguments:
+            combination_of_columns: [seed, correction]
     columns:
       - name: seed
         description: "The correction seed that holds the row."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["fixture_result_corrections", "fixture_goal_corrections", "fixture_round_corrections", "standings_corrections", "fixture_card_corrections"]
+              arguments:
+                values: ["fixture_result_corrections", "fixture_goal_corrections", "fixture_round_corrections", "standings_corrections", "fixture_card_corrections"]
       - name: correction
         description: "The seed row's key: the fixture id, or for standings_corrections the league code, season, provider team id and group name, separated by a space."
       - name: fixture_id

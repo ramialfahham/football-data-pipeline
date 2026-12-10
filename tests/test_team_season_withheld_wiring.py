@@ -69,7 +69,8 @@ def _not_null_entries(path, model):
     (node,) = [m for m in doc["models"] if m["name"] == model]
     for test in node.get("tests") or node.get("data_tests") or []:
         if isinstance(test, dict) and "not_null_columns" in test:
-            return test["not_null_columns"]["columns"]
+            body = test["not_null_columns"]
+            return (body.get("arguments") or body)["columns"]
     return []
 
 

@@ -8,47 +8,53 @@ models:
       selects, so this model and the match-by-match list cover the same set of matches.
       Grain: (upcoming_fixture_sk, team_sk). A played fixture's sides carry its window of one
       (window_type match), the same formulas over that match alone.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_team_momentum__metrics
-          columns:
-            - upcoming_fixture_sk
-            - team_sk
-            - season_api_year
-            - entity_type
-            - window_type
-            - games_in_window
-            - games_expecting_team_stats
-            - games_with_team_stats
-            - games_with_player_stats
-            - contributing_competitions
+          arguments:
+            columns:
+              - upcoming_fixture_sk
+              - team_sk
+              - season_api_year
+              - entity_type
+              - window_type
+              - games_in_window
+              - games_expecting_team_stats
+              - games_with_team_stats
+              - games_with_player_stats
+              - contributing_competitions
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [upcoming_fixture_sk, team_sk]
+          arguments:
+            combination_of_columns: [upcoming_fixture_sk, team_sk]
     columns:
       - name: upcoming_fixture_sk
         description: "{{ doc('upcoming_fixture_sk') }} On a match window (window_type match) it holds the played fixture itself."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: entity_type
         description: "{{ doc('entity_type') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national"]
+              arguments:
+                values: ["club", "national"]
       - name: window_type
         description: "{{ doc('window_type__form') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["last_5", "tournament_to_date", "qualifiers", "match"]
+              arguments:
+                values: ["last_5", "tournament_to_date", "qualifiers", "match"]
       - name: games_in_window
         description: "Finished matches in the window: 1–5 for last_5, the cumulative count for tournament windows, 1 for a match window."
       - name: games_expecting_team_stats
@@ -149,49 +155,56 @@ models:
       Every metric, counts and ratios, is its metric_catalogue formula over the window's leg rows. A
       player who missed some legs contributes only for the matches they actually appeared in, so
       their totals are over a shorter window than the side's.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_player_momentum__metrics
-          columns:
-            - upcoming_fixture_sk
-            - team_sk
-            - player_sk
-            - season_api_year
-            - entity_type
-            - window_type
+          arguments:
+            columns:
+              - upcoming_fixture_sk
+              - team_sk
+              - player_sk
+              - season_api_year
+              - entity_type
+              - window_type
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [upcoming_fixture_sk, team_sk, player_sk]
+          arguments:
+            combination_of_columns: [upcoming_fixture_sk, team_sk, player_sk]
     columns:
       - name: upcoming_fixture_sk
         description: "{{ doc('upcoming_fixture_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: entity_type
         description: "{{ doc('entity_type') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national"]
+              arguments:
+                values: ["club", "national"]
       - name: window_type
         description: "{{ doc('window_type__form') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["last_5", "tournament_to_date", "qualifiers"]
+              arguments:
+                values: ["last_5", "tournament_to_date", "qualifiers"]
       - name: games_in_window
         description: >
           How many of the side's window matches this player appeared in: 0 to 5 for last_5,

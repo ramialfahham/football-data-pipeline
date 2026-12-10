@@ -8,15 +8,17 @@ models:
       and group letter the name shows, its stage kind, whether its phase decides the title and
       whether its two-legged ties use away goals).
       Grain: (league_code, season_api_year, round_name).
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_round_names
-          columns:
-            - league_code
-            - season_api_year
-            - round_name
+          arguments:
+            columns:
+              - league_code
+              - season_api_year
+              - round_name
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, season_api_year, round_name]
+          arguments:
+            combination_of_columns: [league_code, season_api_year, round_name]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -28,9 +30,10 @@ models:
         description: The copy key a page names the round by. NULL when the round's row gives none.
       - name: round_stage_kind
         description: "The round's stage kind from dim_round: table, knockout, final, placement, series or playoff_unsplit; NULL when the round's row gives none."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["table", "knockout", "final", "placement", "series", "playoff_unsplit"]
+              arguments:
+                values: ["table", "knockout", "final", "placement", "series", "playoff_unsplit"]
       - name: round_number
         description: The number the round's name shows (the matchday, or the round in a cup's sequence); NULL when the name shows none.
       - name: round_letter

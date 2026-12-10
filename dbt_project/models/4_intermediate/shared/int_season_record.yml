@@ -10,67 +10,75 @@ models:
       Grain: (team_sk, league_code, season_api_year, fixture_sk).
 
       Carries round_order and match_number so two seasons can be aligned by matchday.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_team_season_record
-          columns:
-            - team_sk
-            - league_code
-            - season_api_year
-            - fixture_sk
-            - window_type
-            - match_number
-            - league_sk
-            - season_sk
-            - result
-            - is_awarded_result
-            - is_table_shootout_win
-            - has_player_stats
+          arguments:
+            columns:
+              - team_sk
+              - league_code
+              - season_api_year
+              - fixture_sk
+              - window_type
+              - match_number
+              - league_sk
+              - season_sk
+              - result
+              - is_awarded_result
+              - is_table_shootout_win
+              - has_player_stats
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [team_sk, league_code, season_api_year, fixture_sk]
+          arguments:
+            combination_of_columns: [team_sk, league_code, season_api_year, fixture_sk]
     columns:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: entity_type
         description: "{{ doc('entity_type') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national"]
+              arguments:
+                values: ["club", "national"]
       - name: window_type
         description: "{{ doc('window_type__season_record') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["season_to_date"]
+              arguments:
+                values: ["season_to_date"]
       - name: round_order
         description: "{{ doc('round_order') }}"
       - name: match_number
         description: "The team's Nth match that season by kickoff (always present)."
       - name: league_sk
         description: "{{ doc('league_sk') }} Carried for the int_team_season__metrics projection."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: season_sk
         description: "{{ doc('season_sk') }} Carried for the projection's team_season_sk."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: kickoff_datetime
         description: "{{ doc('kickoff_datetime') }}"
       - name: result
@@ -138,47 +146,53 @@ models:
       minutes. Those are not output, so games_played counts matches played rather than matchday
       selections. Every metric, counts and ratios, is its metric_catalogue formula over the
       player's matches through this one.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_player_season_record
-          columns:
-            - team_sk
-            - player_sk
-            - league_code
-            - season_api_year
-            - fixture_sk
-            - window_type
-            - games_played
+          arguments:
+            columns:
+              - team_sk
+              - player_sk
+              - league_code
+              - season_api_year
+              - fixture_sk
+              - window_type
+              - games_played
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [team_sk, player_sk, league_code, season_api_year, fixture_sk]
+          arguments:
+            combination_of_columns: [team_sk, player_sk, league_code, season_api_year, fixture_sk]
     columns:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: window_type
         description: "{{ doc('window_type__season_record') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["season_to_date"]
+              arguments:
+                values: ["season_to_date"]
       - name: games_played
         description: >
           Cumulative count of matches the player actually PLAYED through this one, that is minutes

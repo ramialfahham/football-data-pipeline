@@ -10,57 +10,64 @@ models:
       `appearances` counts only matches PLAYED.
     config:
       tags: ["intermediate", "football", "player"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_player_club_season__metrics
-          columns:
-            - player_club_season_sk
-            - player_sk
-            - team_sk
-            - season_sk
-            - league_sk
-            - league_code
-            - season_api_year
+          arguments:
+            columns:
+              - player_club_season_sk
+              - player_sk
+              - team_sk
+              - season_sk
+              - league_sk
+              - league_code
+              - season_api_year
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - player_sk
-            - team_sk
-            - season_sk
+          arguments:
+            combination_of_columns:
+              - player_sk
+              - team_sk
+              - season_sk
       # An appearance requires pitch time, so starts and substitute appearances PARTITION appearances
       # exactly: is_starter = (minutes > 0 and not sub), substitute_appearances = (minutes > 0 and sub).
       # This is the guard against appearances counting every matchday selection (incl. unused
       # substitutes) while starts already require minutes > 0 — a defect this surface once had.
       - dbt_utils.expression_is_true:
-          expression: "starts + substitute_appearances = appearances"
+          arguments:
+            expression: "starts + substitute_appearances = appearances"
           name: player_club_season_starts_plus_subs_equals_appearances
     columns:
       - name: player_club_season_sk
         description: "Surrogate key — generate_surrogate_key(player_sk, team_sk, season_sk)."
-        tests: [unique]
+        data_tests: [unique]
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: team_sk
         description: "{{ doc('team_sk') }} Here it is the club the player turned out for that competition-season."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: league_sk
         description: "{{ doc('league_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
