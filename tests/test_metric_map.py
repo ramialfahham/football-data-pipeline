@@ -214,7 +214,7 @@ def _accepted(table, column):
         for model, columns in gen._models_in(path):
             for col in columns if model == table else []:
                 if col["name"] == column:
-                    for test in col.get("tests") or []:
+                    for test in col.get("tests") or col.get("data_tests") or []:
                         if isinstance(test, dict) and "accepted_values" in test:
                             return test["accepted_values"]["values"]
     return []

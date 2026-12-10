@@ -419,7 +419,7 @@ def _metric_of(block: str, metrics: set[str]) -> str:
 def _long_rows(model: str, column: dict, names: set[str], window: str,
                metrics: set[str]) -> set[tuple[str, ...]]:
     """One row per metric a long-format mart holds, read from its metric_key's accepted_values."""
-    values = next((t["accepted_values"].get("values") for t in column.get("tests") or []
+    values = next((t["accepted_values"].get("values") for t in column.get("tests") or column.get("data_tests") or []
                    if isinstance(t, dict) and isinstance(t.get("accepted_values"), dict)), None)
     if not values:
         raise Abort(model + "." + METRIC_KEY_COLUMN + " pins no accepted_values, so the "

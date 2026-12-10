@@ -63,7 +63,7 @@ def _accepted_values(model: str) -> list[str]:
         for col in m.get("columns", []):
             if col["name"] != "metric_key":
                 continue
-            for t in col.get("tests", []):
+            for t in col.get("tests") or col.get("data_tests") or []:
                 if isinstance(t, dict) and "accepted_values" in t:
                     return list(t["accepted_values"]["values"])
     raise AssertionError(f"{model}.metric_key has no accepted_values")
