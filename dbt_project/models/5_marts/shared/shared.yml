@@ -22,40 +22,45 @@ models:
       It carries the ordering INPUTS as facts — next_kickoff_datetime, last_kickoff_datetime,
       region_rank — and deliberately does not pre-bake an ORDER BY: sorting is arrangement, not a
       fact about a competition.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_competition_index
-          columns:
-            - league_code
-            - competition_type
-            - entity_type
-            - slug
-            - category_label_en
-            - category_label_i18n_key
-            - confederation
-            - region_rank
-            - region_label_en
+          arguments:
+            columns:
+              - league_code
+              - competition_type
+              - entity_type
+              - slug
+              - category_label_en
+              - category_label_i18n_key
+              - confederation
+              - region_rank
+              - region_label_en
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code]
+          arguments:
+            combination_of_columns: [league_code]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests:
+        data_tests:
           - unique
           - relationships:
-              to: ref('dim_league')
-              field: league_code
+              arguments:
+                to: ref('dim_league')
+                field: league_code
       - name: competition_type
         description: "{{ doc('competition_type') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: competition_type
+              arguments:
+                to: ref('dim_league')
+                field: competition_type
       - name: entity_type
         description: "{{ doc('entity_type') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national"]
+              arguments:
+                values: ["club", "national"]
       - name: slug
         description: "From dim_league.slug — the row's link target."
       - name: category_label_en
@@ -64,10 +69,11 @@ models:
         description: "From dim_league.competition_type_label_i18n_key — the category heading's i18n key."
       - name: confederation
         description: "From dim_league.confederation — also a page filter axis."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_region')
-              field: region_key
+              arguments:
+                to: ref('dim_region')
+                field: region_key
       - name: tier
         description: "The league's level in its country in its latest season, from dim_competition_season: 1 for the top flight. NULL for every competition that is not a domestic league."
       - name: region_rank
@@ -116,118 +122,146 @@ models:
 
       league_rank is deliberately absent — a table position comes from the standings surface, not
       from a form window.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_team_window_metrics
-          columns:
-            - fixture_sk
-            - team_sk
-            - league_code
-            - entity_type
-            - window_type
-            - games_in_window
-            - games_expecting_team_stats
-            - games_with_team_stats
-            - is_home
-            - is_form_window
-            - games_with_player_stats
+          arguments:
+            columns:
+              - fixture_sk
+              - team_sk
+              - league_code
+              - entity_type
+              - window_type
+              - games_in_window
+              - games_expecting_team_stats
+              - games_with_team_stats
+              - is_home
+              - is_form_window
+              - games_with_player_stats
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [fixture_sk, team_sk]
+          arguments:
+            combination_of_columns: [fixture_sk, team_sk]
       # Ratio bounds [0,1] — guards the same-window contract at the source.
       # A value > 1 means numerator and denominator were computed over different
       # game sets (a coverage-window bug), so these must stay strict.
       - dbt_utils.expression_is_true:
-          expression: "shots_on_goal_pct is null or (shots_on_goal_pct between 0 and 1)"
+          arguments:
+            expression: "shots_on_goal_pct is null or (shots_on_goal_pct between 0 and 1)"
           name: momentum_team_shots_on_goal_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "shots_inside_box_pct is null or (shots_inside_box_pct between 0 and 1)"
+          arguments:
+            expression: "shots_inside_box_pct is null or (shots_inside_box_pct between 0 and 1)"
           name: momentum_team_shots_inside_box_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "finishing_efficiency_pct is null or (finishing_efficiency_pct between 0 and 1)"
+          arguments:
+            expression: "finishing_efficiency_pct is null or (finishing_efficiency_pct between 0 and 1)"
           name: momentum_team_finishing_efficiency_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "passes_accuracy_pct is null or (passes_accuracy_pct between 0 and 1)"
+          arguments:
+            expression: "passes_accuracy_pct is null or (passes_accuracy_pct between 0 and 1)"
           name: momentum_team_passes_accuracy_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "saves_pct is null or (saves_pct between 0 and 1)"
+          arguments:
+            expression: "saves_pct is null or (saves_pct between 0 and 1)"
           name: momentum_team_saves_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "duels_won_pct is null or (duels_won_pct between 0 and 1)"
+          arguments:
+            expression: "duels_won_pct is null or (duels_won_pct between 0 and 1)"
           name: momentum_team_duels_won_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "passes_share_pct is null or (passes_share_pct between 0 and 1)"
+          arguments:
+            expression: "passes_share_pct is null or (passes_share_pct between 0 and 1)"
           name: momentum_team_passes_share_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "dribbles_success_pct is null or (dribbles_success_pct between 0 and 1)"
+          arguments:
+            expression: "dribbles_success_pct is null or (dribbles_success_pct between 0 and 1)"
           name: momentum_team_dribbles_success_pct_in_range
       # clean sheets are scoreline-based: always present, bounded by the window
       - dbt_utils.expression_is_true:
-          expression: "clean_sheets between 0 and games_in_window"
+          arguments:
+            expression: "clean_sheets between 0 and games_in_window"
           name: momentum_team_clean_sheets_in_range
       - dbt_utils.expression_is_true:
-          expression: "goals_per_match is null or goals_per_match >= 0"
+          arguments:
+            expression: "goals_per_match is null or goals_per_match >= 0"
           name: momentum_team_goals_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "goals_against_per_match is null or goals_against_per_match >= 0"
+          arguments:
+            expression: "goals_against_per_match is null or goals_against_per_match >= 0"
           name: momentum_team_goals_against_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "shots_per_match is null or shots_per_match >= 0"
+          arguments:
+            expression: "shots_per_match is null or shots_per_match >= 0"
           name: momentum_team_shots_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "shots_on_goal_per_match is null or shots_on_goal_per_match >= 0"
+          arguments:
+            expression: "shots_on_goal_per_match is null or shots_on_goal_per_match >= 0"
           name: momentum_team_shots_on_goal_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "passes_per_match is null or passes_per_match >= 0"
+          arguments:
+            expression: "passes_per_match is null or passes_per_match >= 0"
           name: momentum_team_passes_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "corners_per_match is null or corners_per_match >= 0"
+          arguments:
+            expression: "corners_per_match is null or corners_per_match >= 0"
           name: momentum_team_corners_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "corners_against_per_match is null or corners_against_per_match >= 0"
+          arguments:
+            expression: "corners_against_per_match is null or corners_against_per_match >= 0"
           name: momentum_team_corners_against_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "passes_key_per_match is null or passes_key_per_match >= 0"
+          arguments:
+            expression: "passes_key_per_match is null or passes_key_per_match >= 0"
           name: momentum_team_passes_key_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "tackles_per_match is null or tackles_per_match >= 0"
+          arguments:
+            expression: "tackles_per_match is null or tackles_per_match >= 0"
           name: momentum_team_tackles_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "interceptions_per_match is null or interceptions_per_match >= 0"
+          arguments:
+            expression: "interceptions_per_match is null or interceptions_per_match >= 0"
           name: momentum_team_interceptions_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "blocks_per_match is null or blocks_per_match >= 0"
+          arguments:
+            expression: "blocks_per_match is null or blocks_per_match >= 0"
           name: momentum_team_blocks_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "defensive_actions_per_match is null or defensive_actions_per_match >= 0"
+          arguments:
+            expression: "defensive_actions_per_match is null or defensive_actions_per_match >= 0"
           name: momentum_team_defensive_actions_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "duels_per_match is null or duels_per_match >= 0"
+          arguments:
+            expression: "duels_per_match is null or duels_per_match >= 0"
           name: momentum_team_duels_per_match_non_negative
     columns:
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }} The match whose page shows these figures: an upcoming fixture for a form window, the played fixture itself for a match window."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: entity_type
         description: "{{ doc('entity_type') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national"]
+              arguments:
+                values: ["club", "national"]
       - name: window_type
         description: "{{ doc('window_type__form') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["last_5", "tournament_to_date", "qualifiers", "match"]
+              arguments:
+                values: ["last_5", "tournament_to_date", "qualifiers", "match"]
       - name: games_in_window
         description: "How many played matches make up this side's window: 5 for a last_5 window (fewer only before a team has 5 finished matches to draw on), the full cumulative count of tournament matches so far on a tournament_to_date or qualifiers window, or 1 on a match window. The denominator every per-match rate on this row divides by."
       - name: games_expecting_team_stats
@@ -334,72 +368,85 @@ models:
       (goals_total, goals_assists, shots_on).
 
       saves_player_pct is only meaningful for goalkeepers (position_code = 'G').
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_player_momentum
-          columns:
-            - upcoming_fixture_sk
-            - team_sk
-            - player_sk
-            - league_code
-            - entity_type
-            - window_type
-            - is_home
+          arguments:
+            columns:
+              - upcoming_fixture_sk
+              - team_sk
+              - player_sk
+              - league_code
+              - entity_type
+              - window_type
+              - is_home
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [upcoming_fixture_sk, team_sk, player_sk]
+          arguments:
+            combination_of_columns: [upcoming_fixture_sk, team_sk, player_sk]
       # top_player_rank (GAP-19.2): strict per-side pick order, starts at 1 and is
       # unique within each (upcoming_fixture_sk, team_sk) side (guards upstream fan-out)
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [upcoming_fixture_sk, team_sk, top_player_rank]
+          arguments:
+            combination_of_columns: [upcoming_fixture_sk, team_sk, top_player_rank]
       - dbt_utils.expression_is_true:
-          expression: "top_player_rank >= 1"
+          arguments:
+            expression: "top_player_rank >= 1"
           name: momentum_player_rank_positive
       - dbt_utils.expression_is_true:
-          expression: "saves_player_pct is null or (saves_player_pct between 0 and 1)"
+          arguments:
+            expression: "saves_player_pct is null or (saves_player_pct between 0 and 1)"
           name: momentum_player_saves_player_pct_in_range
       # The three provider-subset ratios are >= 0 only: over a window as short as one match, a
       # single game where the provider reports numerator > denominator is genuine data, not a
       # model bug — the split int_team_season__metrics_cumulative makes.
       - dbt_utils.expression_is_true:
-          expression: "dribbles_success_player_pct is null or dribbles_success_player_pct >= 0"
+          arguments:
+            expression: "dribbles_success_player_pct is null or dribbles_success_player_pct >= 0"
           name: momentum_player_dribbles_success_player_pct_non_negative
       - dbt_utils.expression_is_true:
-          expression: "passes_accuracy_player_pct is null or passes_accuracy_player_pct >= 0"
+          arguments:
+            expression: "passes_accuracy_player_pct is null or passes_accuracy_player_pct >= 0"
           name: momentum_player_passes_accuracy_player_pct_non_negative
       - dbt_utils.expression_is_true:
-          expression: "duels_won_player_pct is null or duels_won_player_pct >= 0"
+          arguments:
+            expression: "duels_won_player_pct is null or duels_won_player_pct >= 0"
           name: momentum_player_duels_won_player_pct_non_negative
     columns:
       - name: upcoming_fixture_sk
         description: "{{ doc('upcoming_fixture_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: entity_type
         description: "{{ doc('entity_type') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national"]
+              arguments:
+                values: ["club", "national"]
       - name: window_type
         description: "{{ doc('window_type__form') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["last_5", "tournament_to_date", "qualifiers"]
+              arguments:
+                values: ["last_5", "tournament_to_date", "qualifiers"]
       - name: games_in_window
         description: "The player's appearance count within the side's window (0..5 for last_5, uncapped for tournament windows). NULL when a leg's minutes are unknown or a window leg has no player data at all."
       - name: position_code
@@ -476,77 +523,88 @@ models:
 
       assert_momentum_window_matches_momentum guards that these rows and the aggregate stay
       consistent.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_team_momentum_window
-          columns:
-            - team_sk
-            - name: league_code
-              where: "upcoming_fixture_sk is not null"
-            - window_type
-            - recency_rank
-            - played_fixture_sk
-            - result
-            - opponent_team_sk
-            - has_team_stats
-            - has_player_stats
-            - name: is_home
-              where: "upcoming_fixture_sk is not null"
+          arguments:
+            columns:
+              - team_sk
+              - name: league_code
+                where: "upcoming_fixture_sk is not null"
+              - window_type
+              - recency_rank
+              - played_fixture_sk
+              - result
+              - opponent_team_sk
+              - has_team_stats
+              - has_player_stats
+              - name: is_home
+                where: "upcoming_fixture_sk is not null"
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [upcoming_fixture_sk, team_sk, played_fixture_sk]
+          arguments:
+            combination_of_columns: [upcoming_fixture_sk, team_sk, played_fixture_sk]
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [upcoming_fixture_sk, team_sk, recency_rank]
+          arguments:
+            combination_of_columns: [upcoming_fixture_sk, team_sk, recency_rank]
       - dbt_utils.expression_is_true:
-          expression: "upcoming_fixture_sk is not null or (window_type = 'last_5' and recency_rank <= 5 and league_code is null and is_home is null)"
+          arguments:
+            expression: "upcoming_fixture_sk is not null or (window_type = 'last_5' and recency_rank <= 5 and league_code is null and is_home is null)"
           name: team_momentum_window_team_window_is_a_last_5
     columns:
       - name: upcoming_fixture_sk
         description: "{{ doc('upcoming_fixture_sk') }} Empty on the team window."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: league_code
         description: "{{ doc('league_code') }} Here it is the UPCOMING fixture's competition, empty on the team window; the past match's own competition is played_league_code."
       - name: window_type
         description: "{{ doc('window_type__form') }} A tournament window is not capped, so a side can have more than five rows here."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["last_5", "tournament_to_date", "qualifiers"]
+              arguments:
+                values: ["last_5", "tournament_to_date", "qualifiers"]
       - name: recency_rank
         description: "1 = most recent past match in the window."
       - name: played_fixture_sk
         description: "The past match this row is about; joins to the per-fixture stat marts."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: result
         description: "{{ doc('result') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["W", "D", "L"]
+              arguments:
+                values: ["W", "D", "L"]
       - name: shootout_for
         description: "{{ doc('shootout_for') }}"
       - name: shootout_against
         description: "{{ doc('shootout_against') }}"
       - name: result_after_shootout
         description: "{{ doc('result_after_shootout') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["W", "D", "L"]
+              arguments:
+                values: ["W", "D", "L"]
       - name: opponent_team_sk
         description: "{{ doc('opponent_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: has_team_stats
         description: "True when the played fixture's window of one for this team in mart_team_window_metrics (window_type match) holds a team stat line (games_with_team_stats above 0)."
       - name: has_player_stats
@@ -591,23 +649,26 @@ models:
       statistics are NULL, meaning unavailable, never zero, but for what its team sheet and the match
       events give. One player's matches over time are the rows where has_stat_line is true or
       minutes_played has a value, ordered by kickoff_datetime.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_player_fixture_stats
-          columns:
-            - fixture_sk
-            - team_sk
-            - player_sk
-            - opponent_team_sk
-            - league_code
-            - name: result
-              where: "team_goals_for is not null and team_goals_against is not null"
-            - is_home
-            - has_stat_line
+          arguments:
+            columns:
+              - fixture_sk
+              - team_sk
+              - player_sk
+              - opponent_team_sk
+              - league_code
+              - name: result
+                where: "team_goals_for is not null and team_goals_against is not null"
+              - is_home
+              - has_stat_line
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [fixture_sk, team_sk, player_sk]
+          arguments:
+            combination_of_columns: [fixture_sk, team_sk, player_sk]
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [player_sk, fixture_sk]
+          arguments:
+            combination_of_columns: [player_sk, fixture_sk]
     columns:
       - name: shootout_for
         description: "{{ doc('shootout_for') }} Here, the player's team's."
@@ -615,40 +676,46 @@ models:
         description: "{{ doc('shootout_against') }} Here, the player's team's opponent's."
       - name: result_after_shootout
         description: "{{ doc('result_after_shootout') }} Here, from the player's team's side."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["W", "D", "L"]
+              arguments:
+                values: ["W", "D", "L"]
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: opponent_team_sk
         description: "{{ doc('opponent_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: league_code
         description: "{{ doc('league_code') }} Here it is the PLAYED fixture's competition."
       - name: result
         description: "{{ doc('result') }} NULL where the match's result is withheld."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["W", "D", "L"]
+              arguments:
+                values: ["W", "D", "L"]
       - name: is_home
         description: "{{ doc('is_home__own_fixture') }}"
       - name: season_api_year
@@ -697,11 +764,13 @@ models:
         description: "{{ doc('minute_off_extra') }}"
       - name: replaced_player_sk
         description: "{{ doc('replaced_player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
-              where: "replaced_player_sk is not null"
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
+              config:
+                where: "replaced_player_sk is not null"
       - name: lineup_order
         description: "{{ doc('lineup_order') }} NULL where no confirmed or researched sheet names the player."
       - name: offsides
@@ -728,16 +797,18 @@ models:
         description: "{{ doc('ball_actions_player') }}"
       - name: page_tab
         description: "The Player page tab the match belongs to: club or national_team."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national_team"]
+              arguments:
+                values: ["club", "national_team"]
       - name: is_in_page_window
         description: "True for a match of the season the Player page shows: the club competitions of the featured season, or the nation's current competitions."
       - name: match_involvement
         description: "played when the player has minutes; on_bench for a substitute who never came on; NULL when the row says neither."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["played", "on_bench"]
+              arguments:
+                values: ["played", "on_bench"]
       - name: tackles_total
         description: "{{ doc('tackles_player') }}"
       - name: tackles_blocks
@@ -784,77 +855,99 @@ models:
 
       DOMESTIC LEAGUES ONLY for the deserved-versus-actual columns: every tournament row is NULL
       there, a within-group standing not being a comparable league position.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_team_profile
-          columns:
-            - is_featured_season
-            - team_sk
-            - season_sk
-            - league_code
+          arguments:
+            columns:
+              - is_featured_season
+              - team_sk
+              - season_sk
+              - league_code
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [team_sk, season_sk]
+          arguments:
+            combination_of_columns: [team_sk, season_sk]
       - dbt_utils.expression_is_true:
-          expression: "shots_share_pct is null or (shots_share_pct between 0 and 1)"
+          arguments:
+            expression: "shots_share_pct is null or (shots_share_pct between 0 and 1)"
           name: team_profile_shots_share_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "points_capture_pct is null or (points_capture_pct between 0 and 1)"
+          arguments:
+            expression: "points_capture_pct is null or (points_capture_pct between 0 and 1)"
           name: team_profile_points_capture_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "(cards_yellow is null or cards_yellow >= 0) and (cards_red is null or cards_red >= 0)"
+          arguments:
+            expression: "(cards_yellow is null or cards_yellow >= 0) and (cards_red is null or cards_red >= 0)"
           name: team_profile_card_totals_non_negative
       # GAP-13 season variant of the duel win rate — same-window ratio bound
       - dbt_utils.expression_is_true:
-          expression: "duels_won_pct is null or (duels_won_pct between 0 and 1)"
+          arguments:
+            expression: "duels_won_pct is null or (duels_won_pct between 0 and 1)"
           name: team_profile_duels_won_pct_in_range
       # finishing_efficiency_pct is open-play conversion in [0,1]
       - dbt_utils.expression_is_true:
-          expression: "finishing_efficiency_pct is null or (finishing_efficiency_pct between 0 and 1)"
+          arguments:
+            expression: "finishing_efficiency_pct is null or (finishing_efficiency_pct between 0 and 1)"
           name: team_profile_finishing_efficiency_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "goals_per_match is null or goals_per_match >= 0"
+          arguments:
+            expression: "goals_per_match is null or goals_per_match >= 0"
           name: team_profile_goals_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "goals_against_per_match is null or goals_against_per_match >= 0"
+          arguments:
+            expression: "goals_against_per_match is null or goals_against_per_match >= 0"
           name: team_profile_goals_against_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "shots_per_match is null or shots_per_match >= 0"
+          arguments:
+            expression: "shots_per_match is null or shots_per_match >= 0"
           name: team_profile_shots_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "shots_on_goal_pct is null or (shots_on_goal_pct between 0 and 1)"
+          arguments:
+            expression: "shots_on_goal_pct is null or (shots_on_goal_pct between 0 and 1)"
           name: team_profile_shots_on_goal_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "shots_inside_box_pct is null or (shots_inside_box_pct between 0 and 1)"
+          arguments:
+            expression: "shots_inside_box_pct is null or (shots_inside_box_pct between 0 and 1)"
           name: team_profile_shots_inside_box_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "passes_accuracy_pct is null or (passes_accuracy_pct between 0 and 1)"
+          arguments:
+            expression: "passes_accuracy_pct is null or (passes_accuracy_pct between 0 and 1)"
           name: team_profile_passes_accuracy_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "passes_per_match is null or passes_per_match >= 0"
+          arguments:
+            expression: "passes_per_match is null or passes_per_match >= 0"
           name: team_profile_passes_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "corners_per_match is null or corners_per_match >= 0"
+          arguments:
+            expression: "corners_per_match is null or corners_per_match >= 0"
           name: team_profile_corners_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "corners_against_per_match is null or corners_against_per_match >= 0"
+          arguments:
+            expression: "corners_against_per_match is null or corners_against_per_match >= 0"
           name: team_profile_corners_against_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "saves_pct is null or (saves_pct between 0 and 1)"
+          arguments:
+            expression: "saves_pct is null or (saves_pct between 0 and 1)"
           name: team_profile_saves_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "shots_on_goal_per_match is null or shots_on_goal_per_match >= 0"
+          arguments:
+            expression: "shots_on_goal_per_match is null or shots_on_goal_per_match >= 0"
           name: team_profile_shots_on_goal_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "shots_on_goal_against_per_match is null or shots_on_goal_against_per_match >= 0"
+          arguments:
+            expression: "shots_on_goal_against_per_match is null or shots_on_goal_against_per_match >= 0"
           name: team_profile_shots_on_goal_against_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "passes_key_per_match is null or passes_key_per_match >= 0"
+          arguments:
+            expression: "passes_key_per_match is null or passes_key_per_match >= 0"
           name: team_profile_passes_key_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "duels_per_match is null or duels_per_match >= 0"
+          arguments:
+            expression: "duels_per_match is null or duels_per_match >= 0"
           name: team_profile_duels_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "defensive_actions_per_match is null or defensive_actions_per_match >= 0"
+          arguments:
+            expression: "defensive_actions_per_match is null or defensive_actions_per_match >= 0"
           name: team_profile_defensive_actions_per_match_non_negative
     columns:
       - name: season_label
@@ -868,16 +961,18 @@ models:
           are asserted by tests/assert_one_featured_season_per_entity.sql.
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: competition_type
@@ -900,18 +995,20 @@ models:
         description: "The team's longest run of matches without a win in this competition-season, from int_team_season__longest_runs; NULL below two matches."
       - name: biggest_win_fixture_sk
         description: "The team's biggest win this season across its competitions (the widest winning margin, from int_team_season__biggest_results); NULL without a win."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: biggest_win_league_code
         description: "The competition of the biggest win."
       - name: biggest_win_opponent_team_sk
         description: "The opponent in the biggest win."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: biggest_win_opponent_name
         description: "The opponent's name in the biggest win, from dim_team."
       - name: biggest_win_home_away
@@ -924,18 +1021,20 @@ models:
         description: "The biggest win's kickoff, UTC."
       - name: heaviest_defeat_fixture_sk
         description: "The team's heaviest defeat this season across its competitions (the widest losing margin, from int_team_season__biggest_results); NULL without a defeat."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: heaviest_defeat_league_code
         description: "The competition of the heaviest defeat."
       - name: heaviest_defeat_opponent_team_sk
         description: "The opponent in the heaviest defeat."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: heaviest_defeat_opponent_name
         description: "The opponent's name in the heaviest defeat, from dim_team."
       - name: heaviest_defeat_home_away
@@ -956,10 +1055,11 @@ models:
         description: "Home venue capacity, from dim_team. Nullable."
       - name: league_sk
         description: "{{ doc('league_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: team_name
@@ -1061,113 +1161,141 @@ models:
 
       Uses the same metric ids, formulas and same-window coverage rule as mart_team_window_metrics, so
       the two are directly comparable — a season figure beside a form figure.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_team_season_record
-          columns:
-            - upcoming_fixture_sk
-            - team_sk
-            - league_code
-            - season_api_year
-            - window_type
-            - is_home
-            - is_form_window
+          arguments:
+            columns:
+              - upcoming_fixture_sk
+              - team_sk
+              - league_code
+              - season_api_year
+              - window_type
+              - is_home
+              - is_form_window
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [upcoming_fixture_sk, team_sk]
+          arguments:
+            combination_of_columns: [upcoming_fixture_sk, team_sk]
       - dbt_utils.expression_is_true:
-          expression: "shots_on_goal_pct is null or (shots_on_goal_pct between 0 and 1)"
+          arguments:
+            expression: "shots_on_goal_pct is null or (shots_on_goal_pct between 0 and 1)"
           name: std_team_shots_on_goal_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "shots_inside_box_pct is null or (shots_inside_box_pct between 0 and 1)"
+          arguments:
+            expression: "shots_inside_box_pct is null or (shots_inside_box_pct between 0 and 1)"
           name: std_team_shots_inside_box_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "finishing_efficiency_pct is null or (finishing_efficiency_pct between 0 and 1)"
+          arguments:
+            expression: "finishing_efficiency_pct is null or (finishing_efficiency_pct between 0 and 1)"
           name: std_team_finishing_efficiency_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "passes_accuracy_pct is null or (passes_accuracy_pct between 0 and 1)"
+          arguments:
+            expression: "passes_accuracy_pct is null or (passes_accuracy_pct between 0 and 1)"
           name: std_team_passes_accuracy_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "saves_pct is null or (saves_pct between 0 and 1)"
+          arguments:
+            expression: "saves_pct is null or (saves_pct between 0 and 1)"
           name: std_team_saves_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "duels_won_pct is null or (duels_won_pct between 0 and 1)"
+          arguments:
+            expression: "duels_won_pct is null or (duels_won_pct between 0 and 1)"
           name: std_team_duels_won_pct_in_range
       # W/D/L counts (GAP-10): must reconcile with games and points exactly
       - dbt_utils.expression_is_true:
-          expression: "wins + draws + losses = games_played"
+          arguments:
+            expression: "wins + draws + losses = games_played"
           name: std_team_wdl_sums_to_games
       - dbt_utils.expression_is_true:
-          expression: "3 * wins + draws = points_won"
+          arguments:
+            expression: "3 * wins + draws = points_won"
           name: std_team_points_match_wdl
       - dbt_utils.expression_is_true:
-          expression: "clean_sheets between 0 and games_played"
+          arguments:
+            expression: "clean_sheets between 0 and games_played"
           name: std_team_clean_sheets_in_range
       - dbt_utils.expression_is_true:
-          expression: "goals_per_match is null or goals_per_match >= 0"
+          arguments:
+            expression: "goals_per_match is null or goals_per_match >= 0"
           name: std_team_goals_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "goals_against_per_match is null or goals_against_per_match >= 0"
+          arguments:
+            expression: "goals_against_per_match is null or goals_against_per_match >= 0"
           name: std_team_goals_against_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "shots_per_match is null or shots_per_match >= 0"
+          arguments:
+            expression: "shots_per_match is null or shots_per_match >= 0"
           name: std_team_shots_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "shots_on_goal_per_match is null or shots_on_goal_per_match >= 0"
+          arguments:
+            expression: "shots_on_goal_per_match is null or shots_on_goal_per_match >= 0"
           name: std_team_shots_on_goal_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "passes_per_match is null or passes_per_match >= 0"
+          arguments:
+            expression: "passes_per_match is null or passes_per_match >= 0"
           name: std_team_passes_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "corners_per_match is null or corners_per_match >= 0"
+          arguments:
+            expression: "corners_per_match is null or corners_per_match >= 0"
           name: std_team_corners_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "corners_against_per_match is null or corners_against_per_match >= 0"
+          arguments:
+            expression: "corners_against_per_match is null or corners_against_per_match >= 0"
           name: std_team_corners_against_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "passes_key_per_match is null or passes_key_per_match >= 0"
+          arguments:
+            expression: "passes_key_per_match is null or passes_key_per_match >= 0"
           name: std_team_passes_key_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "tackles_per_match is null or tackles_per_match >= 0"
+          arguments:
+            expression: "tackles_per_match is null or tackles_per_match >= 0"
           name: std_team_tackles_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "interceptions_per_match is null or interceptions_per_match >= 0"
+          arguments:
+            expression: "interceptions_per_match is null or interceptions_per_match >= 0"
           name: std_team_interceptions_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "blocks_per_match is null or blocks_per_match >= 0"
+          arguments:
+            expression: "blocks_per_match is null or blocks_per_match >= 0"
           name: std_team_blocks_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "defensive_actions_per_match is null or defensive_actions_per_match >= 0"
+          arguments:
+            expression: "defensive_actions_per_match is null or defensive_actions_per_match >= 0"
           name: std_team_defensive_actions_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "duels_per_match is null or duels_per_match >= 0"
+          arguments:
+            expression: "duels_per_match is null or duels_per_match >= 0"
           name: std_team_duels_per_match_non_negative
     columns:
       - name: upcoming_fixture_sk
         description: "{{ doc('upcoming_fixture_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: entity_type
         description: "{{ doc('entity_type') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national"]
+              arguments:
+                values: ["club", "national"]
       - name: season_api_year
         description: "{{ doc('season_api_year') }} Here it is the season the W2 value is drawn from: the current one, or the previous one when window_type is 'prev_season'."
       - name: window_type
         description: "{{ doc('window_type__season_record') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["season_to_date", "prev_season"]
+              arguments:
+                values: ["season_to_date", "prev_season"]
       - name: games_played
         description: "Cumulative matches in the season-to-date window. Blank where the team-season is withheld."
       - name: is_home
@@ -1237,49 +1365,58 @@ models:
       shots_on). top_player_rank orders each side by goals plus assists, then goals, then fewer
       minutes. scorer_points_rank and ball_actions_per90_rank place a side's outfield players on the
       two Players to watch boards.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_player_season_record
-          columns:
-            - upcoming_fixture_sk
-            - team_sk
-            - player_sk
-            - league_code
-            - window_type
-            - is_home
+          arguments:
+            columns:
+              - upcoming_fixture_sk
+              - team_sk
+              - player_sk
+              - league_code
+              - window_type
+              - is_home
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [upcoming_fixture_sk, team_sk, player_sk]
+          arguments:
+            combination_of_columns: [upcoming_fixture_sk, team_sk, player_sk]
       - dbt_utils.expression_is_true:
-          expression: "saves_player_pct is null or (saves_player_pct between 0 and 1)"
+          arguments:
+            expression: "saves_player_pct is null or (saves_player_pct between 0 and 1)"
           name: std_player_saves_player_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "passes_accuracy_player_pct is null or (passes_accuracy_player_pct between 0 and 1)"
+          arguments:
+            expression: "passes_accuracy_player_pct is null or (passes_accuracy_player_pct between 0 and 1)"
           name: std_player_passes_accuracy_player_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "duels_won_player_pct is null or (duels_won_player_pct between 0 and 1)"
+          arguments:
+            expression: "duels_won_player_pct is null or (duels_won_player_pct between 0 and 1)"
           name: std_player_duels_won_player_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "dribbles_success_player_pct is null or (dribbles_success_player_pct between 0 and 1)"
+          arguments:
+            expression: "dribbles_success_player_pct is null or (dribbles_success_player_pct between 0 and 1)"
           name: std_player_dribbles_success_player_pct_in_range
     columns:
       - name: upcoming_fixture_sk
         description: "{{ doc('upcoming_fixture_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: player_name
         description: "{{ doc('player_name') }}"
       - name: player_photo_url
@@ -1288,9 +1425,10 @@ models:
         description: "{{ doc('league_code') }}"
       - name: window_type
         description: "{{ doc('window_type__season_record') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["season_to_date", "prev_season"]
+              arguments:
+                values: ["season_to_date", "prev_season"]
       - name: position_code
         description: "Player position code; used to scope saves_player_pct to goalkeepers."
       - name: is_home
@@ -1361,14 +1499,16 @@ models:
         description: "The matches the team played in the window, awarded results not counted. A third of them times 90 is the minutes a player needs to enter the Ball actions per 90 board."
       - name: scorer_points_rank
         description: "The player's place on this side's Goals and assists board: outfield players with at least one goal or assist, by goals plus assists, then goals, then fewer minutes, unknown minutes last, then player_sk, so no two players share a place. NULL for a player off the board."
-        tests:
+        data_tests:
           - dbt_utils.accepted_range:
-              min_value: 1
+              arguments:
+                min_value: 1
       - name: ball_actions_per90_rank
         description: "The player's place on this side's Ball actions per 90 board: outfield players with at least a third of the team's minutes in the window, by ball actions per 90, then more minutes, then player_sk, so no two players share a place. NULL for a player off the board."
-        tests:
+        data_tests:
           - dbt_utils.accepted_range:
-              min_value: 1
+              arguments:
+                min_value: 1
 
   - name: mart_standings
     description: >
@@ -1389,75 +1529,85 @@ models:
 
       Filtering to competition_type = 'domestic_league' gives a club's league position on its own,
       which is the form a team's fixture context needs.
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "high"
     config:
       tags: ["marts", "football", "standings"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "high"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_standings
-          columns:
-            - standing_sk
-            - league_code
-            - season_sk
-            - season_api_year
-            - table_kind
-            - team_sk
-            - standing_rank
+          arguments:
+            columns:
+              - standing_sk
+              - league_code
+              - season_sk
+              - season_api_year
+              - table_kind
+              - team_sk
+              - standing_rank
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - league_code
-            - season_api_year
-            - group_name
-            - team_sk
+          arguments:
+            combination_of_columns:
+              - league_code
+              - season_api_year
+              - group_name
+              - team_sk
       - dbt_utils.expression_is_true:
-          expression: "standing_rank >= 1"
+          arguments:
+            expression: "standing_rank >= 1"
           name: mart_standings_rank_positive
       - dbt_utils.expression_is_true:
-          expression: "played is null or played = wins + draws + losses"
+          arguments:
+            expression: "played is null or played = wins + draws + losses"
           name: mart_standings_played_equals_results
       - dbt_utils.expression_is_true:
-          expression: "goals_scored is null or goals_conceded is null or goals_diff = goals_scored - goals_conceded"
+          arguments:
+            expression: "goals_scored is null or goals_conceded is null or goals_diff = goals_scored - goals_conceded"
           name: mart_standings_goals_reconcile_with_goal_difference
     columns:
       - name: standing_sk
         description: "FK to fct_standings; surrogate from (league_code, season, team, group_name)."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_standings')
-              field: standing_sk
+              arguments:
+                to: ref('fct_standings')
+                field: standing_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: group_name
         description: "Standings section: league name (single-table), group ('Group A'), or phase. Distinguishes group tables and split-season sections."
       - name: table_kind
         description: "What kind of table the section is: league (the competition's own ladder), group, conference, split_round (a split season's championship, relegation, qualifying or play-off round, an Apertura or Clausura), or ranking (the provider's cross-group ranking of second- or third-placed teams). Resolved from the section name through the standings_table_kinds seed, and a section holding one team from each of the league-season's other tables is a ranking; a name no pattern matches is otherwise league."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["league", "group", "conference", "split_round", "ranking"]
+              arguments:
+                values: ["league", "group", "conference", "split_round", "ranking"]
       - name: competition_type
         description: "{{ doc('competition_type') }}"
       - name: entity_type
         description: "{{ doc('entity_type') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national"]
+              arguments:
+                values: ["club", "national"]
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: team_name
         description: "Denormalised from dim_team."
       - name: team_slug
@@ -1491,51 +1641,57 @@ models:
 
   - name: mart_team_season
     description: "Per-team, per-season rollup. Grain: (team_sk, season_sk). latest_rank, latest_form, and standings_group_description come from int_standings__official_rank (null when absent). Interpret latest_rank together with standings_group_description for multi-group competitions."
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "high"
     config:
       tags: ["marts", "football"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "high"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_team_season
-          columns:
-            - team_season_sk
-            - team_sk
-            - season_sk
-            - league_sk
-            - league_code
-            - season_api_year
-            - team_name
+          arguments:
+            columns:
+              - team_season_sk
+              - team_sk
+              - season_sk
+              - league_sk
+              - league_code
+              - season_api_year
+              - team_name
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - team_sk
-            - season_sk
+          arguments:
+            combination_of_columns:
+              - team_sk
+              - season_sk
       - dbt_utils.expression_is_true:
-          expression: "wins + draws + losses = played"
+          arguments:
+            expression: "wins + draws + losses = played"
     columns:
       - name: team_season_sk
         description: "{{ doc('team_season_sk') }}"
-        tests: [unique]
+        data_tests: [unique]
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: league_sk
         description: "{{ doc('league_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
@@ -1592,44 +1748,53 @@ models:
       saves_player_pct is only meaningful for goalkeepers (position_code = 'G'); saves_player and
       shots_on_goal_against_player carry its numerator and denominator, so it can be shown with its
       volume.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_player_profile
-          columns:
-            - is_featured_season
-            - has_player_page
-            - shares_name_at_club
-            - entity_type
-            - player_season_sk
-            - player_sk
-            - season_sk
-            - league_code
-            - is_current_team
-            - season_label
-            - player_full_name
+          arguments:
+            columns:
+              - is_featured_season
+              - has_player_page
+              - shares_name_at_club
+              - entity_type
+              - player_season_sk
+              - player_sk
+              - season_sk
+              - league_code
+              - is_current_team
+              - season_label
+              - player_full_name
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [player_sk, season_sk]
+          arguments:
+            combination_of_columns: [player_sk, season_sk]
       - dbt_utils.expression_is_true:
-          expression: "not has_club_tab or (current_club_team_sk is not null and current_club_name is not null)"
+          arguments:
+            expression: "not has_club_tab or (current_club_team_sk is not null and current_club_name is not null)"
           name: player_profile_club_tab_has_current_club
       - dbt_utils.expression_is_true:
-          expression: "passes_accuracy_player_pct is null or (passes_accuracy_player_pct between 0 and 1)"
+          arguments:
+            expression: "passes_accuracy_player_pct is null or (passes_accuracy_player_pct between 0 and 1)"
           name: player_profile_passes_accuracy_player_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "duels_won_player_pct is null or (duels_won_player_pct between 0 and 1)"
+          arguments:
+            expression: "duels_won_player_pct is null or (duels_won_player_pct between 0 and 1)"
           name: player_profile_duels_won_player_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "dribbles_success_player_pct is null or (dribbles_success_player_pct between 0 and 1)"
+          arguments:
+            expression: "dribbles_success_player_pct is null or (dribbles_success_player_pct between 0 and 1)"
           name: player_profile_dribbles_success_player_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "saves_player_pct is null or (saves_player_pct between 0 and 1)"
+          arguments:
+            expression: "saves_player_pct is null or (saves_player_pct between 0 and 1)"
           name: player_profile_saves_player_pct_in_range
       # GK full-triple (GAP-12): saves_player can never exceed shots on target faced
       - dbt_utils.expression_is_true:
-          expression: "saves_player <= shots_on_goal_against_player"
+          arguments:
+            expression: "saves_player <= shots_on_goal_against_player"
           name: player_profile_saves_player_lte_faced
       - dbt_utils.expression_is_true:
-          expression: "contribution_player_pct is null or (contribution_player_pct between 0 and 1)"
+          arguments:
+            expression: "contribution_player_pct is null or (contribution_player_pct between 0 and 1)"
           name: player_profile_contribution_player_pct_in_range
     columns:
       - name: is_featured_season
@@ -1658,44 +1823,50 @@ models:
           rule is the age_on macro, checked by tests/assert_age_on_fixed_dates.sql.
       - name: position_group
         description: "GK, DEF, MID or ATT: the player's position as int_player__page_profile sets it, the same on each of the player's rows. NULL only for a player with no position in any match that counts. Checked by tests/assert_player_position_from_match_data.sql."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["GK", "DEF", "MID", "ATT"]
+              arguments:
+                values: ["GK", "DEF", "MID", "ATT"]
       - name: position_role
         description: "{{ doc('position_role') }} The same on each of the player's rows."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["DM", "CM", "AM"]
+              arguments:
+                values: ["DM", "CM", "AM"]
       - name: has_club_tab
         description: "True when the player has played club football."
       - name: has_national_team_tab
         description: "True when the player is in a nation's squad for a current competition (on a team sheet, a stat line or the provider's squad list), or has a page and has played in a national edition that counts as this season or last."
       - name: national_team_sk
         description: "The nation of the National team tab. NULL when the player has none."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: nationality_team_sk
         description: >
           The national team of the player's nationality, matched through its country. NULL when
           the player has no nationality or the nation has no national team in our competitions.
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: featured_team_sk
         description: "The club of the latest match in the featured season's club competitions."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: current_club_team_sk
         description: "The club of the player's latest club match."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: current_club_name
         description: "{{ doc('team_name') }} Here it is the current club."
       - name: current_club_logo_url
@@ -1710,24 +1881,27 @@ models:
 
           The not_null test is here because a NULL would not fail loudly on its own: it reads as
           non-club, so the player would quietly open on the wrong season.
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national"]
+              arguments:
+                values: ["club", "national"]
       - name: player_season_sk
         description: "Identity key for one player in one competition-season: a surrogate built from player_sk and season_sk. It is this row's own key, and the handle to use when a player-season needs referring to as a single thing."
-        tests: [unique]
+        data_tests: [unique]
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: appearances
@@ -1747,10 +1921,11 @@ models:
       # team affiliation (GAP-16): most-recent-match club this competition-season + current-club flag
       - name: team_sk
         description: "{{ doc('team_sk') }} Here it is the club of the player's most recent finished match that competition-season. Null only when the player-season has no finished leg."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: is_current_team
         description: >
           True on the player's current-club row — the season holding their most recent finished
@@ -1763,10 +1938,11 @@ models:
         description: "{{ doc('team_country') }} Here it is the player's affiliated club."
       - name: league_sk
         description: "{{ doc('league_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: player_name
@@ -1858,39 +2034,45 @@ models:
       league_rank and the other standing fields are NULL for a knockout round, and for a team
       sitting in more than one table section that season, where no single position would be the
       right one. group_name is kept either way.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_fixture_standing_context
-          columns:
-            - fixture_sk
-            - team_sk
-            - is_knockout
+          arguments:
+            columns:
+              - fixture_sk
+              - team_sk
+              - is_knockout
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [fixture_sk, team_sk]
+          arguments:
+            combination_of_columns: [fixture_sk, team_sk]
       - dbt_utils.expression_is_true:
-          expression: "league_rank is null or league_rank >= 1"
+          arguments:
+            expression: "league_rank is null or league_rank >= 1"
           name: fixture_standing_context_rank_positive
     columns:
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: is_knockout
         description: "True when the fixture's round looks like a knockout tie rather than table play. It is a heuristic over the provider's free-text round label, matching the common shapes (round of 16, quarter-final, final, play-off), and it is false when the label is missing or unrecognised - so a false is not a promise the round has a table."
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: group_name
         description: "Which standings section (league table, group or split-season phase) the team's table position is drawn from, from mart_standings.group_name. Kept when the fixture itself is a knockout tie, since it still says which group the team came from; NULL when the team has no single resolvable standings row for that competition-season (no row, or more than one section)."
       - name: league_rank
@@ -1917,39 +2099,47 @@ models:
       goals, a tie on the most goals to the bigger margin, then the earlier kickoff. A run is the longest unbroken stretch of the season, not the current
       one. Home and away wins are null for national-team competitions, whose matches are mostly
       played at neutral venues.
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["marts", "football", "competition"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_competition_season_summary
-          columns:
-            - league_code
-            - season_api_year
-            - matches_played
-            - total_goals
+          arguments:
+            columns:
+              - league_code
+              - season_api_year
+              - matches_played
+              - total_goals
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, season_api_year]
+          arguments:
+            combination_of_columns: [league_code, season_api_year]
       - dbt_utils.expression_is_true:
-          expression: "home_wins is null or home_away_matches = home_wins + away_wins + home_away_draws"
+          arguments:
+            expression: "home_wins is null or home_away_matches = home_wins + away_wins + home_away_draws"
           name: competition_season_summary_results_sum_to_matches
       - dbt_utils.expression_is_true:
-          expression: "matches_played >= 1"
+          arguments:
+            expression: "matches_played >= 1"
           name: competition_season_summary_has_matches
       - dbt_utils.expression_is_true:
-          expression: "abs(goals_per_match_played - total_goals / matches_played) < 0.01"
+          arguments:
+            expression: "abs(goals_per_match_played - total_goals / matches_played) < 0.01"
           name: competition_season_summary_goals_per_match_is_goals_over_matches
       - dbt_utils.expression_is_true:
-          expression: "biggest_margin_fixture_sk is null or (biggest_margin_goals_home is not null and biggest_margin_goals_away is not null and most_goals_goals_home is not null and most_goals_goals_away is not null)"
+          arguments:
+            expression: "biggest_margin_fixture_sk is null or (biggest_margin_goals_home is not null and biggest_margin_goals_away is not null and most_goals_goals_home is not null and most_goals_goals_away is not null)"
           name: competition_season_summary_referenced_fixtures_carry_their_scores
       - dbt_utils.expression_is_true:
-          expression: "(longest_unbeaten_run is null) = (array_length(longest_unbeaten_team_sks) = 0) and (longest_winless_run is null) = (array_length(longest_winless_team_sks) = 0)"
+          arguments:
+            expression: "(longest_unbeaten_run is null) = (array_length(longest_unbeaten_team_sks) = 0) and (longest_winless_run is null) = (array_length(longest_winless_team_sks) = 0)"
           name: competition_season_summary_runs_and_holders_appear_together
       - dbt_utils.expression_is_true:
-          expression: "longest_unbeaten_run is null or longest_unbeaten_run >= 2"
+          arguments:
+            expression: "longest_unbeaten_run is null or longest_unbeaten_run >= 2"
           name: competition_season_summary_a_run_is_two_matches_or_more
     columns:
       - name: league_code
@@ -1960,9 +2150,10 @@ models:
         description: "{{ doc('competition_type') }}"
       - name: entity_type
         description: "{{ doc('entity_type') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national"]
+              arguments:
+                values: ["club", "national"]
       - name: matches_played
         description: "Finished matches of the season, both scores known."
       - name: total_goals
@@ -1981,22 +2172,25 @@ models:
         description: "Matches drawn."
       - name: biggest_margin_fixture_sk
         description: "The finished match with the largest goal margin; on a tie the match with more goals, then the earlier one."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: biggest_margin_home_team_sk
         description: "{{ doc('home_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: biggest_margin_away_team_sk
         description: "{{ doc('away_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: biggest_margin_goals_home
         description: "Home goals of that match."
       - name: biggest_margin_goals_away
@@ -2007,22 +2201,25 @@ models:
         description: "Kickoff of that match, UTC."
       - name: most_goals_fixture_sk
         description: "The finished match with the most goals, both sides; on a tie the match with the bigger margin, then the earlier one."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: most_goals_home_team_sk
         description: "{{ doc('home_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: most_goals_away_team_sk
         description: "{{ doc('away_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: most_goals_goals_home
         description: "Home goals of that match."
       - name: most_goals_goals_away
@@ -2053,52 +2250,62 @@ models:
       home, score and result.
 
       A pair that has never met has no row at all.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_head_to_head
-          columns:
-            - team_sk
-            - opponent_team_sk
-            - total_meetings
+          arguments:
+            columns:
+              - team_sk
+              - opponent_team_sk
+              - total_meetings
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [team_sk, opponent_team_sk]
+          arguments:
+            combination_of_columns: [team_sk, opponent_team_sk]
       - dbt_utils.expression_is_true:
-          expression: "wins + draws + losses = total_meetings"
+          arguments:
+            expression: "wins + draws + losses = total_meetings"
           name: head_to_head_record_sums_to_total
       - dbt_utils.expression_is_true:
-          expression: "wins_last5 + draws_last5 + losses_last5 = meetings_last5"
+          arguments:
+            expression: "wins_last5 + draws_last5 + losses_last5 = meetings_last5"
           name: head_to_head_last5_sums_to_meetings_last5
       - dbt_utils.expression_is_true:
-          expression: "meetings_last5 = least(total_meetings, 5)"
+          arguments:
+            expression: "meetings_last5 = least(total_meetings, 5)"
           name: head_to_head_last5_capped_at_5
       # pair_key (GAP-19.4): the canonical pair identity is always present, and
       # is_canonical marks exactly the lower-id direction (derivation consistency)
       - dbt_utils.expression_is_true:
-          expression: "pair_key is not null"
+          arguments:
+            expression: "pair_key is not null"
           name: head_to_head_pair_key_not_null
       - dbt_utils.expression_is_true:
-          expression: "is_canonical = (team_sk < opponent_team_sk)"
+          arguments:
+            expression: "is_canonical = (team_sk < opponent_team_sk)"
           name: head_to_head_is_canonical_consistent
     columns:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: opponent_team_sk
         description: "{{ doc('opponent_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: total_meetings
         description: "Count of finished meetings between this team and this opponent that the warehouse holds, across every competition — the number of legs behind this row. Each competition contributes the seasons its registry history window covers. Never NULL: a row exists only once the pair has met."
       - name: last_meeting_result
         description: "The result of the most recent meeting between this team and this opponent, from this team's side: W, D or L."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["W", "D", "L"]
+              arguments:
+                values: ["W", "D", "L"]
       - name: wins
         description: "{{ doc('wins') }}"
       - name: draws
@@ -2180,101 +2387,116 @@ models:
       appearances and the season orders are NULL. Every other row has window_type season_to_date.
 
       {{ doc('ranking_rules') }}
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["marts", "football", "leaderboards"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_leaderboards
-          columns:
-            - player_leaderboard_sk
-            - metric_key
-            - window_type
-            - name: fixture_sk
-              where: "window_type = 'match'"
-            - name: match_leader_order
-              where: "window_type = 'match'"
-            - rank
-            - rank_order
-            - display_value
-            - name: league_leader_order
-              where: "window_type = 'season_to_date'"
-            - sort_value
-            - name: is_current_season
-              where: "window_type = 'season_to_date'"
-            - player_sk
-            - season_sk
-            - league_sk
-            - league_code
-            - season_api_year
+          arguments:
+            columns:
+              - player_leaderboard_sk
+              - metric_key
+              - window_type
+              - name: fixture_sk
+                where: "window_type = 'match'"
+              - name: match_leader_order
+                where: "window_type = 'match'"
+              - rank
+              - rank_order
+              - display_value
+              - name: league_leader_order
+                where: "window_type = 'season_to_date'"
+              - sort_value
+              - name: is_current_season
+                where: "window_type = 'season_to_date'"
+              - player_sk
+              - season_sk
+              - league_sk
+              - league_code
+              - season_api_year
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [player_sk, season_sk, metric_key]
+          arguments:
+            combination_of_columns: [player_sk, season_sk, metric_key]
           config:
             where: "window_type = 'season_to_date'"
       - dbt_utils.unique_combination_of_columns:
           name: mart_leaderboards_board_order_keys_unique
-          combination_of_columns: [metric_key, player_sk, season_api_year, league_code]
+          arguments:
+            combination_of_columns: [metric_key, player_sk, season_api_year, league_code]
           config:
             where: "window_type = 'season_to_date' and league_leader_order = 1"
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [fixture_sk, player_sk, metric_key]
+          arguments:
+            combination_of_columns: [fixture_sk, player_sk, metric_key]
           config:
             where: "window_type = 'match'"
       - dbt_utils.expression_is_true:
-          expression: "rank >= 1"
+          arguments:
+            expression: "rank >= 1"
           name: mart_leaderboards_rank_in_range
       - dbt_utils.expression_is_true:
-          expression: "sort_value > 0 or rank_order = 'asc'"
+          arguments:
+            expression: "sort_value > 0 or rank_order = 'asc'"
           name: mart_leaderboards_sort_value_positive
       # RATE-board ratios are all bounded [0,1]. finishing_efficiency_player_pct is now open-play
       # conversion in [0,1], so it is range-checked here like the other rates.
       - dbt_utils.expression_is_true:
-          expression: "passes_accuracy_player_pct is null or (passes_accuracy_player_pct between 0 and 1)"
+          arguments:
+            expression: "passes_accuracy_player_pct is null or (passes_accuracy_player_pct between 0 and 1)"
           name: mart_leaderboards_passes_accuracy_player_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "duels_won_player_pct is null or (duels_won_player_pct between 0 and 1)"
+          arguments:
+            expression: "duels_won_player_pct is null or (duels_won_player_pct between 0 and 1)"
           name: mart_leaderboards_duels_won_player_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "dribbles_success_player_pct is null or (dribbles_success_player_pct between 0 and 1)"
+          arguments:
+            expression: "dribbles_success_player_pct is null or (dribbles_success_player_pct between 0 and 1)"
           name: mart_leaderboards_dribbles_success_player_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "saves_player_pct is null or (saves_player_pct between 0 and 1)"
+          arguments:
+            expression: "saves_player_pct is null or (saves_player_pct between 0 and 1)"
           name: mart_leaderboards_saves_player_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "finishing_efficiency_player_pct is null or (finishing_efficiency_player_pct between 0 and 1)"
+          arguments:
+            expression: "finishing_efficiency_player_pct is null or (finishing_efficiency_player_pct between 0 and 1)"
           name: mart_leaderboards_finishing_efficiency_player_pct_in_range
     columns:
       - name: player_leaderboard_sk
         description: "Surrogate from (player_sk, season_sk, metric_key) on season rows; from ('match', fixture_sk, player_sk, metric_key) on match rows."
-        tests: [unique]
+        data_tests: [unique]
       - name: metric_key
         description: "The board, a metric_catalogue metric_id: on season rows every Statistics and Rankings tab board (counts, per-90 values and percentages); on match rows the 8 count boards of the played match page's Match leaders."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["goals_player", "assists_player", "scorer_points_player", "goals_penalty_player", "shots_on_goal_player", "passes_player", "passes_key_player", "ball_actions_player", "dribbles_attempts_player", "duels_player", "defensive_actions_player", "saves_player", "cards_yellow_player", "cards_red_player", "penalty_committed_player", "goals_per90", "assists_per90", "scorer_points_per90", "shots_per90", "shots_on_goal_per90", "passes_per90", "passes_accurate_per90", "passes_key_per90", "ball_actions_per90", "dribbles_attempts_per90", "dribbles_success_per90", "duels_per90", "duels_won_per90", "defensive_actions_per90", "tackles_per90", "interceptions_per90", "blocks_per90", "saves_per90", "fouls_per90", "offsides_per90", "goals_against_per90", "dribbles_past_per90", "passes_accuracy_player_pct", "finishing_efficiency_player_pct", "shots_on_goal_player_pct", "dribbles_success_player_pct", "duels_won_player_pct", "saves_player_pct", "contribution_player_pct", "shots_player", "duels_won_player", "fouls_player"]
+              arguments:
+                values: ["goals_player", "assists_player", "scorer_points_player", "goals_penalty_player", "shots_on_goal_player", "passes_player", "passes_key_player", "ball_actions_player", "dribbles_attempts_player", "duels_player", "defensive_actions_player", "saves_player", "cards_yellow_player", "cards_red_player", "penalty_committed_player", "goals_per90", "assists_per90", "scorer_points_per90", "shots_per90", "shots_on_goal_per90", "passes_per90", "passes_accurate_per90", "passes_key_per90", "ball_actions_per90", "dribbles_attempts_per90", "dribbles_success_per90", "duels_per90", "duels_won_per90", "defensive_actions_per90", "tackles_per90", "interceptions_per90", "blocks_per90", "saves_per90", "fouls_per90", "offsides_per90", "goals_against_per90", "dribbles_past_per90", "passes_accuracy_player_pct", "finishing_efficiency_player_pct", "shots_on_goal_player_pct", "dribbles_success_player_pct", "duels_won_player_pct", "saves_player_pct", "contribution_player_pct", "shots_player", "duels_won_player", "fouls_player"]
       - name: window_type
         description: "Which matches the boards rank: `season_to_date`, the competition-season the row belongs to; `match`, one played match."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["season_to_date", "match"]
+              arguments:
+                values: ["season_to_date", "match"]
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }} The played match a match row ranks; NULL on season rows."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: match_leader_order
         description: "The tie-broken position on one match's board: best value, then fewer minutes, then player_sk. A board keeps positions 1 to 3. NULL on season rows."
       - name: rank
         description: "The player's place on the board: RANK over display_value in the board's direction, so players whose shown values are equal share a place and the next place is skipped (1, 2, 2, 4). Every ranked player on season rows; the first three positions on match rows."
       - name: rank_order
         description: "The board's direction: desc ranks the most first, asc the fewest. The catalogue's direction, except the discipline boards, which rank most first by ruling."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["asc", "desc"]
+              arguments:
+                values: ["asc", "desc"]
       - name: display_value
         description: "The board's value as the page shows it: a percentage to whole percent, kept as a share; a count as it is; any other number whole from 10 up and to one decimal below 10. rank ties on it."
       - name: league_leader_order
@@ -2311,31 +2533,35 @@ models:
           and the flag never moves to the season before it. NULL on match rows.
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: league_sk
         description: "{{ doc('league_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: competition_group
         description: "The row's league's group in this season, from dim_competition_season: the set of leagues it is ranked alongside, such as elite. It selects the leagues on the home page's Top players board. NULL for a competition that is not a domestic league."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["elite", "europe", "international", "calendar", "secondary"]
+              arguments:
+                values: ["elite", "europe", "international", "calendar", "secondary"]
       - name: player_name
         description: "{{ doc('player_name') }}"
       - name: player_nationality
@@ -2349,10 +2575,11 @@ models:
       # null together when he has no finished match in that competition-season.
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: team_name
         description: "Denormalised from dim_team; null when the row has no club."
       - name: team_slug
@@ -2432,68 +2659,76 @@ models:
       value for a metric has no board of that metric.
 
       {{ doc('ranking_rules') }}
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["marts", "football", "leaderboards"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_team_leaderboards
-          columns:
-            - team_leaderboard_sk
-            - metric_key
-            - rank_order
-            - rank
-            - sort_value
-            - display_value
-            - league_leader_order
-            - is_current_season
-            - team_sk
-            - season_sk
-            - league_sk
-            - league_code
-            - season_api_year
-            - season_games_played
+          arguments:
+            columns:
+              - team_leaderboard_sk
+              - metric_key
+              - rank_order
+              - rank
+              - sort_value
+              - display_value
+              - league_leader_order
+              - is_current_season
+              - team_sk
+              - season_sk
+              - league_sk
+              - league_code
+              - season_api_year
+              - season_games_played
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [team_sk, season_sk, metric_key]
+          arguments:
+            combination_of_columns: [team_sk, season_sk, metric_key]
       - dbt_utils.unique_combination_of_columns:
           name: mart_team_leaderboards_board_order_keys_unique
-          combination_of_columns: [metric_key, team_sk, season_api_year, league_code]
+          arguments:
+            combination_of_columns: [metric_key, team_sk, season_api_year, league_code]
           config:
             where: "league_leader_order = 1"
       - dbt_utils.expression_is_true:
-          expression: "rank >= 1"
+          arguments:
+            expression: "rank >= 1"
           name: mart_team_leaderboards_rank_in_range
       - dbt_utils.expression_is_true:
-          expression: "sort_value > 0 or rank_order = 'asc' or metric_key = 'shots_on_goal_difference_per_match'"
+          arguments:
+            expression: "sort_value > 0 or rank_order = 'asc' or metric_key = 'shots_on_goal_difference_per_match'"
           name: mart_team_leaderboards_sort_value_positive_on_most_first
       - dbt_utils.expression_is_true:
-          expression: "season_games_played >= 1"
+          arguments:
+            expression: "season_games_played >= 1"
           name: mart_team_leaderboards_games_gate_holds
     columns:
       - name: team_leaderboard_sk
         description: "Surrogate from (team_sk, season_sk, metric_key)."
-        tests: [unique]
+        data_tests: [unique]
       - name: metric_key
         description: >
           The board, a metric_catalogue team metric_id (38 boards).
           accepted_values pins the set against an ADDED board; it cannot catch a REMOVED one, since
           a smaller set is still a subset. assert_mart_team_leaderboards_all_boards_present covers
           that direction.
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["goals", "goals_per_match", "goals_against", "goals_against_per_match", "clean_sheets", "clean_sheets_pct", "goals_penalty", "shots_per_match", "shots_on_goal_per_match", "shots_inside_box_per_match", "shots_inside_box_pct", "shots_on_goal_pct", "finishing_efficiency_pct", "shots_on_goal_against_per_match", "shots_on_goal_difference_per_match", "passes_per_match", "passes_accurate_per_match", "passes_accuracy_pct", "passes_key_per_match", "passes_share_pct", "dribbles_attempts_per_match", "dribbles_success_per_match", "dribbles_success_pct", "duels_per_match", "duels_won_per_match", "duels_won_pct", "defensive_actions_per_match", "tackles_per_match", "interceptions_per_match", "blocks_per_match", "saves_per_match", "saves_pct", "corners_per_match", "corners_against_per_match", "cards_yellow", "cards_red", "fouls_per_match", "offsides_per_match"]
+              arguments:
+                values: ["goals", "goals_per_match", "goals_against", "goals_against_per_match", "clean_sheets", "clean_sheets_pct", "goals_penalty", "shots_per_match", "shots_on_goal_per_match", "shots_inside_box_per_match", "shots_inside_box_pct", "shots_on_goal_pct", "finishing_efficiency_pct", "shots_on_goal_against_per_match", "shots_on_goal_difference_per_match", "passes_per_match", "passes_accurate_per_match", "passes_accuracy_pct", "passes_key_per_match", "passes_share_pct", "dribbles_attempts_per_match", "dribbles_success_per_match", "dribbles_success_pct", "duels_per_match", "duels_won_per_match", "duels_won_pct", "defensive_actions_per_match", "tackles_per_match", "interceptions_per_match", "blocks_per_match", "saves_per_match", "saves_pct", "corners_per_match", "corners_against_per_match", "cards_yellow", "cards_red", "fouls_per_match", "offsides_per_match"]
       - name: rank_order
         description: >
           The direction this board ranks in: asc (fewest first, the top row holds the smallest
           value) or desc (most first). The catalogue's direction for the metric — lower_better is
           asc — except the discipline boards, most first by ruling. A page says "fewest first"
           beside an asc board from this column and computes nothing.
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["asc", "desc"]
+              arguments:
+                values: ["asc", "desc"]
       - name: rank
         description: "The team's place on the board: RANK over display_value in its rank_order, so teams whose shown values are equal share a place and the next place is skipped (1, 2, 2, 4). Every ranked team."
       - name: sort_value
@@ -2528,31 +2763,35 @@ models:
           so every row of a league agrees.
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: league_sk
         description: "{{ doc('league_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: competition_group
         description: "The row's league's group in this season, from dim_competition_season: the set of leagues it is ranked alongside, such as elite. It selects the leagues on the home page's Top teams board. NULL for a competition that is not a domestic league."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["elite", "europe", "international", "calendar", "secondary"]
+              arguments:
+                values: ["elite", "europe", "international", "calendar", "secondary"]
       - name: team_name
         description: "Denormalised from dim_team."
       - name: team_slug
@@ -2576,39 +2815,43 @@ models:
       The Home page's Next matches block reads this table whole, shows the competitions in
       competition_order and folds rows past the third. Rebuilt nightly, so it is correct as of the
       morning it was built.
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["marts", "football", "fixtures"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_next_matchday
-          columns:
-            - fixture_sk
-            - league_code
-            - season_api_year
-            - round_name
-            - kickoff_local
-            - kickoff_zone_label
-            - fixture_date
-            - is_match_that_matters
-            - competition_order
+          arguments:
+            columns:
+              - fixture_sk
+              - league_code
+              - season_api_year
+              - round_name
+              - kickoff_local
+              - kickoff_zone_label
+              - fixture_date
+              - is_match_that_matters
+              - competition_order
       - dbt_utils.expression_is_true:
-          expression: "status_short in ('NS', 'TBD')"
+          arguments:
+            expression: "status_short in ('NS', 'TBD')"
           name: next_matchday_is_scheduled
       - dbt_utils.expression_is_true:
-          expression: "fixture_date >= current_date()"
+          arguments:
+            expression: "fixture_date >= current_date()"
           name: next_matchday_is_not_in_the_past
     columns:
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
-        tests:
+        data_tests:
           - unique
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
@@ -2633,22 +2876,25 @@ models:
         description: "{{ doc('status_short') }}"
       - name: home_team_sk
         description: "{{ doc('home_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: away_team_sk
         description: "{{ doc('away_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: is_match_that_matters
         description: "True on at most one fixture per competition: the match of the round between two top teams, a top team standing on a place whose zone (dim_phase_place) decides the title or, directly, a continental place, or in a continental cup's league phase direct advancement. Every fixture of the round competes, played or not: the better position of the weaker team first, then the lower sum of positions, then the earlier kick-off, then fixture_sk. True only while that fixture is upcoming; a round without a match between two top teams has none. A position is a team's rank in the one standings section it belongs to that season."
-        tests:
+        data_tests:
           - accepted_values:
-              values: [true, false]
-              quote: false
+              arguments:
+                values: [true, false]
+                quote: false
       - name: competition_order
         description: "The place of this fixture's competition in the order the competitions are shown, 1 first; the same on every row of a competition. Ordered by the day the competition's matchday starts, then its region rank (Europe first), then its earliest kick-off, then league_code."
 
@@ -2666,42 +2912,47 @@ models:
       its leagues is. A 'fallback' row is a league's latest completed season, shown for the
       fallback slot when no slot is in season. The slot and its weight come from the
       home_rotation_slots seed through the competition group of the row's own season.
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["marts", "football", "home"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_home_rotation
-          columns:
-            - league_code
-            - board_role
-            - slot
-            - competition_group
-            - slot_weight
-            - is_fallback_slot
-            - season_api_year
-            - season_label
-            - finished_matches
+          arguments:
+            columns:
+              - league_code
+              - board_role
+              - slot
+              - competition_group
+              - slot_weight
+              - is_fallback_slot
+              - season_api_year
+              - season_label
+              - finished_matches
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, board_role]
+          arguments:
+            combination_of_columns: [league_code, board_role]
       - dbt_utils.expression_is_true:
-          expression: "board_role = 'fallback' or is_in_season = (finished_matches >= {{ var('home_rotation_min_finished_matches') }})"
+          arguments:
+            expression: "board_role = 'fallback' or is_in_season = (finished_matches >= {{ var('home_rotation_min_finished_matches') }})"
           name: home_rotation_in_season_is_the_finished_match_gate
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_code
+              arguments:
+                to: ref('dim_league')
+                field: league_code
       - name: board_role
         description: "'current' for the league's latest season with a finished match, 'fallback' for its latest completed season."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["current", "fallback"]
+              arguments:
+                values: ["current", "fallback"]
       - name: slot
         description: "The slot the league belongs to in this row's season, from the home_rotation_slots seed."
       - name: competition_group
@@ -2745,84 +2996,98 @@ models:
       The fixture slug is the match's permanent URL segment, built from the kick-off date and the
       two published team slugs. Rebuilt nightly, so the next-round flag is correct as of the
       morning it was built.
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["marts", "football", "fixtures"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_competition_fixtures
-          columns:
-            - fixture_sk
-            - league_code
-            - season_api_year
-            - round_name
-            - round_sequence
-            - kickoff_datetime
-            - kickoff_local
-            - kickoff_zone_label
-            - fixture_date
-            - status_short
-            - is_played
-            - result_needs_research
-            - home_team_sk
-            - home_team_name
-            - away_team_sk
-            - away_team_name
-            - fixture_slug
-            - is_next_round
-            - is_last_round
-            - is_match_that_matters
-            - fixture_order
-            - kickoff_order
-            - is_home_team_next_match
-            - is_away_team_next_match
+          arguments:
+            columns:
+              - fixture_sk
+              - league_code
+              - season_api_year
+              - round_name
+              - round_sequence
+              - kickoff_datetime
+              - kickoff_local
+              - kickoff_zone_label
+              - fixture_date
+              - status_short
+              - is_played
+              - result_needs_research
+              - home_team_sk
+              - home_team_name
+              - away_team_sk
+              - away_team_name
+              - fixture_slug
+              - is_next_round
+              - is_last_round
+              - is_match_that_matters
+              - fixture_order
+              - kickoff_order
+              - is_home_team_next_match
+              - is_away_team_next_match
       - dbt_utils.expression_is_true:
-          expression: "not is_played or (goals_home is not null and goals_away is not null)"
+          arguments:
+            expression: "not is_played or (goals_home is not null and goals_away is not null)"
           name: competition_fixtures_played_has_a_score
       - dbt_utils.expression_is_true:
-          expression: "is_played = (lineup_state is not null)"
+          arguments:
+            expression: "is_played = (lineup_state is not null)"
           name: competition_fixtures_played_has_a_lineup_state
       - dbt_utils.expression_is_true:
-          expression: "not (is_played and unplayed_state is not null)"
+          arguments:
+            expression: "not (is_played and unplayed_state is not null)"
           name: competition_fixtures_played_has_no_unplayed_state
       - dbt_utils.expression_is_true:
-          expression: "is_played or (status_short = 'PST') = (coalesce(unplayed_state, '') = 'postponed')"
+          arguments:
+            expression: "is_played or (status_short = 'PST') = (coalesce(unplayed_state, '') = 'postponed')"
           name: competition_fixtures_postponed_is_status_pst
       - dbt_utils.expression_is_true:
-          expression: "is_played or (status_short = 'ABD') = (coalesce(unplayed_state, '') = 'abandoned')"
+          arguments:
+            expression: "is_played or (status_short = 'ABD') = (coalesce(unplayed_state, '') = 'abandoned')"
           name: competition_fixtures_abandoned_is_status_abd
       - dbt_utils.expression_is_true:
-          expression: "is_played or (status_short = 'CANC') = (coalesce(unplayed_state, '') = 'cancelled')"
+          arguments:
+            expression: "is_played or (status_short = 'CANC') = (coalesce(unplayed_state, '') = 'cancelled')"
           name: competition_fixtures_cancelled_is_status_canc
       - dbt_utils.expression_is_true:
-          expression: "coalesce(unplayed_state, '') != 'awaiting_result' or kickoff_datetime <= current_timestamp()"
+          arguments:
+            expression: "coalesce(unplayed_state, '') != 'awaiting_result' or kickoff_datetime <= current_timestamp()"
           name: competition_fixtures_awaiting_result_has_kicked_off
       - dbt_utils.expression_is_true:
-          expression: "is_played or kickoff_datetime > timestamp_sub(current_timestamp(), interval 1 day) or unplayed_state is not null"
+          arguments:
+            expression: "is_played or kickoff_datetime > timestamp_sub(current_timestamp(), interval 1 day) or unplayed_state is not null"
           name: competition_fixtures_a_day_past_kick_off_has_a_result_or_a_state
       - dbt_utils.expression_is_true:
-          expression: "not (result_needs_research and is_played)"
+          arguments:
+            expression: "not (result_needs_research and is_played)"
           name: competition_fixtures_withheld_result_is_not_played
       - dbt_utils.expression_is_true:
-          expression: "not is_match_that_matters or is_next_round"
+          arguments:
+            expression: "not is_match_that_matters or is_next_round"
           name: competition_fixtures_top_match_is_in_the_next_round
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, fixture_slug]
+          arguments:
+            combination_of_columns: [league_code, fixture_slug]
           name: competition_fixtures_slug_unique_per_competition
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, season_api_year, fixture_order]
+          arguments:
+            combination_of_columns: [league_code, season_api_year, fixture_order]
           name: competition_fixtures_order_unique_per_season
     columns:
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
-        tests:
+        data_tests:
           - unique
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
@@ -2853,15 +3118,17 @@ models:
         description: "{{ doc('status_short') }}"
       - name: is_played
         description: "True when the fixture has a result: a finished leg in int_legs__team_match, which counts full time, extra time, penalties and an awarded result. A played fixture carries both scores."
-        tests:
+        data_tests:
           - accepted_values:
-              values: [true, false]
-              quote: false
+              arguments:
+                values: [true, false]
+                quote: false
       - name: unplayed_state
         description: "Why a fixture that is not played has no result: postponed, abandoned or cancelled by its provider status; awaiting_result when its kick-off is at or before this build and it is none of those. NULL on a played fixture and on one still to kick off."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["postponed", "abandoned", "cancelled", "awaiting_result"]
+              arguments:
+                values: ["postponed", "abandoned", "cancelled", "awaiting_result"]
       - name: goals_home
         description: "{{ doc('goals') }} Here, the home side's, once the fixture is played."
       - name: goals_away
@@ -2884,18 +3151,20 @@ models:
         description: "{{ doc('extratime_score') }} Here, the away side's."
       - name: winner_team_sk
         description: "{{ doc('winner_team') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: result_needs_research
         description: "{{ doc('result_needs_research') }}"
       - name: home_team_sk
         description: "{{ doc('home_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: home_team_name
         description: "The home team's display name from dim_team. Never NULL."
       - name: home_team_slug
@@ -2908,10 +3177,11 @@ models:
         description: "{{ doc('team_country') }} Here, the home team's."
       - name: away_team_sk
         description: "{{ doc('away_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: away_team_name
         description: "The away team's display name from dim_team. Never NULL."
       - name: away_team_slug
@@ -2926,49 +3196,55 @@ models:
         description: "The match's permanent URL segment: the kick-off date, the home team's slug, -vs-, the away team's slug, e.g. YYYY-MM-DD-bayern-munchen-vs-1-fc-union-berlin. Present on every row: both teams resolve on dim_team, whose slug is never null."
       - name: is_next_round
         description: "True on every fixture, played or not, of the round mart_next_matchday serves as the competition's next matchday; false on every other row, including every row of a competition with no upcoming fixture."
-        tests:
+        data_tests:
           - accepted_values:
-              values: [true, false]
-              quote: false
+              arguments:
+                values: [true, false]
+                quote: false
       - name: is_last_round
         description: "True on every played fixture of the competition's last matchday: the latest round, by round_sequence, with a played fixture in the season of the competition's next matchday. A round still in progress carries this flag on its played fixtures and is_next_round on all of them; an unplayed fixture is never flagged; a competition with no upcoming fixture has no current season and no flagged row."
-        tests:
+        data_tests:
           - accepted_values:
-              values: [true, false]
-              quote: false
+              arguments:
+                values: [true, false]
+                quote: false
       - name: is_match_that_matters
         description: "mart_next_matchday's flag on the match between two top teams of the next round, while it is upcoming; false on every other row."
-        tests:
+        data_tests:
           - accepted_values:
-              values: [true, false]
-              quote: false
+              arguments:
+                values: [true, false]
+                quote: false
       - name: fixture_order
         description: "The reading order of the competition-season's fixtures, 1 first: rounds in their sequence, and within a round by the kick-off instant. Consumers render rows in this order and sort nothing."
       - name: kickoff_order
         description: "The match's place among all matches of every competition by kick-off instant, 1 first. A list holding matches of several competitions renders them in this order."
-        tests: [unique]
+        data_tests: [unique]
       - name: venue_name
         description: "The stadium the match is played in, as the provider names it; empty when the provider names none."
       - name: is_home_team_next_match
         description: "True when this is the home team's next match: its earliest match not yet started (status NS or TBD, kick-off after the build), in any competition. A team has at most one."
-        tests:
+        data_tests:
           - accepted_values:
-              values: [true, false]
-              quote: false
+              arguments:
+                values: [true, false]
+                quote: false
       - name: is_away_team_next_match
         description: "True when this is the away team's next match: its earliest match not yet started (status NS or TBD, kick-off after the build), in any competition. A team has at most one."
-        tests:
+        data_tests:
           - accepted_values:
-              values: [true, false]
-              quote: false
+              arguments:
+                values: [true, false]
+                quote: false
       - name: award_kind
         description: "How an awarded result came about: not_played, played (to the end, the result decided afterwards) or abandoned. NULL where the result is not awarded."
       - name: awarded_to_team_sk
         description: "The team the league awarded the match to where it set no score, so the score does not show the winner; NULL elsewhere."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: on_pitch_home
         description: "The home goals at the final whistle or at the abandonment of a played or abandoned match that was awarded afterwards; NULL otherwise. goals_home is then the awarded score."
       - name: on_pitch_away
@@ -2980,14 +3256,16 @@ models:
           per scorer. not_recorded: the provider recorded no goal, only the score. awarded: the
           result was awarded, as award_kind says; the goals as scored, none when not played. NULL
           on a match not played.
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["goals", "goals_without_minutes", "not_recorded", "awarded"]
+              arguments:
+                values: ["goals", "goals_without_minutes", "not_recorded", "awarded"]
       - name: lineup_state
         description: "{{ doc('lineup_state') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["confirmed", "researched", "not_available"]
+              arguments:
+                values: ["confirmed", "researched", "not_available"]
       - name: goals
         description: "The match's goals, home and away together: one entry per goal in match order when every minute is known, otherwise one per scorer. Empty when the match has none, was not played, or its goals are not recorded."
       - name: goals.side
@@ -3028,53 +3306,59 @@ models:
       neighbouring days with a match; the opening day is the build day when a match falls on it by
       UTC, else the next day one does. Rebuilt nightly, so the reach and the opening day are
       correct as of the morning it was built.
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["marts", "football", "fixtures"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_match_days
-          columns:
-            - fixture_sk
-            - league_code
-            - match_day
-            - is_utc_day
-            - day_row_order
-            - is_opening_day
+          arguments:
+            columns:
+              - fixture_sk
+              - league_code
+              - match_day
+              - is_utc_day
+              - day_row_order
+              - is_opening_day
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [match_day, league_code, day_row_order]
+          arguments:
+            combination_of_columns: [match_day, league_code, day_row_order]
           name: match_days_row_order_unique_per_day_and_competition
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [match_day, fixture_sk]
+          arguments:
+            combination_of_columns: [match_day, fixture_sk]
           name: match_days_one_row_per_day_and_fixture
     columns:
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('mart_competition_fixtures')
-              field: fixture_sk
+              arguments:
+                to: ref('mart_competition_fixtures')
+                field: fixture_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: match_day
         description: "A day the match falls on in one of the site's time zones, one of the Matches page's days: its UTC kick-off date, or the date of its kick-off 12 hours earlier or 14 hours later."
       - name: is_utc_day
         description: "True on the row of the match's UTC kick-off date, the day the page shows it on without a time zone; false on the neighbouring days only some zones put it on."
-        tests:
+        data_tests:
           - accepted_values:
-              values: [true, false]
-              quote: false
+              arguments:
+                values: [true, false]
+                quote: false
       - name: day_row_order
         description: "The match's place among its competition's matches that day, 1 first, by kick-off, the neighbouring days' matches included. Consumers render a competition's rows in this order and sort nothing."
       - name: is_opening_day
         description: "True on every row of the day the Matches page opens on: the build day when a match falls on it by UTC, else the next day one does. False on every other row."
-        tests:
+        data_tests:
           - accepted_values:
-              values: [true, false]
-              quote: false
+              arguments:
+                values: [true, false]
+                quote: false
       - name: previous_day
         description: "The page's day before this row's day: the latest earlier day a match in reach falls on in one of the site's time zones. Null on the first day."
       - name: next_day
@@ -3092,79 +3376,93 @@ models:
       recency_rank <= 5 the last five results. Live, postponed and cancelled rows carry NULL
       ranks, having no honest place in either. upcoming_order and result_order give the same
       order across all of the team's competitions, for a list that mixes them.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_team_fixtures
-          columns:
-            - team_sk
-            - fixture_sk
-            - league_code
-            - kickoff_local
-            - kickoff_zone_label
+          arguments:
+            columns:
+              - team_sk
+              - fixture_sk
+              - league_code
+              - kickoff_local
+              - kickoff_zone_label
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [team_sk, fixture_sk]
+          arguments:
+            combination_of_columns: [team_sk, fixture_sk]
       # a result-leg row always carries its perspective result, and the ranked
       # recency population is exactly the result-leg rows
       - dbt_utils.expression_is_true:
-          expression: "not has_result or result is not null"
+          arguments:
+            expression: "not has_result or result is not null"
           name: team_fixtures_result_present
       - dbt_utils.expression_is_true:
-          expression: "recency_rank is null or result is not null"
+          arguments:
+            expression: "recency_rank is null or result is not null"
           name: team_fixtures_recency_has_result
       - dbt_utils.expression_is_true:
-          expression: "(upcoming_rank is null or upcoming_rank >= 1) and (recency_rank is null or recency_rank >= 1)"
+          arguments:
+            expression: "(upcoming_rank is null or upcoming_rank >= 1) and (recency_rank is null or recency_rank >= 1)"
           name: team_fixtures_ranks_positive
       - dbt_utils.expression_is_true:
-          expression: "(upcoming_order is null) = (not is_upcoming) and (result_order is null) = (not has_result)"
+          arguments:
+            expression: "(upcoming_order is null) = (not is_upcoming) and (result_order is null) = (not has_result)"
           name: team_fixtures_orders_track_flags
       - dbt_utils.expression_is_true:
-          expression: "(upcoming_order is null or upcoming_order >= 1) and (result_order is null or result_order >= 1)"
+          arguments:
+            expression: "(upcoming_order is null or upcoming_order >= 1) and (result_order is null or result_order >= 1)"
           name: team_fixtures_orders_positive
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [team_sk, upcoming_order]
+          arguments:
+            combination_of_columns: [team_sk, upcoming_order]
           name: team_fixtures_upcoming_order_unique
           config:
             where: "upcoming_order is not null"
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [team_sk, season_api_year, result_order]
+          arguments:
+            combination_of_columns: [team_sk, season_api_year, result_order]
           name: team_fixtures_result_order_unique
           config:
             where: "result_order is not null"
     columns:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: opponent_team_sk
         description: "{{ doc('opponent_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: result
         description: "{{ doc('result') }} NULL for a fixture that is not a finished result."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["W", "D", "L"]
+              arguments:
+                values: ["W", "D", "L"]
       - name: shootout_for
         description: "{{ doc('shootout_for') }}"
       - name: shootout_against
         description: "{{ doc('shootout_against') }}"
       - name: result_after_shootout
         description: "{{ doc('result_after_shootout') }} NULL for a fixture that is not a finished result."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["W", "D", "L"]
+              arguments:
+                values: ["W", "D", "L"]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: kickoff_datetime
@@ -3214,55 +3512,62 @@ models:
       relationships test rather than vanishing.
     config:
       tags: ["marts", "football", "roster"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_roster
-          columns:
-            - player_team_season_sk
-            - team_sk
-            - player_sk
-            - league_code
-            - season_api_year
-            - entity_type
+          arguments:
+            columns:
+              - player_team_season_sk
+              - team_sk
+              - player_sk
+              - league_code
+              - season_api_year
+              - entity_type
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [team_sk, league_code, season_api_year, player_sk]
+          arguments:
+            combination_of_columns: [team_sk, league_code, season_api_year, player_sk]
     columns:
       - name: player_team_season_sk
         description: "Surrogate carried from dim_player_team_season_mapping (player, team, league_code, season)."
-        tests:
+        data_tests:
           - unique
           - relationships:
-              to: ref('dim_player_team_season_mapping')
-              field: player_team_season_sk
+              arguments:
+                to: ref('dim_player_team_season_mapping')
+                field: player_team_season_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
         description: "{{ doc('season_api_year') }} Here it is the roster season, always present: it anchors the grain even when season_sk is null."
       - name: season_sk
         description: "{{ doc('season_sk') }} Nullable here: a roster season with no competition-season row."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: competition_type
         description: "{{ doc('competition_type') }} Only club competition types appear here: the mart is filtered to them."
       - name: entity_type
         description: "{{ doc('entity_type') }} Always club here: the mart is filtered to club competitions."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club"]
+              arguments:
+                values: ["club"]
       - name: player_name
         description: "{{ doc('player_name') }}"
       - name: player_position
@@ -3291,67 +3596,75 @@ models:
       phase alone: its teams and its matches, without the qualifiers and the knockout phase.
 
       {{ doc('ranking_rules') }}
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["marts", "football", "benchmark"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_team_competition_benchmarks
-          columns:
-            - team_benchmark_sk
-            - team_sk
-            - season_sk
-            - league_sk
-            - league_code
-            - season_api_year
-            - metric_key
-            - metric_value
-            - team_count
-            - rank
+          arguments:
+            columns:
+              - team_benchmark_sk
+              - team_sk
+              - season_sk
+              - league_sk
+              - league_code
+              - season_api_year
+              - metric_key
+              - metric_value
+              - team_count
+              - rank
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [team_sk, season_sk, metric_key]
+          arguments:
+            combination_of_columns: [team_sk, season_sk, metric_key]
       - dbt_utils.expression_is_true:
-          expression: "rank between 1 and team_count"
+          arguments:
+            expression: "rank between 1 and team_count"
           name: mart_competition_benchmarks_team_rank_in_range
     columns:
       - name: team_benchmark_sk
         description: "Surrogate from (team_sk, season_sk, metric_key)."
-        tests: [unique]
+        data_tests: [unique]
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: league_sk
         description: "{{ doc('league_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: round_stage_kind
         description: "{{ doc('benchmark_round_stage_kind') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["table"]
+              arguments:
+                values: ["table"]
       - name: metric_key
         description: "The benchmarked metric — a metric_catalogue team metric_id (the benchmark metric set)."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["goals_per_match", "goals_against_per_match", "clean_sheets", "clean_sheets_pct", "shots_per_match", "shots_on_goal_pct", "shots_inside_box_pct", "shots_inside_box_per_match", "shots_on_goal_per_match", "shots_on_goal_against_per_match", "shots_on_goal_difference_per_match", "finishing_efficiency_pct", "duels_per_match", "duels_won_per_match", "duels_won_pct", "defensive_actions_per_match", "tackles_per_match", "interceptions_per_match", "blocks_per_match", "passes_per_match", "passes_accurate_per_match", "passes_accuracy_pct", "passes_share_pct", "passes_key_per_match", "dribbles_attempts_per_match", "dribbles_success_per_match", "dribbles_success_pct", "corners_per_match", "corners_against_per_match", "free_kicks_per_match", "fouls_per_match", "offsides_per_match", "saves_per_match", "saves_pct", "cards_yellow", "cards_red"]
+              arguments:
+                values: ["goals_per_match", "goals_against_per_match", "clean_sheets", "clean_sheets_pct", "shots_per_match", "shots_on_goal_pct", "shots_inside_box_pct", "shots_inside_box_per_match", "shots_on_goal_per_match", "shots_on_goal_against_per_match", "shots_on_goal_difference_per_match", "finishing_efficiency_pct", "duels_per_match", "duels_won_per_match", "duels_won_pct", "defensive_actions_per_match", "tackles_per_match", "interceptions_per_match", "blocks_per_match", "passes_per_match", "passes_accurate_per_match", "passes_accuracy_pct", "passes_share_pct", "passes_key_per_match", "dribbles_attempts_per_match", "dribbles_success_per_match", "dribbles_success_pct", "corners_per_match", "corners_against_per_match", "free_kicks_per_match", "fouls_per_match", "offsides_per_match", "saves_per_match", "saves_pct", "cards_yellow", "cards_red"]
       - name: metric_value
         description: "The team's season-to-date value for this metric (always present — null values are not ranked)."
       - name: league_mean
@@ -3387,87 +3700,98 @@ models:
       int_player_competition_benchmark_metrics_long decides which metrics apply.
 
       {{ doc('ranking_rules') }}
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["marts", "football", "benchmark"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_player_competition_benchmarks
-          columns:
-            - player_benchmark_sk
-            - player_sk
-            - season_sk
-            - league_sk
-            - league_code
-            - season_api_year
-            - position_group
-            - metric_key
-            - metric_value
-            - peer_count
-            - rank_best_first
-            - position_player_count
-            - rank
-            - percentile
-            - vs_median_delta
+          arguments:
+            columns:
+              - player_benchmark_sk
+              - player_sk
+              - season_sk
+              - league_sk
+              - league_code
+              - season_api_year
+              - position_group
+              - metric_key
+              - metric_value
+              - peer_count
+              - rank_best_first
+              - position_player_count
+              - rank
+              - percentile
+              - vs_median_delta
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [player_sk, season_sk, position_group, metric_key]
+          arguments:
+            combination_of_columns: [player_sk, season_sk, position_group, metric_key]
       - dbt_utils.expression_is_true:
-          expression: "rank between 1 and peer_count"
+          arguments:
+            expression: "rank between 1 and peer_count"
           name: mart_competition_benchmarks_player_rank_in_range
       - dbt_utils.expression_is_true:
-          expression: "percentile >= 0 and percentile <= 1"
+          arguments:
+            expression: "percentile >= 0 and percentile <= 1"
           name: mart_competition_benchmarks_player_percentile_in_range
       # finishing_efficiency_player_pct is the one bounded metric in the LONG metric_value column (the
       # per-90 metrics are unbounded). It is open-play conversion in [0,1] —
       # range-check the finishing rows; this is the only finishing surface on the player benchmark.
       - dbt_utils.expression_is_true:
-          expression: "metric_key != 'finishing_efficiency_player_pct' or metric_value is null or (metric_value between 0 and 1)"
+          arguments:
+            expression: "metric_key != 'finishing_efficiency_player_pct' or metric_value is null or (metric_value between 0 and 1)"
           name: mart_competition_benchmarks_player_finishing_in_range
       # The ratio metrics carry their volume (num/den) so a percentage is never shown bare; the per-90
       # metrics do not. num AND den are non-null EXACTLY on the ratio rows (and, since a ranked row
       # always has a non-null metric_value, safe_divide guarantees a non-null, non-zero den there).
       - dbt_utils.expression_is_true:
-          expression: "(metric_key in ('shots_on_goal_player_pct', 'saves_player_pct', 'passes_accuracy_player_pct', 'finishing_efficiency_player_pct', 'dribbles_success_player_pct', 'duels_won_player_pct')) = (metric_numerator is not null and metric_denominator is not null)"
+          arguments:
+            expression: "(metric_key in ('shots_on_goal_player_pct', 'saves_player_pct', 'passes_accuracy_player_pct', 'finishing_efficiency_player_pct', 'dribbles_success_player_pct', 'duels_won_player_pct')) = (metric_numerator is not null and metric_denominator is not null)"
           name: mart_competition_benchmarks_player_ratio_atoms_present
     columns:
       - name: player_benchmark_sk
         description: "Surrogate from (player_sk, season_sk, position_group, metric_key)."
-        tests: [unique]
+        data_tests: [unique]
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: league_sk
         description: "{{ doc('league_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: position_group
         description: "The peer pool — GK, DEF or ATT from the match-time position_code; a midfielder's season role DM, CM or AM, or MID for a midfielder without one."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["GK", "DEF", "DM", "CM", "AM", "MID", "ATT"]
+              arguments:
+                values: ["GK", "DEF", "DM", "CM", "AM", "MID", "ATT"]
       - name: metric_key
         description: "The benchmarked metric — a metric_catalogue player metric_id."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["shots_per90", "shots_on_goal_player_pct", "fouls_per90", "offsides_per90", "goals_against_per90", "goals_per90", "assists_per90", "scorer_points_per90", "shots_on_goal_per90", "passes_key_per90", "dribbles_success_per90", "passes_per90", "ball_actions_per90", "tackles_per90", "interceptions_per90", "blocks_per90", "defensive_actions_per90", "duels_won_per90", "saves_per90", "passes_accuracy_player_pct", "duels_won_player_pct", "dribbles_success_player_pct", "finishing_efficiency_player_pct", "saves_player_pct"]
+              arguments:
+                values: ["shots_per90", "shots_on_goal_player_pct", "fouls_per90", "offsides_per90", "goals_against_per90", "goals_per90", "assists_per90", "scorer_points_per90", "shots_on_goal_per90", "passes_key_per90", "dribbles_success_per90", "passes_per90", "ball_actions_per90", "tackles_per90", "interceptions_per90", "blocks_per90", "defensive_actions_per90", "duels_won_per90", "saves_per90", "passes_accuracy_player_pct", "duels_won_player_pct", "dribbles_success_player_pct", "finishing_efficiency_player_pct", "saves_player_pct"]
       - name: metric_value
         description: "The player's in-position value for this metric (always present — null values are not ranked)."
       - name: metric_numerator
@@ -3500,9 +3824,10 @@ models:
         description: "The season's name as the site shows it, from dim_competition_season."
       - name: page_tab
         description: "The Player page tab whose filter shows this competition: club or national_team. NULL when no filter shows it."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national_team"]
+              arguments:
+                values: ["club", "national_team"]
       - name: competition_order
         description: "The competition's place in the tab's filter, domestic league first. NULL when page_tab is."
       - name: rank
@@ -3528,49 +3853,56 @@ models:
       each metric of the player's position, this season against the whole of last season. The Club
       tab's window is the club competitions of the featured season at any club; the National team
       tab's is the nation's current competitions. Grain: (player_sk, page_tab, metric_key).
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["marts", "football", "player"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_player_window_metrics
-          columns:
-            - player_sk
-            - page_tab
-            - metric_key
-            - is_card
-            - is_comparison
+          arguments:
+            columns:
+              - player_sk
+              - page_tab
+              - metric_key
+              - is_card
+              - is_comparison
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [player_sk, page_tab, metric_key]
+          arguments:
+            combination_of_columns: [player_sk, page_tab, metric_key]
       - dbt_utils.expression_is_true:
-          expression: "is_card or is_comparison"
+          arguments:
+            expression: "is_card or is_comparison"
           name: mart_player_window_metrics_row_is_shown
     columns:
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: page_tab
         description: "club or national_team."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national_team"]
+              arguments:
+                values: ["club", "national_team"]
       - name: team_sk
         description: "{{ doc('team_sk') }} The club of the featured season, or the nation."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: metric_key
         description: "A metric_catalogue player metric_id."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["appearances", "minutes_per_appearance", "goals_player", "assists_player", "goals_against_player", "cards_yellow_player", "cards_red_player", "saves_per90", "saves_player_pct", "goals_against_per90", "passes_per90", "ball_actions_per90", "passes_accuracy_player_pct", "goals_per90", "assists_per90", "scorer_points_per90", "shots_per90", "shots_on_goal_per90", "shots_on_goal_player_pct", "passes_key_per90", "finishing_efficiency_player_pct", "dribbles_success_per90", "dribbles_success_player_pct", "duels_won_per90", "duels_won_player_pct", "defensive_actions_per90", "tackles_per90", "interceptions_per90", "blocks_per90", "fouls_per90", "offsides_per90"]
+              arguments:
+                values: ["appearances", "minutes_per_appearance", "goals_player", "assists_player", "goals_against_player", "cards_yellow_player", "cards_red_player", "saves_per90", "saves_player_pct", "goals_against_per90", "passes_per90", "ball_actions_per90", "passes_accuracy_player_pct", "goals_per90", "assists_per90", "scorer_points_per90", "shots_per90", "shots_on_goal_per90", "shots_on_goal_player_pct", "passes_key_per90", "finishing_efficiency_player_pct", "dribbles_success_per90", "dribbles_success_player_pct", "duels_won_per90", "duels_won_player_pct", "defensive_actions_per90", "tackles_per90", "interceptions_per90", "blocks_per90", "fouls_per90", "offsides_per90"]
       - name: is_card
         description: "True on a metric the tab's six cards show."
       - name: is_comparison
@@ -3591,48 +3923,56 @@ models:
       competition of the season, by the Player page's season rule; every comparison metric is a
       rate, per match or a share. Matches and wins, counts of results and no catalogue metrics,
       are columns on every row. A national team has no row. Grain: (team_sk, metric_key).
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["marts", "football", "team"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_team_page_window_metrics
-          columns:
-            - team_sk
-            - metric_key
-            - is_card
-            - is_comparison
-            - matches
-            - wins
+          arguments:
+            columns:
+              - team_sk
+              - metric_key
+              - is_card
+              - is_comparison
+              - matches
+              - wins
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [team_sk, metric_key]
+          arguments:
+            combination_of_columns: [team_sk, metric_key]
       - dbt_utils.expression_is_true:
-          expression: "is_card != is_comparison"
+          arguments:
+            expression: "is_card != is_comparison"
           name: mart_team_page_window_metrics_card_or_comparison
       - dbt_utils.expression_is_true:
-          expression: "metric_value is null or metric_key = 'shots_on_goal_difference_per_match' or metric_value >= 0"
+          arguments:
+            expression: "metric_value is null or metric_key = 'shots_on_goal_difference_per_match' or metric_value >= 0"
           name: mart_team_page_window_metrics_values_not_negative
       - dbt_utils.expression_is_true:
-          expression: "metric_value is null or metric_key not in ('clean_sheets_pct', 'saves_pct', 'finishing_efficiency_pct', 'passes_share_pct', 'shots_on_goal_pct', 'shots_inside_box_pct', 'passes_accuracy_pct', 'duels_won_pct') or metric_value <= 1"
+          arguments:
+            expression: "metric_value is null or metric_key not in ('clean_sheets_pct', 'saves_pct', 'finishing_efficiency_pct', 'passes_share_pct', 'shots_on_goal_pct', 'shots_inside_box_pct', 'passes_accuracy_pct', 'duels_won_pct') or metric_value <= 1"
           name: mart_team_page_window_metrics_shares_at_most_1
       - dbt_utils.expression_is_true:
-          expression: "matches >= 1 and wins <= matches and (matches_prev_season is null or matches_prev_season >= 1) and array_length(league_codes) >= 1"
+          arguments:
+            expression: "matches >= 1 and wins <= matches and (matches_prev_season is null or matches_prev_season >= 1) and array_length(league_codes) >= 1"
           name: mart_team_page_window_metrics_wins_within_matches
     columns:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: metric_key
         description: "A metric_catalogue team metric_id."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["goals", "goals_against", "cards_yellow", "cards_red", "goals_per_match", "goals_against_per_match", "clean_sheets_pct", "shots_per_match", "shots_on_goal_pct", "shots_inside_box_pct", "shots_inside_box_per_match", "shots_on_goal_per_match", "shots_on_goal_against_per_match", "shots_on_goal_difference_per_match", "finishing_efficiency_pct", "duels_per_match", "duels_won_per_match", "duels_won_pct", "defensive_actions_per_match", "tackles_per_match", "interceptions_per_match", "blocks_per_match", "passes_per_match", "passes_accurate_per_match", "passes_accuracy_pct", "passes_share_pct", "passes_key_per_match", "dribbles_attempts_per_match", "dribbles_success_per_match", "dribbles_success_pct", "corners_per_match", "corners_against_per_match", "free_kicks_per_match", "fouls_per_match", "offsides_per_match", "saves_per_match", "saves_pct"]
+              arguments:
+                values: ["goals", "goals_against", "cards_yellow", "cards_red", "goals_per_match", "goals_against_per_match", "clean_sheets_pct", "shots_per_match", "shots_on_goal_pct", "shots_inside_box_pct", "shots_inside_box_per_match", "shots_on_goal_per_match", "shots_on_goal_against_per_match", "shots_on_goal_difference_per_match", "finishing_efficiency_pct", "duels_per_match", "duels_won_per_match", "duels_won_pct", "defensive_actions_per_match", "tackles_per_match", "interceptions_per_match", "blocks_per_match", "passes_per_match", "passes_accurate_per_match", "passes_accuracy_pct", "passes_share_pct", "passes_key_per_match", "dribbles_attempts_per_match", "dribbles_success_per_match", "dribbles_success_pct", "corners_per_match", "corners_against_per_match", "free_kicks_per_match", "fouls_per_match", "offsides_per_match", "saves_per_match", "saves_pct"]
       - name: is_card
         description: "True on a This season card held as a row: goals, goals against, yellow cards and red cards."
       - name: is_comparison
@@ -3655,65 +3995,73 @@ models:
       least a third of the team's minutes in the window, on each outfield metric, with the rank from
       the most to the least, the median and the squad's count. Grain: (squad_sk, player_sk,
       metric_key).
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["marts", "football", "player"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_player_squad_benchmarks
-          columns:
-            - squad_sk
-            - page_tab
-            - team_sk
-            - player_sk
-            - minutes
-            - metric_key
-            - metric_value
-            - squad_player_count
-            - squad_median
-            - rank
-            - has_squad_filter
+          arguments:
+            columns:
+              - squad_sk
+              - page_tab
+              - team_sk
+              - player_sk
+              - minutes
+              - metric_key
+              - metric_value
+              - squad_player_count
+              - squad_median
+              - rank
+              - has_squad_filter
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [squad_sk, player_sk, metric_key]
+          arguments:
+            combination_of_columns: [squad_sk, player_sk, metric_key]
       - dbt_utils.expression_is_true:
-          expression: "rank between 1 and squad_player_count"
+          arguments:
+            expression: "rank between 1 and squad_player_count"
           name: mart_player_squad_benchmarks_rank_in_range
     columns:
       - name: squad_sk
         description: "The squad's key, from its tab, team and anchor season."
       - name: page_tab
         description: "club or national_team."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national_team"]
+              arguments:
+                values: ["club", "national_team"]
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: anchor_season_sk
         description: "The featured season a club squad's window is drawn around. NULL for a nation."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: minutes
         description: "Minutes the player played for the team in the window."
       - name: metric_key
         description: "A metric_catalogue player metric_id."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["passes_per90", "ball_actions_per90", "passes_accuracy_player_pct", "goals_per90", "assists_per90", "scorer_points_per90", "shots_per90", "shots_on_goal_per90", "shots_on_goal_player_pct", "passes_key_per90", "finishing_efficiency_player_pct", "dribbles_success_per90", "dribbles_success_player_pct", "duels_won_per90", "duels_won_player_pct", "defensive_actions_per90", "tackles_per90", "interceptions_per90", "blocks_per90", "fouls_per90", "offsides_per90"]
+              arguments:
+                values: ["passes_per90", "ball_actions_per90", "passes_accuracy_player_pct", "goals_per90", "assists_per90", "scorer_points_per90", "shots_per90", "shots_on_goal_per90", "shots_on_goal_player_pct", "passes_key_per90", "finishing_efficiency_player_pct", "dribbles_success_per90", "dribbles_success_player_pct", "duels_won_per90", "duels_won_player_pct", "defensive_actions_per90", "tackles_per90", "interceptions_per90", "blocks_per90", "fouls_per90", "offsides_per90"]
       - name: metric_value
         description: "The player's value for the team in the window."
       - name: squad_player_count
@@ -3738,67 +4086,76 @@ models:
       Built from finished-match player-stat rows, so a row means the player was in that club's
       matchday squad at least once. `appearances` counts only matches actually PLAYED, so 0 is
       legitimate and the row is kept.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_player_career
-          columns:
-            - player_career_sk
-            - player_sk
-            - team_sk
-            - season_sk
-            - league_code
+          arguments:
+            columns:
+              - player_career_sk
+              - player_sk
+              - team_sk
+              - season_sk
+              - league_code
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - player_sk
-            - team_sk
-            - season_sk
+          arguments:
+            combination_of_columns:
+              - player_sk
+              - team_sk
+              - season_sk
       # Appearances cannot be negative but CAN be 0: an appearance requires pitch time, and a squad
       # member who was never brought on keeps his row scoring 0. An `appearances >= 1` assertion
       # would claim this mart excludes never-played members — the opposite of the rule, and never
       # true of the data anyway (26,530 such rows). So the test asserts what holds, not less.
       - dbt_utils.expression_is_true:
-          expression: "appearances >= 0"
+          arguments:
+            expression: "appearances >= 0"
           name: player_career_appearances_non_negative
       # minutes never negative (a sum of non-negative minutes, or NULL when a match's minutes are unknown).
       - dbt_utils.expression_is_true:
-          expression: "minutes >= 0"
+          arguments:
+            expression: "minutes >= 0"
           name: player_career_minutes_non_negative
       # minutes_per_appearance = safe_divide(minutes, appearances): null exactly when appearances = 0
       # (a squad member who never played — 26,657 such rows since #813), non-negative otherwise. Both
       # branches fire on real rows, so this is not vacuous: it catches a raw divide (would error on the
       # 0-appearance rows), a negative minutes, or a stray value on a never-played row.
       - dbt_utils.expression_is_true:
-          expression: "(appearances = 0 and minutes_per_appearance is null) or (appearances > 0 and minutes_per_appearance >= 0)"
+          arguments:
+            expression: "(appearances = 0 and minutes_per_appearance is null) or (appearances > 0 and minutes_per_appearance >= 0)"
           name: player_career_minutes_per_appearance_null_safe
     columns:
       - name: player_career_sk
         description: "Surrogate key — generate_surrogate_key(player_sk, team_sk, season_sk)."
-        tests: [unique]
+        data_tests: [unique]
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: team_sk
         description: "{{ doc('team_sk') }} Here it is the club, or national team, the player turned out for that competition-season."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: entity_type
         description: "{{ doc('entity_type') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national"]
+              arguments:
+                values: ["club", "national"]
       - name: appearances
         description: "{{ doc('appearances') }}"
       - name: minutes
@@ -3816,10 +4173,11 @@ models:
           one club together and in order; not a displayed metric.
       - name: league_sk
         description: "{{ doc('league_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: player_name
@@ -3851,35 +4209,40 @@ models:
       other tie or is drawn into the next round's tie still to be played
       after winning, NULL while a tie is being played or in a table round.
       Grain: (team_sk, league_code, season_api_year).
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["marts", "football", "team"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_team_competitions
-          columns:
-            - team_sk
-            - league_code
-            - season_api_year
-            - competition_order
+          arguments:
+            columns:
+              - team_sk
+              - league_code
+              - season_api_year
+              - competition_order
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [team_sk, league_code, season_api_year]
+          arguments:
+            combination_of_columns: [team_sk, league_code, season_api_year]
       - dbt_utils.expression_is_true:
-          expression: "cup_status is null or reached_round_stage_kind in ('knockout', 'final', 'series')"
+          arguments:
+            expression: "cup_status is null or reached_round_stage_kind in ('knockout', 'final', 'series')"
           name: team_competitions_cup_status_only_in_a_round_of_ties
       - dbt_utils.expression_is_true:
-          expression: "cup_status != 'winners' or reached_round_stage_kind = 'final'"
+          arguments:
+            expression: "cup_status != 'winners' or reached_round_stage_kind = 'final'"
           name: team_competitions_winners_only_in_a_final
     columns:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
@@ -3926,14 +4289,16 @@ models:
         description: "The group letter the reached round's name shows; NULL when it shows none."
       - name: reached_round_stage_kind
         description: "table, knockout, final or series (a best-of-three series): the kind of the reached round; NULL for a play-off filed under one round name for all its stages, reached only by a team that played nothing else in the competition-season."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["table", "knockout", "final", "series"]
+              arguments:
+                values: ["table", "knockout", "final", "series"]
       - name: cup_status
         description: "through, knocked_out or winners in a round of ties, by int_knockout_ties, winners only for a final of one tie in a phase its competition declares to decide the title (dim_round); NULL while the tie is being played or undecided, when its match was cancelled or abandoned without a result, in a first round not yet played, and in a table round."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["through", "knocked_out", "winners"]
+              arguments:
+                values: ["through", "knocked_out", "winners"]
       - name: competition_order
         description: "The row's place in the team's season: the domestic league, then the domestic cups, then the domestic super cup, then every other competition, each group by its latest match first."
 
@@ -3954,53 +4319,62 @@ models:
       team's World Cup qualifier table matches; teams still level share the place, teams with
       none of the three follow A to Z.
       Grain: (team_sk).
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["marts", "football", "team"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_team_index
-          columns:
-            - team_sk
-            - team_name
-            - team_slug
-            - name: team_country
-              where: "not country_needs_research"
-            - country_needs_research
-            - national_teams_first
-            - entity_type
+          arguments:
+            columns:
+              - team_sk
+              - team_name
+              - team_slug
+              - name: team_country
+                where: "not country_needs_research"
+              - country_needs_research
+              - national_teams_first
+              - entity_type
       - dbt_utils.expression_is_true:
-          expression: "(cup_points is null) = (top_club_rank is null) and coalesce(cup_points > 0 and top_club_rank >= 1, true)"
+          arguments:
+            expression: "(cup_points is null) = (top_club_rank is null) and coalesce(cup_points > 0 and top_club_rank >= 1, true)"
           name: team_index_top_club_rank_exactly_with_cup_points
       - dbt_utils.expression_is_true:
-          expression: "entity_type = 'national' or (national_team_rank is null and national_team_region_rank is null and world_cup_stage is null and championship_stage is null)"
+          arguments:
+            expression: "entity_type = 'national' or (national_team_rank is null and national_team_region_rank is null and world_cup_stage is null and championship_stage is null)"
           name: team_index_club_rows_carry_no_national_order
       - dbt_utils.expression_is_true:
-          expression: "entity_type = 'club' or (country_order is null and team_order_in_country is null and top_club_rank is null and league_code is null)"
+          arguments:
+            expression: "entity_type = 'club' or (country_order is null and team_order_in_country is null and top_club_rank is null and league_code is null)"
           name: team_index_national_rows_carry_no_club_order
       - dbt_utils.expression_is_true:
-          expression: "entity_type = 'club' or (national_team_rank >= 1 and national_team_region_rank >= 1)"
+          arguments:
+            expression: "entity_type = 'club' or (national_team_rank >= 1 and national_team_region_rank >= 1)"
           name: team_index_national_rows_have_their_ranks
       - dbt_utils.expression_is_true:
-          expression: "entity_type = 'national' or (country_order >= 1 and team_order_in_country >= 1)"
+          arguments:
+            expression: "entity_type = 'national' or (country_order >= 1 and team_order_in_country >= 1)"
           name: team_index_club_rows_have_their_orders
       - dbt_utils.expression_is_true:
-          expression: "coalesce(world_cup_stage between 1 and 7, true) and coalesce(championship_stage between 1 and 7, true)"
+          arguments:
+            expression: "coalesce(world_cup_stage between 1 and 7, true) and coalesce(championship_stage between 1 and 7, true)"
           name: team_index_stages_in_range
       - dbt_utils.expression_is_true:
-          expression: "(entity_type = 'club') = (club_order is not null)"
+          arguments:
+            expression: "(entity_type = 'club') = (club_order is not null)"
           name: team_index_club_order_exactly_on_clubs
     columns:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - unique
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: team_name
         description: "{{ doc('team_name') }}"
       - name: team_slug
@@ -4009,30 +4383,33 @@ models:
         description: "{{ doc('team_logo_url') }}"
       - name: team_country
         description: "{{ doc('team_country') }}"
-        tests:
+        data_tests:
           - dbt_utils.relationships_where:
-              to: ref('dim_country')
-              field: country_name
-              from_condition: "region_key is null"
-              to_condition: "confederation is null"
+              arguments:
+                to: ref('dim_country')
+                field: country_name
+                from_condition: "region_key is null"
+                to_condition: "confederation is null"
       - name: country_needs_research
         description: "{{ doc('country_needs_research') }}"
       - name: region_key
         description: "The team's region: its country's confederation, from dim_country. NULL only for a team whose country belongs to no confederation."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_region')
-              field: region_key
+              arguments:
+                to: ref('dim_region')
+                field: region_key
       - name: region_rank
         description: "The region's place in the platform's region order, from dim_region.region_rank. NULL when region_key is NULL."
       - name: region_label_i18n_key
         description: "The copy key that names the region, from dim_region.region_name_i18n_key. NULL when region_key is NULL."
       - name: league_code
         description: "The domestic league the club plays in this season, the top tier when it plays in two; NULL for a national team or a club in no covered league."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_code
+              arguments:
+                to: ref('dim_league')
+                field: league_code
       - name: league_tier
         description: "That league's tier, 1 for a top flight."
       - name: standing_group_name
@@ -4051,7 +4428,7 @@ models:
         description: "The club's place inside its country: the covered league by tier and table, then the other clubs A to Z; NULL for a national team."
       - name: club_order
         description: "The club's place among all clubs: the clubs with a top_club_rank by region_rank, then that rank, then the others by country_order and team_order_in_country; a shared place goes by team name, then slug. NULL for a national team."
-        tests: [unique]
+        data_tests: [unique]
       - name: national_team_rank
         description: "The national team's place in the world; level teams share it; NULL for a club."
       - name: national_team_region_rank
@@ -4064,9 +4441,10 @@ models:
         description: "True from the first match day of a World Cup or championship to the day after its final: the page shows national teams first."
       - name: entity_type
         description: "{{ doc('entity_type') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national"]
+              arguments:
+                values: ["club", "national"]
 
   - name: mart_player_index
     description: >
@@ -4080,96 +4458,112 @@ models:
       nationality. Inside a nation, its national team's regulars by their minutes for it, then the
       others by club_order, players with no club last, then club minutes this season.
       Grain: (player_sk).
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["marts", "football", "player"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_player_index
-          columns:
-            - player_sk
-            - league_code
-            - player_name
-            - nation_order
-            - is_national_team_regular
-            - club_minutes_this_season
-            - order_in_nation
-            - is_hub_shown
-            - is_hub_shown_in_position
-            - has_nation_page
+          arguments:
+            columns:
+              - player_sk
+              - league_code
+              - player_name
+              - nation_order
+              - is_national_team_regular
+              - club_minutes_this_season
+              - order_in_nation
+              - is_hub_shown
+              - is_hub_shown_in_position
+              - has_nation_page
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [player_nationality, order_in_nation]
+          arguments:
+            combination_of_columns: [player_nationality, order_in_nation]
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [worlds_best_list, worlds_best_order]
+          arguments:
+            combination_of_columns: [worlds_best_list, worlds_best_order]
           config:
             where: "worlds_best_list is not null"
       - dbt_utils.expression_is_true:
-          expression: "(award is null) = (award_edition_year is null)"
+          arguments:
+            expression: "(award is null) = (award_edition_year is null)"
           name: player_index_award_has_its_edition
       - dbt_utils.expression_is_true:
-          expression: "(worlds_best_list is null) = (worlds_best_order is null) and (worlds_best_list is null or award is not null)"
+          arguments:
+            expression: "(worlds_best_list is null) = (worlds_best_order is null) and (worlds_best_list is null or award is not null)"
           name: player_index_worlds_best_order_exactly_on_its_lists
       - dbt_utils.expression_is_true:
-          expression: "coalesce(worlds_best_list = 'GK', false) = coalesce(award = 'yashin_trophy', false)"
+          arguments:
+            expression: "coalesce(worlds_best_list = 'GK', false) = coalesce(award = 'yashin_trophy', false)"
           name: player_index_goalkeepers_are_the_yashin_nominees
       - dbt_utils.expression_is_true:
-          expression: "is_national_team_regular = coalesce(national_team_minutes * 3 >= national_team_match_minutes, false)"
+          arguments:
+            expression: "is_national_team_regular = coalesce(national_team_minutes * 3 >= national_team_match_minutes, false)"
           name: player_index_regular_is_a_third_of_the_minutes
       - dbt_utils.expression_is_true:
-          expression: "(current_club_team_sk is null) = (club_order is null)"
+          arguments:
+            expression: "(current_club_team_sk is null) = (club_order is null)"
           name: player_index_every_club_has_its_order
       - dbt_utils.expression_is_true:
-          expression: "(player_nationality is null) = (nation_slug is null) and coalesce(regexp_contains(nation_slug, r'^[a-z]+(-[a-z]+)*$'), true)"
+          arguments:
+            expression: "(player_nationality is null) = (nation_slug is null) and coalesce(regexp_contains(nation_slug, r'^[a-z]+(-[a-z]+)*$'), true)"
           name: player_index_nation_slug_is_letters_and_hyphens
     columns:
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - unique
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: league_code
         description: "The competition of the season the player's page opens on."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_code
+              arguments:
+                to: ref('dim_league')
+                field: league_code
       - name: player_name
         description: "{{ doc('player_name') }}"
       - name: player_photo_url
         description: "{{ doc('player_photo_url') }}"
       - name: position_group
         description: "GK, DEF, MID or ATT: the player's position as int_player__page_profile sets it. NULL without a recorded position."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["GK", "DEF", "MID", "ATT"]
+              arguments:
+                values: ["GK", "DEF", "MID", "ATT"]
       - name: position_role
         description: "{{ doc('position_role') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["DM", "CM", "AM"]
+              arguments:
+                values: ["DM", "CM", "AM"]
       - name: player_nationality
         description: "{{ doc('player_nationality') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_country')
-              field: country_name
+              arguments:
+                to: ref('dim_country')
+                field: country_name
       - name: nationality_team_sk
         description: "The national team of the player's nationality. NULL when the player has no nationality or the nation has no national team in our competitions."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: region_key
         description: "The player's region: the confederation of the country of his nationality, from dim_country. NULL without a nationality or for a country in no confederation."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_region')
-              field: region_key
+              arguments:
+                to: ref('dim_region')
+                field: region_key
       - name: national_team_rank
         description: "The place of the nation's national team in the world, from mart_team_index. NULL when the nation has no team there."
       - name: nation_order
@@ -4182,10 +4576,11 @@ models:
         description: "True when the player played at least a third of his national team's minutes since 1 July 2025."
       - name: current_club_team_sk
         description: "The club of the player's latest club match. NULL when he has played no club football."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('mart_team_index')
-              field: team_sk
+              arguments:
+                to: ref('mart_team_index')
+                field: team_sk
       - name: current_club_name
         description: "That club's name."
       - name: club_order
@@ -4194,28 +4589,31 @@ models:
         description: "The player's minutes in club competitions this season, the season his page opens on and the other club competitions of the same season."
       - name: award
         description: "ballon_dor or yashin_trophy when the player is a nominee of that award's latest edition; yashin_trophy when he is a nominee of both. NULL otherwise."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["ballon_dor", "yashin_trophy"]
+              arguments:
+                values: ["ballon_dor", "yashin_trophy"]
       - name: award_edition_year
         description: "The year of that award's latest edition."
       - name: award_placing
         description: "The player's published placing in that edition. NULL for a nominee the published ranking does not place."
       - name: worlds_best_list
         description: "The World's best list the player is in: GK for a Yashin Trophy nominee, his position for a Ballon d'Or nominee who is not a goalkeeper. NULL otherwise."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["GK", "DEF", "MID", "ATT"]
+              arguments:
+                values: ["GK", "DEF", "MID", "ATT"]
       - name: worlds_best_order
         description: "The player's place in his World's best list: club_order, then award_placing, then name. NULL outside the lists."
       - name: order_in_nation
         description: "The player's place in his nation's group: the national team's regulars by national_team_minutes, then club_order, players with no club last, then club_minutes_this_season, then name."
       - name: nation_slug
         description: "The address of the nation's page: the key of the country of his nationality in dim_country, lower-case letters and hyphens. NULL without a nationality."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_country')
-              field: country_key
+              arguments:
+                to: ref('dim_country')
+                field: country_key
       - name: is_hub_shown
         description: "True when the Players page shows the player under his nation with no position chosen: a regular of its national team, or one of its first 10 other players by order_in_nation."
       - name: is_hub_shown_in_position
@@ -4232,44 +4630,49 @@ models:
       row per correction the provider no longer needs. A value the provider has corrected itself
       passes its check, and its row leaves the list. The research routine reads
       it; no page does. Grain: item_key.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_competition_research_list
-          columns:
-            - item_key
-            - check_name
-            - seed
-            - league_code
-            - season_api_year
-            - is_current_season
+          arguments:
+            columns:
+              - item_key
+              - check_name
+              - seed
+              - league_code
+              - season_api_year
+              - is_current_season
     columns:
       - name: item_key
         description: "The row's key, its parts separated by a space. It holds check_name, seed, and the correction's key or the fixture id. A line-up team, a misfiled line or a withheld team-season adds the team id."
-        tests: [unique]
+        data_tests: [unique]
       - name: check_name
         description: "What failed: result_withheld, goals_not_reconciled, scorer_withheld, assist_withheld, cards_withheld, lineup_goals_withheld, misfiled_team_withheld (a line filed under a team that did not play the match, left out of the facts until a fixture_team_id_overrides row files it under the right team), player_team_withheld (a player's stat line and events name different teams and nothing decides which is right; both are left out of the facts until a fixture_lineup_corrections row names his team), lineup_duplicate_withheld (a team's line-up stored twice with different content, so that team has no sheet; seed none), null_key_line_withheld (a statistics line or a line-up came with no team id and a team of the match lacks a value it could have given; seed none), team_season_off_standings (a team-season whose results disagree with the provider's standings, so its values are blank; seed none), or correction_no_longer_needed (the provider's own data now carries the row's corrected values, and the row is to be removed)."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["result_withheld", "goals_not_reconciled", "scorer_withheld", "assist_withheld", "cards_withheld", "lineup_goals_withheld", "misfiled_team_withheld", "player_team_withheld", "team_season_off_standings", "lineup_duplicate_withheld", "null_key_line_withheld", "correction_no_longer_needed"]
+              arguments:
+                values: ["result_withheld", "goals_not_reconciled", "scorer_withheld", "assist_withheld", "cards_withheld", "lineup_goals_withheld", "misfiled_team_withheld", "player_team_withheld", "team_season_off_standings", "lineup_duplicate_withheld", "null_key_line_withheld", "correction_no_longer_needed"]
       - name: seed
         description: "The correction seed that fixes the row, or that holds the correction no longer needed. none where no seed fixes it: a newer fetch or a settled standings removes the row."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["fixture_result_corrections", "fixture_goal_corrections", "fixture_round_corrections", "standings_corrections", "fixture_card_corrections", "fixture_team_id_overrides", "fixture_lineup_corrections", "none"]
+              arguments:
+                values: ["fixture_result_corrections", "fixture_goal_corrections", "fixture_round_corrections", "standings_corrections", "fixture_card_corrections", "fixture_team_id_overrides", "fixture_lineup_corrections", "none"]
       - name: correction
         description: "On a correction no longer needed, the seed row's key: the fixture id, or for standings_corrections the league code, season, provider team id and group name. NULL on every other row."
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }} On a misfiled-team row, the team the provider filed the line under, only where that team is in dim_team; NULL where it is not. On a team-season row, the team of the team-season."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: provider_team_id
         description: "On a misfiled-team row, the provider's team id the line is filed under, which can be an id that is no team of the match and no team in dim_team. NULL on every other row."
       - name: league_code
@@ -4282,7 +4685,8 @@ models:
         description: "True when the row's competition-season is the provider's current one."
       - name: research_tier
         description: "The research order of the row: 1 a match of a domestic league of the registry, 2 a match of a national team, 3 a match of a club that plays a registry domestic league in its current season. NULL on any other row."
-        tests:
+        data_tests:
           - accepted_values:
-              values: [1, 2, 3]
-              quote: false
+              arguments:
+                values: [1, 2, 3]
+                quote: false

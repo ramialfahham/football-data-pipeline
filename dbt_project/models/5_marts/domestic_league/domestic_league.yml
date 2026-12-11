@@ -16,90 +16,108 @@ models:
       Latest-season team insights per league (full finished-leg window, same metric depth as matchday
       form). Grain: one row per team in max(season_api_year) for each league_code. Use for off-season
       consumption and before matchday 1 when mart_matchday_insights has no upcoming fixtures.
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "high"
     config:
       tags: ["marts", "football"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "high"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_team_season_insights
-          columns:
-            - team_season_sk
-            - team_sk
-            - season_sk
-            - league_sk
-            - league_code
-            - season_api_year
-            - team_name
+          arguments:
+            columns:
+              - team_season_sk
+              - team_sk
+              - season_sk
+              - league_sk
+              - league_code
+              - season_api_year
+              - team_name
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - league_code
-            - team_sk
+          arguments:
+            combination_of_columns:
+              - league_code
+              - team_sk
       # finishing_efficiency_pct is open-play conversion in [0,1]; passthrough
       # from int_team_season__metrics — range-checked here as the consumer-contract guard.
       - dbt_utils.expression_is_true:
-          expression: "finishing_efficiency_pct is null or (finishing_efficiency_pct between 0 and 1)"
+          arguments:
+            expression: "finishing_efficiency_pct is null or (finishing_efficiency_pct between 0 and 1)"
           name: tsi_finishing_efficiency_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "points_capture_pct is null or (points_capture_pct between 0 and 1)"
+          arguments:
+            expression: "points_capture_pct is null or (points_capture_pct between 0 and 1)"
           name: tsi_points_capture_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "goals_per_match is null or goals_per_match >= 0"
+          arguments:
+            expression: "goals_per_match is null or goals_per_match >= 0"
           name: tsi_goals_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "goals_against_per_match is null or goals_against_per_match >= 0"
+          arguments:
+            expression: "goals_against_per_match is null or goals_against_per_match >= 0"
           name: tsi_goals_against_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "shots_per_match is null or shots_per_match >= 0"
+          arguments:
+            expression: "shots_per_match is null or shots_per_match >= 0"
           name: tsi_shots_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "shots_share_pct is null or (shots_share_pct between 0 and 1)"
+          arguments:
+            expression: "shots_share_pct is null or (shots_share_pct between 0 and 1)"
           name: tsi_shots_share_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "shots_inside_box_pct is null or (shots_inside_box_pct between 0 and 1)"
+          arguments:
+            expression: "shots_inside_box_pct is null or (shots_inside_box_pct between 0 and 1)"
           name: tsi_shots_inside_box_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "shots_on_goal_pct is null or (shots_on_goal_pct between 0 and 1)"
+          arguments:
+            expression: "shots_on_goal_pct is null or (shots_on_goal_pct between 0 and 1)"
           name: tsi_shots_on_goal_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "passes_accuracy_pct is null or (passes_accuracy_pct between 0 and 1)"
+          arguments:
+            expression: "passes_accuracy_pct is null or (passes_accuracy_pct between 0 and 1)"
           name: tsi_passes_accuracy_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "passes_per_match is null or passes_per_match >= 0"
+          arguments:
+            expression: "passes_per_match is null or passes_per_match >= 0"
           name: tsi_passes_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "corners_per_match is null or corners_per_match >= 0"
+          arguments:
+            expression: "corners_per_match is null or corners_per_match >= 0"
           name: tsi_corners_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "corners_against_per_match is null or corners_against_per_match >= 0"
+          arguments:
+            expression: "corners_against_per_match is null or corners_against_per_match >= 0"
           name: tsi_corners_against_per_match_non_negative
       - dbt_utils.expression_is_true:
-          expression: "saves_pct is null or (saves_pct between 0 and 1)"
+          arguments:
+            expression: "saves_pct is null or (saves_pct between 0 and 1)"
           name: tsi_saves_pct_in_range
     columns:
       - name: team_season_sk
         description: "{{ doc('team_season_sk') }}"
-        tests: [unique]
+        data_tests: [unique]
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: league_sk
         description: "{{ doc('league_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
@@ -207,94 +225,111 @@ models:
       ref — deliberate presentation pivot; see layering.md). Cross-competition and cross-type:
       covers all active competitions without per-league hardcoding. Slice by league_code at
       export or in the app.
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "high"
     config:
       tags: ["marts", "football", "consumer", "pre_match"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "high"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_mart_matchday_insights
-          columns:
-            - fixture_sk
-            - league_sk
-            - season_sk
-            - league_code
-            - season_api_year
-            - fixture_date
-            - kickoff_datetime
-            - upcoming_matchday_fixture_count
-            - home_team_sk
-            - home_team_name
-            - away_team_sk
-            - away_team_name
-            - home_form_games_played
-            - away_form_games_played
-            - home_form_from_qualifiers
-            - away_form_from_qualifiers
+          arguments:
+            columns:
+              - fixture_sk
+              - league_sk
+              - season_sk
+              - league_code
+              - season_api_year
+              - fixture_date
+              - kickoff_datetime
+              - upcoming_matchday_fixture_count
+              - home_team_sk
+              - home_team_name
+              - away_team_sk
+              - away_team_name
+              - home_form_games_played
+              - away_form_games_played
+              - home_form_from_qualifiers
+              - away_form_from_qualifiers
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - fixture_sk
+          arguments:
+            combination_of_columns:
+              - fixture_sk
       - dbt_utils.expression_is_true:
-          expression: "length(trim(home_team_name)) > 0"
+          arguments:
+            expression: "length(trim(home_team_name)) > 0"
       - dbt_utils.expression_is_true:
-          expression: "length(trim(away_team_name)) > 0"
+          arguments:
+            expression: "length(trim(away_team_name)) > 0"
       # Ratio bounds [0,1]. Formula/coverage consistency is guarded upstream in
       # mart_team_window_metrics; this mart only renames those columns, so range checks
       # are the consumer-contract guard here.
       - dbt_utils.expression_is_true:
-          expression: "home_shots_on_goal_pct_recent is null or (home_shots_on_goal_pct_recent between 0 and 1)"
+          arguments:
+            expression: "home_shots_on_goal_pct_recent is null or (home_shots_on_goal_pct_recent between 0 and 1)"
           name: mmi_home_shots_on_goal_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "away_shots_on_goal_pct_recent is null or (away_shots_on_goal_pct_recent between 0 and 1)"
+          arguments:
+            expression: "away_shots_on_goal_pct_recent is null or (away_shots_on_goal_pct_recent between 0 and 1)"
           name: mmi_away_shots_on_goal_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "home_shots_inside_box_pct_recent is null or (home_shots_inside_box_pct_recent between 0 and 1)"
+          arguments:
+            expression: "home_shots_inside_box_pct_recent is null or (home_shots_inside_box_pct_recent between 0 and 1)"
           name: mmi_home_shots_inside_box_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "away_shots_inside_box_pct_recent is null or (away_shots_inside_box_pct_recent between 0 and 1)"
+          arguments:
+            expression: "away_shots_inside_box_pct_recent is null or (away_shots_inside_box_pct_recent between 0 and 1)"
           name: mmi_away_shots_inside_box_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "home_finishing_efficiency_pct_recent is null or (home_finishing_efficiency_pct_recent between 0 and 1)"
+          arguments:
+            expression: "home_finishing_efficiency_pct_recent is null or (home_finishing_efficiency_pct_recent between 0 and 1)"
           name: mmi_home_finishing_efficiency_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "away_finishing_efficiency_pct_recent is null or (away_finishing_efficiency_pct_recent between 0 and 1)"
+          arguments:
+            expression: "away_finishing_efficiency_pct_recent is null or (away_finishing_efficiency_pct_recent between 0 and 1)"
           name: mmi_away_finishing_efficiency_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "home_passes_accuracy_pct_recent is null or (home_passes_accuracy_pct_recent between 0 and 1)"
+          arguments:
+            expression: "home_passes_accuracy_pct_recent is null or (home_passes_accuracy_pct_recent between 0 and 1)"
           name: mmi_home_passes_accuracy_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "away_passes_accuracy_pct_recent is null or (away_passes_accuracy_pct_recent between 0 and 1)"
+          arguments:
+            expression: "away_passes_accuracy_pct_recent is null or (away_passes_accuracy_pct_recent between 0 and 1)"
           name: mmi_away_passes_accuracy_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "home_saves_pct_recent is null or (home_saves_pct_recent between 0 and 1)"
+          arguments:
+            expression: "home_saves_pct_recent is null or (home_saves_pct_recent between 0 and 1)"
           name: mmi_home_saves_pct_in_range
       - dbt_utils.expression_is_true:
-          expression: "away_saves_pct_recent is null or (away_saves_pct_recent between 0 and 1)"
+          arguments:
+            expression: "away_saves_pct_recent is null or (away_saves_pct_recent between 0 and 1)"
           name: mmi_away_saves_pct_in_range
     columns:
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }} This model's grain: one row per upcoming fixture in the next round per league."
-        tests:
+        data_tests:
           - unique
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: fixture_api_id
         description: "{{ doc('fixture_api_id') }}"
       - name: league_sk
         description: "{{ doc('league_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
@@ -311,20 +346,22 @@ models:
         description: "Number of fixtures in this upcoming round (same round_name, league, season)."
       - name: home_team_sk
         description: "{{ doc('home_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: home_team_name
         description: "The home team's display name, taken from the team dimension rather than from the fixture feed, so it carries any correction made to that team's name."
       - name: home_team_logo_url
         description: "Path of the home team's crest on this site, from dim_team; nullable."
       - name: away_team_sk
         description: "{{ doc('away_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: away_team_name
         description: "The away team's display name, taken from the team dimension rather than from the fixture feed, so it carries any correction made to that team's name."
       - name: away_team_logo_url
