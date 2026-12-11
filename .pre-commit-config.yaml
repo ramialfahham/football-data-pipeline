@@ -13,7 +13,7 @@ repos:
       - id: check-added-large-files
         entry: python -m pre_commit_hooks.check_added_large_files
         args: ["--maxkb=1024"]
-        exclude: ^site_v2/src/data/
+        exclude: ^(site_v2/src/data/|design-mocks/approved/)
       - id: check-merge-conflict
         entry: python -m pre_commit_hooks.check_merge_conflict
       - id: detect-private-key
@@ -26,10 +26,10 @@ repos:
         exclude: ^dbt_project/target/
       - id: end-of-file-fixer
         entry: python -m pre_commit_hooks.end_of_file_fixer
-        exclude: ^(site_v2/src/data/|site/|\.github/workflows/|\.claude/task/|.*\.svg$|.*\.png$|.*\.jpg$|.*\.jpeg$)
+        exclude: ^(site_v2/src/data/|site/|design-mocks/approved/|\.github/workflows/|\.claude/task/|.*\.svg$|.*\.png$|.*\.jpg$|.*\.jpeg$)
       - id: trailing-whitespace
         entry: python -m pre_commit_hooks.trailing_whitespace_fixer
-        exclude: ^(site_v2/src/data/|site/|\.github/workflows/|\.claude/task/|.*\.md$|.*\.svg$)
+        exclude: ^(site_v2/src/data/|site/|design-mocks/approved/|\.github/workflows/|\.claude/task/|.*\.md$|.*\.svg$)
         args: [--markdown-linebreak-ext=md]
 
   # Must match the ruff pin in requirements-dev.txt; tests/test_lint_config.py checks both.
