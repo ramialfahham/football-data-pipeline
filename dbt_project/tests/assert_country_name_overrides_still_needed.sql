@@ -8,7 +8,7 @@
 --      matches nothing and the seed slowly fills with fiction.
 --
 -- ⚠ WIDENED FOR #69. The first version compared against stg_apif__leagues ALONE, because the
--- seed was leagues-only (3 rows). The seed now maps strings from all four provider surfaces, and
+-- seed was leagues-only (3 rows). The seed now maps strings from every provider surface base reads it on, and
 -- `stg_apif__leagues.country` holds just 19 distinct values -- so a leagues-only comparison would
 -- report 64 of the 67 rows as dead when they are real corrections for team, player and coach
 -- values. Narrowed to where the assertion still holds, rather than downgraded: every row must
@@ -46,6 +46,24 @@ provider_countries as (
     select birth_country
     from {{ ref('stg_apif__player_profiles') }}
     where birth_country is not null
+
+    union distinct
+
+    select nationality
+    from {{ ref('stg_apif__player_profiles') }}
+    where nationality is not null
+
+    union distinct
+
+    select nationality
+    from {{ ref('stg_apif__players') }}
+    where nationality is not null
+
+    union distinct
+
+    select team_country
+    from {{ ref('stg_apif__team_deliveries') }}
+    where team_country is not null
 )
 
 select
