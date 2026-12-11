@@ -1067,7 +1067,7 @@ models:
       - name: kickoff_time_zone
         description: >
           The IANA zone of the kick-off's clock: the venue's zone; in a round played at the teams'
-          home grounds (dim_round.played_at_home_grounds), else the zone of the home team's ground;
+          home grounds (dim_round.played_at_home_grounds), else the zone of a club home team's ground;
           else the zone of the competition's country, else UTC.
         data_tests:
           - relationships:

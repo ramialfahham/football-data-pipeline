@@ -26,7 +26,7 @@ import_dim_team as (
     select * from {{ ref('dim_team') }}
 ),
 
--- The venue's zone; in a round played at the teams' home grounds, else the home team's ground's;
+-- The venue's zone; in a round played at the teams' home grounds, else a club home team's ground's;
 -- else the competition country's, else UTC: every fixture has a zone.
 fixture_zone as (
     select
@@ -34,7 +34,7 @@ fixture_zone as (
         fixtures.kickoff_datetime,
         coalesce(
             import_dim_venue.time_zone,
-            if(import_dim_round.played_at_home_grounds, home_ground.time_zone, null),
+            if(import_dim_round.played_at_home_grounds and not home_team.is_national_team, home_ground.time_zone, null),
             import_dim_country.time_zone,
             'UTC'
         ) as kickoff_time_zone

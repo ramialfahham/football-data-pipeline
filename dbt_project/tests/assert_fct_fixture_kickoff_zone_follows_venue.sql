@@ -1,6 +1,6 @@
 {#
-  A fixture's zone is its venue's; in a round played at the teams' home grounds, else its home
-  team's ground's; else its competition country's, else UTC; its local kick-off is
+  A fixture's zone is its venue's; in a round played at the teams' home grounds, else its club
+  home team's ground's; else its competition country's, else UTC; its local kick-off is
   its UTC kick-off on that zone's clock; a fixture with no zone is labelled UTC. Returns the
   fixtures that break any of the three.
 #}
@@ -25,7 +25,7 @@ expected as (
         fixtures.*,
         coalesce(
             venues.time_zone,
-            if(rounds.played_at_home_grounds, home_grounds.time_zone, null),
+            if(rounds.played_at_home_grounds and not home_teams.is_national_team, home_grounds.time_zone, null),
             countries.time_zone
         ) as served_zone
     from fixtures
