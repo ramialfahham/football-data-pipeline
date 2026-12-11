@@ -21,22 +21,23 @@ models:
 
       Deliberately far wider than any football data we hold, so it never needs extending. Not
       scoped to a competition — every fact carrying a date joins it through `date_sk`.
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["core", "dimension"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_dim_date
-          columns:
-            - date_sk
-            - date_day
+          arguments:
+            columns:
+              - date_sk
+              - date_day
     columns:
       - name: date_sk
         description: "Surrogate key: ``YYYYMMDD`` as INT64. Stable and human-readable."
-        tests: [unique]
+        data_tests: [unique]
       - name: date_day
         description: "Calendar date (DATE)."
       - name: calendar_year
@@ -72,45 +73,49 @@ models:
       unrecognised state and one historical country.
 
       NO SURROGATE KEY: a country has no provider id, so the assigned country_key is the key.
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["core", "dimension"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_dim_country
-          columns:
-            - country_key
-            - country_name
+          arguments:
+            columns:
+              - country_key
+              - country_name
     columns:
       - name: country_key
         description: "Stable assigned slug of the canonical name. Never re-derived on a rename."
-        tests: [unique]
+        data_tests: [unique]
       - name: country_name
         description: "The canonical English name the product displays. ASCII only."
-        tests: [unique]
+        data_tests: [unique]
       - name: confederation
         description: >
           The football confederation the country's association belongs to, as a full or associate
           member, from the countries seed. NULL when it belongs to none; the seed's
           confederation_note says why.
-        tests:
+        data_tests:
           - relationships:
-              to: ref('confederations')
-              field: confederation
+              arguments:
+                to: ref('confederations')
+                field: confederation
           - dbt_utils.expression_is_true:
-              expression: "!= 'FIFA'"
+              arguments:
+                expression: "!= 'FIFA'"
       - name: time_zone
         description: >
           The IANA zone most of the country's venues play in, from the country_time_zones seed.
           NULL for a country whose venues sit in several zones with no dominant one: each of its
           venues is then named in the venue_time_zones seed.
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_timezone')
-              field: time_zone
+              arguments:
+                to: ref('dim_timezone')
+                field: time_zone
 
   - name: dim_timezone
     description: >
@@ -119,21 +124,22 @@ models:
 
       It stores no offsets and no daylight-saving dates: BigQuery computes the local time of a
       kick-off. It carries only the abbreviation BigQuery cannot print, such as CET and CEST.
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["core", "dimension"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_dim_timezone
-          columns:
-            - time_zone
+          arguments:
+            columns:
+              - time_zone
     columns:
       - name: time_zone
         description: "The IANA zone name, as BigQuery accepts it in `DATETIME(timestamp, zone)`."
-        tests: [unique]
+        data_tests: [unique]
       - name: label_standard
         description: "The abbreviation printed in the zone's standard time, such as CET; NULL when none is conventional, and BigQuery's `UTC+N` is printed instead."
       - name: label_daylight
@@ -144,26 +150,28 @@ models:
       The metrics the platform defines, published from the `metric_catalogue` seed: what each
       metric is, how it is shown and which way is better. Grain: (metric_id, entity). The seed
       also holds each metric's formula, which the metric models are generated from.
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "high"
     config:
       tags: ["core", "dimension"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "high"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_dim_metric
-          columns:
-            - metric_id
-            - entity
-            - label_i18n_key
-            - description
-            - computation_kind
-            - format
-            - metric_group
-            - metric_group_order
+          arguments:
+            columns:
+              - metric_id
+              - entity
+              - label_i18n_key
+              - description
+              - computation_kind
+              - format
+              - metric_group
+              - metric_group_order
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [metric_id, entity]
+          arguments:
+            combination_of_columns: [metric_id, entity]
     columns:
       - name: metric_id
         description: "The metric's stable id. One id may carry a team and a player definition, so the key is (metric_id, entity)."
@@ -201,42 +209,45 @@ models:
       The zone is the venue's row in the `venue_time_zones` seed, else its country's default. A
       venue of a country that spans zones, with no seed row, has no zone and fails the not_null
       test: a wrong zone is never guessed.
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "high"
     config:
       tags: ["core", "dimension"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "high"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_dim_venue
-          columns:
-            - venue_sk
-            - venue_api_id
-            - time_zone
+          arguments:
+            columns:
+              - venue_sk
+              - venue_api_id
+              - time_zone
     columns:
       - name: venue_sk
         description: "The provider's venue id cast to INT64."
-        tests: [unique]
+        data_tests: [unique]
       - name: venue_api_id
         description: "The provider's venue id, as `fct_fixture.venue_api_id` carries it."
-        tests: [unique]
+        data_tests: [unique]
       - name: venue_name
         description: "The venue's name as its latest fixture row spells it."
       - name: venue_city
         description: "The venue's city as its latest fixture row spells it."
       - name: venue_country
         description: "The country the venue lies in, as named in `dim_country`; NULL when no team, competition or home team names one."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_country')
-              field: country_name
+              arguments:
+                to: ref('dim_country')
+                field: country_name
       - name: time_zone
         description: "The IANA zone the venue's kick-offs are played in."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_timezone')
-              field: time_zone
+              arguments:
+                to: ref('dim_timezone')
+                field: time_zone
 
   - name: dim_region
     description: >
@@ -250,32 +261,33 @@ models:
       region_key holds a CONFEDERATION CODE — UEFA, CONMEBOL, CONCACAF, CAF, AFC, OFC, FIFA. The
       seed calls that column `confederation` because it is the authoring surface; the dim
       publishes it as region_key. `FIFA -> World` is a judgement, not geography.
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "low"
     config:
       tags: ["core", "dimension"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "low"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_dim_region
-          columns:
-            - region_key
-            - region_name
-            - region_name_i18n_key
+          arguments:
+            columns:
+              - region_key
+              - region_name
+              - region_name_i18n_key
     columns:
       - name: region_key
         description: "Confederation code, matching `dim_league.confederation`."
-        tests: [unique]
+        data_tests: [unique]
       - name: region_name
         description: "English display name for the region, e.g. UEFA -> Europe."
-        tests: [unique]
+        data_tests: [unique]
       - name: region_name_i18n_key
         description: "i18n key for the translated region label. English resolves from region_name, not through this."
-        tests: [unique]
+        data_tests: [unique]
       - name: region_rank
         description: "Hand-set rank across the regions, UEFA 1 through OFC 7: orders regions where nothing more specific separates them."
-        tests: [unique]
+        data_tests: [unique]
       - name: top_club_competition
         description: "The league_code of the region's top club competition, whose results rank the region's clubs. NULL for FIFA and Oceania."
       - name: continental_championship
@@ -291,15 +303,17 @@ models:
       (league_code, season_api_year, round_name).
     config:
       tags: ["core", "dimension"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_dim_round
-          columns:
-            - league_code
-            - season_api_year
-            - round_name
+          arguments:
+            columns:
+              - league_code
+              - season_api_year
+              - round_name
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, season_api_year, round_name]
+          arguments:
+            combination_of_columns: [league_code, season_api_year, round_name]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -311,9 +325,10 @@ models:
         description: The copy key a page names the round by; NULL when the round's row gives none.
       - name: round_stage_kind
         description: "table for a round played for a table, final, placement for a placement match, series for a best-of-three series, playoff_unsplit for a play-off filed under one round name for all its stages, or knockout for every other round of ties; NULL when the round's row gives none."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["table", "knockout", "final", "placement", "series", "playoff_unsplit"]
+              arguments:
+                values: ["table", "knockout", "final", "placement", "series", "playoff_unsplit"]
       - name: round_number
         description: The number the round's name shows; NULL when it shows none.
       - name: round_letter
@@ -362,17 +377,19 @@ models:
       (league_code, season_api_year). Grain: (league_code, season_api_year, phase, place).
     config:
       tags: ["core", "dimension"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_dim_phase_place
-          columns:
-            - league_code
-            - season_api_year
-            - phase
-            - place
+          arguments:
+            columns:
+              - league_code
+              - season_api_year
+              - phase
+              - place
       - dbt_utils.unique_combination_of_columns:
           name: phase_places_do_not_overlap
-          combination_of_columns: [league_code, season_api_year, phase, place]
+          arguments:
+            combination_of_columns: [league_code, season_api_year, phase, place]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -403,42 +420,45 @@ models:
 
   - name: dim_league
     description: "Canonical competition dimension, for leagues, cups and tournaments alike. Grain: league_api_id, one row per league_code. Provider fields come from base_apif__league_entity (latest season row per league_api_id); our own classification comes from the competition_registry and competition_types seeds. This is the only model that reads the competition_registry seed: every other model reads competition facts here. Surrogate key is the API integer directly."
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["core", "dimension"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_dim_league
-          columns:
-            - league_sk
-            - league_code
-            - league_api_id
-            - league_name
-            - competition_type
-            - entity_type
-            - confederation
-            - slug
-            - season_type
+          arguments:
+            columns:
+              - league_sk
+              - league_code
+              - league_api_id
+              - league_name
+              - competition_type
+              - entity_type
+              - confederation
+              - slug
+              - season_type
     columns:
       - name: league_sk
         description: "{{ doc('league_sk') }}"
-        tests: [unique]
+        data_tests: [unique]
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests: [unique]
+        data_tests: [unique]
       - name: league_api_id
         description: "{{ doc('league_api_id') }}"
       - name: league_name
         description: "League display name from API-Football."
       - name: league_type
         description: "League type as reported by API-Football."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ['League', 'Cup']
-              severity: warn
+              arguments:
+                values: ['League', 'Cup']
+              config:
+                severity: warn
       - name: league_country
         description: >
           The country a league belongs to, already canonicalised and reconciled against
@@ -448,28 +468,32 @@ models:
           sentinel is not a country, so those rows carry none and take their region from
           `confederation` instead. Whether this column or the region is populated IS the answer to
           "does this competition show a country or a region".
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_country')
-              field: country_name
+              arguments:
+                to: ref('dim_country')
+                field: country_name
       - name: league_logo_url
         description: "The path of the league logo on this site (\"/crests/leagues/{id}-104.webp\"). NULL when no logo is stored for the league."
-        tests:
+        data_tests:
           - dbt_utils.expression_is_true:
-              expression: "not like '%api-sports.io%'"
+              arguments:
+                expression: "not like '%api-sports.io%'"
       - name: country_flag_url
         description: "Country flag URL. NULL for international competitions — the provider returns a flag only for the single-country ones (21 of 45), so this is deliberately untested for nullity."
       - name: competition_type
         description: "{{ doc('competition_type') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('competition_types')
-              field: competition_type
+              arguments:
+                to: ref('competition_types')
+                field: competition_type
       - name: entity_type
         description: "{{ doc('entity_type') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ['club', 'national']
+              arguments:
+                values: ['club', 'national']
       - name: display_group
         description: "The navigation group of the competition's type: leagues, cups, continental-club or national-teams. NULL when the type is not browsable."
       - name: competition_type_label_en
@@ -478,74 +502,82 @@ models:
         description: "The i18n key of the competition type's translated heading."
       - name: parent_competition
         description: "The league_code of the competition this one leads to or belongs under: a qualifier's tournament (WCQEU to WC), a domestic cup's league (DFBP to BL1). NULL when it has none."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_code
+              arguments:
+                to: ref('dim_league')
+                field: league_code
       - name: confederation
         description: "The confederation the competition belongs to: AFC, CAF, CONCACAF, CONMEBOL, OFC, UEFA, or FIFA for worldwide competitions. It is the platform's region key; the confederations seed holds its label."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('confederations')
-              field: confederation
+              arguments:
+                to: ref('confederations')
+                field: confederation
       - name: slug
         description: "The competition's part of every page address, for example bundesliga. Assigned once and never derived from the name, so renaming a competition does not move its pages."
-        tests: [unique]
+        data_tests: [unique]
       - name: season_type
         description: "How the competition's seasons run: split_year across two calendar years (the Bundesliga's 2025/26), calendar_year inside one (MLS 2026)."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ['split_year', 'calendar_year']
+              arguments:
+                values: ['split_year', 'calendar_year']
       - name: raw_ingested_at
         description: "{{ doc('raw_ingested_at') }}"
 
   - name: dim_competition_season
     description: "Canonical competition-season dimension with per-season coverage flags. Grain: (league_api_id, season_api_year). Sourced from base_apif__competition_seasons, with the season label from the edition's season_type in competition_season_map, or dim_league's where the map holds no row. Coverage flags describe which API-Football endpoints return data for that league-season and drive conditional logic downstream. Season expansion/parsing is performed in staging."
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["core", "dimension"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_dim_competition_season
-          columns:
-            - season_sk
-            - league_sk
-            - league_code
-            - league_api_id
-            - season_api_year
-            - season_label
+          arguments:
+            columns:
+              - season_sk
+              - league_sk
+              - league_code
+              - league_api_id
+              - season_api_year
+              - season_label
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - league_api_id
-            - season_api_year
+          arguments:
+            combination_of_columns:
+              - league_api_id
+              - season_api_year
       - dbt_utils.unique_combination_of_columns:
           name: dim_competition_season_order_keys_unique
-          combination_of_columns: [league_code, season_api_year]
+          arguments:
+            combination_of_columns: [league_code, season_api_year]
       - dbt_utils.expression_is_true:
           name: dim_competition_season_label_follows_its_season_type
-          expression: >
-            regexp_contains(season_label, r'^\d{4}(/\d{2})?$')
-            and (
-              season_type is null
-              or season_label = if(
-                season_type = 'split_year',
-                format('%d/%02d', split_year_season, mod(split_year_season + 1, 100)),
-                cast(season_api_year as string)
+          arguments:
+            expression: >
+              regexp_contains(season_label, r'^\d{4}(/\d{2})?$')
+              and (
+                season_type is null
+                or season_label = if(
+                  season_type = 'split_year',
+                  format('%d/%02d', split_year_season, mod(split_year_season + 1, 100)),
+                  cast(season_api_year as string)
+                )
               )
-            )
     columns:
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests: [unique]
+        data_tests: [unique]
       - name: league_sk
         description: "{{ doc('league_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: league_api_id
@@ -556,9 +588,10 @@ models:
         description: "The season as a page names it: the start and end year for a competition whose season runs across two years (2026/27), the year alone for one played within a calendar year (2026). Follows the edition's season_type in competition_season_map, and dim_league's where the map holds no row."
       - name: season_type
         description: "split_year, 1 July to 30 June, or calendar_year, 1 January to 31 December, from competition_season_map. NULL on an edition the map does not hold."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["split_year", "calendar_year"]
+              arguments:
+                values: ["split_year", "calendar_year"]
       - name: split_year_season
         description: "The split-year season the edition belongs to, by its start year: 2025 is 2025/26. A season is a league season plus every club competition edition that belongs to it, and an edition belongs to one season as a whole."
       - name: calendar_year_season
@@ -567,15 +600,17 @@ models:
         description: "The league's level in its country in this season: 1 for the top flight, 2 for the division below. From competition_season_map; a season the map leaves blank keeps the latest earlier season's value. NULL for every competition that is not a domestic league, because a cup or a tournament has no level."
       - name: competition_group
         description: "The set of leagues this league is ranked alongside in this season when a page shows one entry per league: elite (the seven strongest European top flights), europe, international, calendar or secondary. From competition_season_map; a season the map leaves blank keeps the latest earlier season's value. NULL for every competition that is not a domestic league."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ['elite', 'europe', 'international', 'calendar', 'secondary']
+              arguments:
+                values: ['elite', 'europe', 'international', 'calendar', 'secondary']
       - name: previous_season_sk
         description: "{{ doc('season_sk') }} Here it is the same competition's season before this one. NULL on the first edition held."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: season_start_date
         description: "Season start date from API-Football."
       - name: season_end_date
@@ -611,43 +646,45 @@ models:
 
   - name: dim_team
     description: "Canonical team ENTITY (identity only). Grain: team_api_id (globally unique in API-Football). Carries no competition/season affiliation — competition/season membership lives in dim_team_competition_season_mapping, per-match facts in fct_fixture. Sourced from base_apif__teams_global (one row per team; identity/venue attributes from the latest ingest). is_national_team says what kind of team it is, a club or a nation's team, read from the type of competition it plays in (dim_league.entity_type)."
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["core", "dimension"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_dim_team
-          columns:
-            - team_sk
-            - team_api_id
-            - team_name
-            - team_slug
-            - name: team_country
-              where: "is_national_team and not country_needs_research"
-            - country_needs_research
-            - is_national_team
+          arguments:
+            columns:
+              - team_sk
+              - team_api_id
+              - team_name
+              - team_slug
+              - name: team_country
+                where: "is_national_team and not country_needs_research"
+              - country_needs_research
+              - is_national_team
     columns:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests: [unique]
+        data_tests: [unique]
       - name: team_api_id
         description: "{{ doc('team_api_id') }}"
       - name: team_name
         description: "{{ doc('team_name') }} This is the row every copy is taken from: a wrong value here is wrong wherever the team is named."
       - name: team_slug
         description: "{{ doc('team_slug') }}"
-        tests: [unique]
+        data_tests: [unique]
       - name: team_code
         description: "{{ doc('team_code') }}"
       - name: team_country
         description: "{{ doc('team_country') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_country')
-              field: country_name
+              arguments:
+                to: ref('dim_country')
+                field: country_name
           - unique:
               config:
                 where: "is_national_team"
@@ -657,9 +694,10 @@ models:
         description: "Year the team was founded."
       - name: team_logo_url
         description: "{{ doc('team_logo_url') }}"
-        tests:
+        data_tests:
           - dbt_utils.expression_is_true:
-              expression: "not like '%api-sports.io%'"
+              arguments:
+                expression: "not like '%api-sports.io%'"
       - name: venue_api_id
         description: "API-Football venue id for the current home venue."
       - name: venue_name
@@ -686,23 +724,24 @@ models:
       only; a player is one entity across competitions, so this carries NO league_code and NO
       team/season affiliation — "which team/season" lives in dim_player_team_season_mapping
       (roster membership) and the facts (appearances).
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["core", "dimension"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_dim_player
-          columns:
-            - player_sk
-            - player_api_id
-            - player_name
+          arguments:
+            columns:
+              - player_sk
+              - player_api_id
+              - player_name
     columns:
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests: [unique]
+        data_tests: [unique]
       - name: player_api_id
         description: "{{ doc('player_api_id') }}"
       - name: player_name
@@ -715,10 +754,11 @@ models:
         description: "{{ doc('player_birth_date') }}"
       - name: player_nationality
         description: "{{ doc('player_nationality') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_country')
-              field: country_name
+              arguments:
+                to: ref('dim_country')
+                field: country_name
       - name: player_photo_url
         description: "{{ doc('player_photo_url') }}"
       - name: player_birth_place
@@ -727,10 +767,11 @@ models:
         description: >
           Birth country, from the provider's player profiles, already canonicalised and reconciled
           against dim_country in base. Can be NULL — not every provider row carries one.
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_country')
-              field: country_name
+              arguments:
+                to: ref('dim_country')
+                field: country_name
       - name: player_height
         description: "Height (e.g. '180 cm'), from /players/profiles."
       - name: player_weight
@@ -751,63 +792,70 @@ models:
 
       Join it on the FULL grain for a one-row lookup. Joining on a single key such as player_sk
       resolves a many-to-many and returns many rows — by design, not a defect.
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["core", "dimension"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_dim_player_team_season_mapping
-          columns:
-            - player_team_season_sk
-            - player_sk
-            - team_sk
-            - league_code
-            - season_api_year
+          arguments:
+            columns:
+              - player_team_season_sk
+              - player_sk
+              - team_sk
+              - league_code
+              - season_api_year
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - player_sk
-            - team_sk
-            - league_code
-            - season_api_year
+          arguments:
+            combination_of_columns:
+              - player_sk
+              - team_sk
+              - league_code
+              - season_api_year
     columns:
       - name: player_team_season_sk
         description: "Surrogate key over (player_id, team_id, league_code, season_year) — the relationship grain."
-        tests: [unique]
+        data_tests: [unique]
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }} Resolved here by lookup on (league_code, season_api_year), because the roster source carries league_code. Nullable: a roster season uncovered by /leagues yields null rather than dropping the membership."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: league_sk
         description: "{{ doc('league_sk') }} Resolved here via dim_competition_season, and nullable for the same reason as season_sk."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
-        tests:
+        data_tests:
           # A league_code missing from dim_league would be dropped silently by the club/national
           # filters that read entity_type there (e.g. mart_roster's `where entity_type = 'club'`).
           - relationships:
-              to: ref('dim_league')
-              field: league_code
+              arguments:
+                to: ref('dim_league')
+                field: league_code
       - name: season_api_year
         description: "{{ doc('season_api_year') }} Here it is the roster's season."
       - name: raw_ingested_at
@@ -826,49 +874,54 @@ models:
       A mapping dimension: participating keys only, and no raw_ingested_at, because it is
       distilled from many fixtures rather than one source row. Join it on the FULL grain; a
       single-key join returns many rows by design.
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["core", "dimension"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_dim_team_competition_season_mapping
-          columns:
-            - team_competition_season_sk
-            - team_sk
-            - league_sk
-            - season_sk
-            - league_code
-            - season_api_year
+          arguments:
+            columns:
+              - team_competition_season_sk
+              - team_sk
+              - league_sk
+              - season_sk
+              - league_code
+              - season_api_year
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - team_sk
-            - league_code
-            - season_api_year
+          arguments:
+            combination_of_columns:
+              - team_sk
+              - league_code
+              - season_api_year
     columns:
       - name: team_competition_season_sk
         description: "Surrogate key over (team_sk, league_code, season_api_year) — the relationship grain."
-        tests: [unique]
+        data_tests: [unique]
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: league_sk
         description: "{{ doc('league_sk') }} Derived from the fixture, as in fct_fixture."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: season_sk
         description: "{{ doc('season_sk') }} Conforms to fct_fixture and dim_competition_season; every fixture's (league, season) is covered, so this is non-null."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
@@ -882,113 +935,123 @@ models:
       score here is the result and never a stage of it. The penalty shoot-out has its own two
       columns and is never part of the goals. Status, round and venue ride along as degenerate
       attributes.
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "high"
     config:
       tags: ["core", "fact"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "high"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_fct_fixture
-          columns:
-            - fixture_sk
-            - fixture_api_id
-            - league_sk
-            - season_sk
-            - home_team_sk
-            - away_team_sk
-            - kickoff_date_sk
-            - league_code
-            - fixture_date
-            - kickoff_time_zone
-            - kickoff_local
-            - kickoff_zone_label
-            - is_finished
-            - is_played
-            - is_upcoming
-            - is_awarded_result
-            - is_shootout
-            - is_table_shootout
-            - name: shootout_home
-              where: "status_short = 'PEN' and not result_needs_research"
-            - name: shootout_away
-              where: "status_short = 'PEN' and not result_needs_research"
-            - name: winner_team_sk
-              where: "status_short = 'PEN' and not result_needs_research"
-            - result_needs_research
+          arguments:
+            columns:
+              - fixture_sk
+              - fixture_api_id
+              - league_sk
+              - season_sk
+              - home_team_sk
+              - away_team_sk
+              - kickoff_date_sk
+              - league_code
+              - fixture_date
+              - kickoff_time_zone
+              - kickoff_local
+              - kickoff_zone_label
+              - is_finished
+              - is_played
+              - is_upcoming
+              - is_awarded_result
+              - is_shootout
+              - is_table_shootout
+              - name: shootout_home
+                where: "status_short = 'PEN' and not result_needs_research"
+              - name: shootout_away
+                where: "status_short = 'PEN' and not result_needs_research"
+              - name: winner_team_sk
+                where: "status_short = 'PEN' and not result_needs_research"
+              - result_needs_research
       - dbt_utils.expression_is_true:
           name: fct_fixture_shootout_both_or_neither_and_decided_on_penalties
-          expression: >
-            (shootout_home is null) = (shootout_away is null)
-            and (status_short != 'PEN' or shootout_home != shootout_away)
+          arguments:
+            expression: >
+              (shootout_home is null) = (shootout_away is null)
+              and (status_short != 'PEN' or shootout_home != shootout_away)
       - dbt_utils.expression_is_true:
           name: fct_fixture_winner_follows_the_result
-          expression: >
-            winner_team_sk is not distinct from case
-                when awarded_to_team_sk is not null then awarded_to_team_sk
-                when status_short = 'PEN' and shootout_home > shootout_away then home_team_sk
-                when status_short = 'PEN' and shootout_away > shootout_home then away_team_sk
-                when status_short in ('FT', 'AET', 'AWD', 'WO') and goals_home > goals_away then home_team_sk
-                when status_short in ('FT', 'AET', 'AWD', 'WO') and goals_away > goals_home then away_team_sk
-            end
+          arguments:
+            expression: >
+              winner_team_sk is not distinct from case
+                  when awarded_to_team_sk is not null then awarded_to_team_sk
+                  when status_short = 'PEN' and shootout_home > shootout_away then home_team_sk
+                  when status_short = 'PEN' and shootout_away > shootout_home then away_team_sk
+                  when status_short in ('FT', 'AET', 'AWD', 'WO') and goals_home > goals_away then home_team_sk
+                  when status_short in ('FT', 'AET', 'AWD', 'WO') and goals_away > goals_home then away_team_sk
+              end
       - dbt_utils.expression_is_true:
           name: fct_fixture_withheld_result_is_blank
-          expression: >
-            not result_needs_research
-            or (
-                goals_home is null and goals_away is null and shootout_home is null
-                and shootout_away is null and winner_team_sk is null
-                and halftime_home is null and halftime_away is null and fulltime_home is null
-                and fulltime_away is null and extratime_home is null and extratime_away is null
-            )
+          arguments:
+            expression: >
+              not result_needs_research
+              or (
+                  goals_home is null and goals_away is null and shootout_home is null
+                  and shootout_away is null and winner_team_sk is null
+                  and halftime_home is null and halftime_away is null and fulltime_home is null
+                  and fulltime_away is null and extratime_home is null and extratime_away is null
+              )
       - dbt_utils.expression_is_true:
           name: fct_fixture_score_stages_add_up_to_the_goals
-          expression: >
-            (halftime_home is null and halftime_away is null and fulltime_home is null
-                and fulltime_away is null and extratime_home is null and extratime_away is null)
-            or (
-                halftime_home <= fulltime_home
-                and halftime_away <= fulltime_away
-                and fulltime_home + coalesce(extratime_home, 0) = goals_home
-                and fulltime_away + coalesce(extratime_away, 0) = goals_away
-            )
+          arguments:
+            expression: >
+              (halftime_home is null and halftime_away is null and fulltime_home is null
+                  and fulltime_away is null and extratime_home is null and extratime_away is null)
+              or (
+                  halftime_home <= fulltime_home
+                  and halftime_away <= fulltime_away
+                  and fulltime_home + coalesce(extratime_home, 0) = goals_home
+                  and fulltime_away + coalesce(extratime_away, 0) = goals_away
+              )
     columns:
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
-        tests: [unique]
+        data_tests: [unique]
       - name: fixture_api_id
         description: "{{ doc('fixture_api_id') }}"
       - name: league_sk
         description: "{{ doc('league_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: home_team_sk
         description: "{{ doc('home_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: away_team_sk
         description: "{{ doc('away_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: kickoff_date_sk
         description: "FK to dim_date on the kickoff day (UTC date)."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_date')
-              field: date_sk
+              arguments:
+                to: ref('dim_date')
+                field: date_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
@@ -1005,10 +1068,11 @@ models:
         description: >
           The IANA zone of the kick-off's clock: the venue's zone, else the zone of the
           competition's country, else UTC.
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_timezone')
-              field: time_zone
+              arguments:
+                to: ref('dim_timezone')
+                field: time_zone
       - name: kickoff_local
         description: "The kick-off on the clock of kickoff_time_zone, as a date and time with no offset."
       - name: kickoff_zone_label
@@ -1019,12 +1083,14 @@ models:
         description: "Kickoff timezone string as delivered by the API."
       - name: status_short
         description: "{{ doc('status_short') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values:
-                ['TBD', 'NS', '1H', 'HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT',
-                 'FT', 'AET', 'PEN', 'PST', 'CANC', 'ABD', 'AWD', 'WO', 'LIVE']
-              severity: warn
+              arguments:
+                values:
+                  ['TBD', 'NS', '1H', 'HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT',
+                   'FT', 'AET', 'PEN', 'PST', 'CANC', 'ABD', 'AWD', 'WO', 'LIVE']
+              config:
+                severity: warn
       - name: status_long
         description: "API-Football long status description."
       - name: status_elapsed
@@ -1033,17 +1099,19 @@ models:
         description: "True when the provider closed the match: played to full time, extra time or a shoot-out, or decided off the pitch as a technical loss or walkover. A finished match whose result is withheld stays finished and keeps blank goals."
       - name: is_played
         description: "True when the match was played to the end on the pitch: full time, extra time or a shoot-out. False for a match decided off the pitch."
-        tests:
+        data_tests:
           - dbt_utils.expression_is_true:
-              expression: "= false or is_finished"
+              arguments:
+                expression: "= false or is_finished"
               name: fixture_played_is_finished
       - name: is_upcoming
         description: "True when the match has not kicked off at build time: not started with its kickoff still ahead, or its time still to be set and its date today or later. A match past its kickoff that has not started is awaiting its result, not upcoming."
       - name: is_awarded_result
         description: "True where the match was decided off the pitch, a technical loss or a walkover. It counts for points and goals and never has a stat line."
-        tests:
+        data_tests:
           - dbt_utils.expression_is_true:
-              expression: "= false or (is_finished and not is_played)"
+              arguments:
+                expression: "= false or (is_finished and not is_played)"
               name: fixture_awarded_is_finished_not_played
       - name: is_shootout
         description: "True where the match went to a penalty shoot-out."
@@ -1055,9 +1123,10 @@ models:
         description: "{{ doc('round_order') }}"
       - name: round_stage_kind
         description: "The round's stage kind from dim_round: table, knockout, final, placement, series or playoff_unsplit; NULL when the round's row gives none."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["table", "knockout", "final", "placement", "series", "playoff_unsplit"]
+              arguments:
+                values: ["table", "knockout", "final", "placement", "series", "playoff_unsplit"]
       - name: is_table_shootout
         description: "{{ doc('is_table_shootout') }}"
       - name: counts_in_team_totals
@@ -1086,35 +1155,40 @@ models:
         description: "{{ doc('extratime_score') }} Here, the away side's."
       - name: winner_team_sk
         description: "{{ doc('winner_team') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
           - dbt_utils.expression_is_true:
-              expression: "is null or winner_team_sk in (home_team_sk, away_team_sk)"
+              arguments:
+                expression: "is null or winner_team_sk in (home_team_sk, away_team_sk)"
       - name: result_needs_research
         description: "{{ doc('result_needs_research') }}"
       - name: awarded_to_team_sk
         description: "The team the league awarded the match to where it set no score, so the score does not show the winner; NULL elsewhere."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: award_kind
         description: "How an awarded result came about: not_played, played (to the end, the result decided afterwards) or abandoned. NULL where the result is not awarded."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["not_played", "played", "abandoned"]
+              arguments:
+                values: ["not_played", "played", "abandoned"]
       - name: on_pitch_home
         description: "The home goals at the final whistle or at the abandonment of a played or abandoned match that was awarded afterwards; NULL otherwise. goals_home is then the awarded score."
       - name: on_pitch_away
         description: "The away goals at the final whistle or at the abandonment of a played or abandoned match that was awarded afterwards; NULL otherwise. goals_away is then the awarded score."
       - name: venue_api_id
         description: "API-Football venue id."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_venue')
-              field: venue_api_id
+              arguments:
+                to: ref('dim_venue')
+                field: venue_api_id
       - name: venue_name_snapshot
         description: "Venue name at the time the fixture was ingested."
       - name: venue_city_snapshot
@@ -1126,49 +1200,54 @@ models:
 
   - name: fct_standings
     description: "Current standings. Grain: (season_sk, team_sk, group_name). Sources from base_apif__standings. group_name is the API standings section (league name for a single-table league, group name for a group stage, phase name for split-season leagues) — the true table identity. A team appears once per section, so split-season leagues yield more than one row per (team, season)."
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "high"
     config:
       tags: ["core", "fact"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "high"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_fct_standings
-          columns:
-            - standing_sk
-            - season_sk
-            - team_sk
-            - league_code
-            - standing_section_order
+          arguments:
+            columns:
+              - standing_sk
+              - season_sk
+              - team_sk
+              - league_code
+              - standing_section_order
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - season_sk
-            - team_sk
-            - group_name
+          arguments:
+            combination_of_columns:
+              - season_sk
+              - team_sk
+              - group_name
       - dbt_utils.unique_combination_of_columns:
           name: fct_standings_one_section_per_load_and_order
-          combination_of_columns:
-            - season_sk
-            - team_sk
-            - raw_ingested_at
-            - standing_section_order
+          arguments:
+            combination_of_columns:
+              - season_sk
+              - team_sk
+              - raw_ingested_at
+              - standing_section_order
     columns:
       - name: standing_sk
         description: "Surrogate key from (league_code, season, team_id, group_name)."
-        tests: [unique]
+        data_tests: [unique]
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
@@ -1211,53 +1290,58 @@ models:
       sent no line or the match has not been played), the opponent's same values as `*_against`,
       goals_for and goals_against from the header, the result and the match's status columns.
       A fixture whose two teams are not both known has no rows. Grain: (fixture_sk, team_sk).
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "high"
     config:
       tags: ["core", "fact"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "high"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_fct_fixture_team_stats
-          columns:
-            - fixture_team_stat_sk
-            - fixture_sk
-            - team_sk
-            - league_code
-            - opponent_team_sk
-            - home_away
-            - is_finished
-            - is_played
-            - is_awarded_result
-            - is_table_shootout_win
-            - has_stat_line
+          arguments:
+            columns:
+              - fixture_team_stat_sk
+              - fixture_sk
+              - team_sk
+              - league_code
+              - opponent_team_sk
+              - home_away
+              - is_finished
+              - is_played
+              - is_awarded_result
+              - is_table_shootout_win
+              - has_stat_line
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - fixture_sk
-            - team_sk
+          arguments:
+            combination_of_columns:
+              - fixture_sk
+              - team_sk
       - dbt_utils.expression_is_true:
-          expression: "(result is null) = (goals_for is null or goals_against is null)"
+          arguments:
+            expression: "(result is null) = (goals_for is null or goals_against is null)"
           name: team_fixture_result_follows_the_scoreline
     columns:
       - name: fixture_team_stat_sk
         description: "Surrogate key from (fixture_id, league_code, team_id)."
-        tests: [unique]
+        data_tests: [unique]
       - name: fixture_sk
         description: >
           {{ doc('fixture_sk') }} Every fixture with rows here must have a fixture header. This
           fact holds every season its base holds, as fct_fixture does, so the foreign key holds
           for active and idle competitions alike.
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: fixture_api_id
@@ -1266,15 +1350,17 @@ models:
         description: "{{ doc('team_api_id') }}"
       - name: opponent_team_sk
         description: "{{ doc('opponent_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: home_away
         description: "{{ doc('home_away') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["home", "away"]
+              arguments:
+                values: ["home", "away"]
       - name: is_finished
         description: "True when the provider closed the match, as fct_fixture's is_finished."
       - name: is_played
@@ -1287,26 +1373,30 @@ models:
         description: "Goals this team conceded, from the fixture header, final only where is_finished; NULL while the match has no scoreline."
       - name: result
         description: "{{ doc('result') }} It is NULL while the match has no scoreline, and final only where is_finished."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["W", "D", "L"]
+              arguments:
+                values: ["W", "D", "L"]
       - name: shootout_for
         description: "{{ doc('shootout_for') }}"
       - name: shootout_against
         description: "{{ doc('shootout_against') }}"
       - name: result_after_shootout
         description: "{{ doc('result_after_shootout') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["W", "D", "L"]
+              arguments:
+                values: ["W", "D", "L"]
           - dbt_utils.expression_is_true:
-              expression: "is not distinct from if(shootout_for is null, result, if(shootout_for > shootout_against, 'W', 'L'))"
+              arguments:
+                expression: "is not distinct from if(shootout_for is null, result, if(shootout_for > shootout_against, 'W', 'L'))"
               name: team_fixture_chip_result_differs_only_on_a_shootout
       - name: is_table_shootout_win
         description: "{{ doc('is_table_shootout_win') }}"
-        tests:
+        data_tests:
           - dbt_utils.expression_is_true:
-              expression: "= false or result = 'D'"
+              arguments:
+                expression: "= false or result = 'D'"
               name: team_fixture_table_shootout_win_is_a_draw
       - name: has_stat_line
         description: "{{ doc('has_stat_line') }}"
@@ -1387,52 +1477,57 @@ models:
 
   - name: fct_fixture_player_stats
     description: "Per-player, per-fixture statistics, as cleaned and named in base_apif__fixture_players, whose description holds the cleaning rules, with the goals and assists of a withheld scorer or assister blank (base_apif__fixture_players_checked), and the rows of base_apif__fixture_players_from_lineups. Grain: (fixture_sk, team_sk, player_sk). Core keys and constrains the fact grain."
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "high"
     config:
       tags: ["core", "fact"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "high"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_fct_fixture_player_stats
-          columns:
-            - fixture_player_stat_sk
-            - fixture_sk
-            - team_sk
-            - player_sk
-            - league_code
-            - is_from_lineups
+          arguments:
+            columns:
+              - fixture_player_stat_sk
+              - fixture_sk
+              - team_sk
+              - player_sk
+              - league_code
+              - is_from_lineups
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - fixture_sk
-            - team_sk
-            - player_sk
+          arguments:
+            combination_of_columns:
+              - fixture_sk
+              - team_sk
+              - player_sk
     columns:
       - name: fixture_player_stat_sk
         description: "Surrogate key from (fixture_id, league_code, team_id, player_id)."
-        tests: [unique]
+        data_tests: [unique]
       - name: fixture_sk
         description: >
           {{ doc('fixture_sk') }} Every fixture with rows here must have a fixture header. This
           fact holds every season its base holds, as fct_fixture does, so the foreign key holds
           for active and idle competitions alike.
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: fixture_api_id
@@ -1447,9 +1542,10 @@ models:
         description: "{{ doc('shirt_number') }}"
       - name: position_code
         description: "The player's position in the match: G, D, M or F, from his stat line or, for a match filled from the line-ups, from his line-up row. NULL where neither gives one."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["G", "D", "M", "F"]
+              arguments:
+                values: ["G", "D", "M", "F"]
       - name: is_captain
         description: "{{ doc('is_captain') }}"
       - name: is_substitute
@@ -1470,9 +1566,10 @@ models:
         description: "{{ doc('goals_against_player') }}"
       - name: goals_own_against
         description: "Own goals the team conceded while the player was on the pitch: part of goals_against, but not a shot on target the keeper faced, so save percentage leaves them out. NULL where goals_against is NULL, or where the goal events cannot place every own goal inside the spell goals_against counts."
-        tests:
+        data_tests:
           - dbt_utils.expression_is_true:
-              expression: "between 0 and goals_against"
+              arguments:
+                expression: "between 0 and goals_against"
       - name: assists
         description: "{{ doc('goals_assists__leg') }}"
       - name: saves
@@ -1524,46 +1621,51 @@ models:
 
   - name: fct_fixture_lineup
     description: "Every player the team sheets name for a match, starters and bench, with the substitutions that brought them on or took them off and the match's line-up state, as base_apif__lineups reads them. Grain: (fixture_sk, team_sk, player_sk)."
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "high"
     config:
       tags: ["core", "fact"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "high"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_fct_fixture_lineup
-          columns:
-            - fixture_sk
-            - team_sk
-            - player_sk
-            - league_code
-            - is_starter
-            - lineup_state
+          arguments:
+            columns:
+              - fixture_sk
+              - team_sk
+              - player_sk
+              - league_code
+              - is_starter
+              - lineup_state
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - fixture_sk
-            - team_sk
-            - player_sk
+          arguments:
+            combination_of_columns:
+              - fixture_sk
+              - team_sk
+              - player_sk
     columns:
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: fixture_api_id
@@ -1578,9 +1680,10 @@ models:
         description: "{{ doc('shirt_number__lineup') }}"
       - name: position_code
         description: "{{ doc('position_code__leg') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["G", "D", "M", "F"]
+              arguments:
+                values: ["G", "D", "M", "F"]
       - name: grid_position
         description: "{{ doc('grid_position') }}"
       - name: team_formation
@@ -1593,11 +1696,13 @@ models:
         description: "{{ doc('minute_on_extra') }}"
       - name: replaced_player_sk
         description: "{{ doc('replaced_player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
-              where: "replaced_player_sk is not null"
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
+              config:
+                where: "replaced_player_sk is not null"
       - name: minute_off
         description: "{{ doc('minute_off') }}"
       - name: minute_off_extra
@@ -1608,46 +1713,50 @@ models:
         description: "{{ doc('failed_checks') }}"
       - name: lineup_state
         description: "{{ doc('lineup_state__sheet') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["confirmed", "researched", "not_available"]
+              arguments:
+                values: ["confirmed", "researched", "not_available"]
 
   - name: fct_fixture_event
     description: "In-match events (goals, cards, substitutions, VAR decisions). Grain: (fixture_id, event_index) — event_index is the zero-based array position from the API-Football /fixtures/events response, which does not emit event IDs. Rebuilt in full every night from base_apif__fixture_events_checked, so each match carries the events of its latest fetch, and any goals from fixture_goal_corrections at event_index 10000 and up."
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "high"
     config:
       tags: ["core", "fact"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "high"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_fct_fixture_event
-          columns:
-            - event_sk
-            - event_index
-            - fixture_sk
-            - team_sk
-            - league_code
-            - is_goal
-            - is_own_goal
-            - is_shootout_kick
-            - scorer_needs_research
-            - assist_needs_research
+          arguments:
+            columns:
+              - event_sk
+              - event_index
+              - fixture_sk
+              - team_sk
+              - league_code
+              - is_goal
+              - is_own_goal
+              - is_shootout_kick
+              - scorer_needs_research
+              - assist_needs_research
       - dbt_utils.expression_is_true:
           name: fct_fixture_event_withheld_scorer_is_blank
-          expression: >
-            not scorer_needs_research
-            or (player_sk is null and player_api_id is null and player_name_snapshot is null)
+          arguments:
+            expression: >
+              not scorer_needs_research
+              or (player_sk is null and player_api_id is null and player_name_snapshot is null)
       - dbt_utils.expression_is_true:
           name: fct_fixture_event_withheld_assister_is_blank
-          expression: >
-            not assist_needs_research
-            or (assist_player_sk is null and assist_player_api_id is null and assist_player_name is null)
+          arguments:
+            expression: >
+              not assist_needs_research
+              or (assist_player_sk is null and assist_player_api_id is null and assist_player_name is null)
     columns:
       - name: event_sk
         description: "Surrogate key hashing (fixture_id, event_index)."
-        tests: [unique]
+        data_tests: [unique]
       - name: event_index
         description: "Zero-based array position of the event within the fixture's event list; 10000 plus the goal's place in the match for a goal from fixture_goal_corrections. Combined with fixture_id, this is the unique grain of the fact."
       - name: fixture_sk
@@ -1655,23 +1764,27 @@ models:
           {{ doc('fixture_sk') }} Every fixture with rows here must have a fixture header. Both
           this fact and fct_fixture are rebuilt from raw, which holds every season, so the foreign
           key holds for active and idle competitions alike.
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }} The team the event is attributed to."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: player_sk
         description: "{{ doc('player_sk') }} Here it is the event's primary actor (goalscorer, card recipient, and so on). Nullable: a VAR decision or a team-level event may not carry a player, and a goal whose scorer is withheld has none."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
-              where: "player_sk is not null"
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
+              config:
+                where: "player_sk is not null"
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: fixture_api_id
@@ -1698,11 +1811,13 @@ models:
         description: "The assisting player's name as the events feed spells it, with text sent in the wrong character set repaired. It is the only name available for an assist the feed gives no id for."
       - name: assist_player_sk
         description: "{{ doc('player_sk') }} Here it is the assisting player. NULL where the event has no assist, the assist has no id, or the assister is withheld."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
-              where: "assist_player_sk is not null"
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
+              config:
+                where: "assist_player_sk is not null"
       - name: assist_player_api_id
         description: "{{ doc('player_api_id') }} Here it is the assisting player."
       - name: is_goal
@@ -1733,25 +1848,27 @@ models:
       halving some leagues apply between phases. One row per step, published from the
       `standings_points_adjustments` seed. Grain: (league_code, season_api_year, team_api_id,
       group_name, effective_date).
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "high"
     config:
       tags: ["core", "fact"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "high"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_fct_standings_points_adjustment
-          columns:
-            - league_code
-            - season_api_year
-            - team_api_id
-            - team_sk
-            - group_name
-            - points_taken
-            - rule
+          arguments:
+            columns:
+              - league_code
+              - season_api_year
+              - team_api_id
+              - team_sk
+              - group_name
+              - points_taken
+              - rule
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, season_api_year, team_api_id, group_name, effective_date]
+          arguments:
+            combination_of_columns: [league_code, season_api_year, team_api_id, group_name, effective_date]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -1761,10 +1878,11 @@ models:
         description: "{{ doc('team_api_id') }}"
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: group_name
         description: "The provider's table name the step applies to, as in fct_standings."
       - name: effective_date
@@ -1782,26 +1900,28 @@ models:
       awarded by a sports judge and then ordered replayed. Published from the
       `standings_temporary_results` seed. Grain: (league_code, season_api_year, home_team_sk,
       away_team_sk, from_date).
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["core", "fact"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_fct_standings_temporary_result
-          columns:
-            - league_code
-            - season_api_year
-            - home_team_sk
-            - away_team_sk
-            - goals_home
-            - goals_away
-            - from_date
-            - to_date
+          arguments:
+            columns:
+              - league_code
+              - season_api_year
+              - home_team_sk
+              - away_team_sk
+              - goals_home
+              - goals_away
+              - from_date
+              - to_date
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, season_api_year, home_team_sk, away_team_sk, from_date]
+          arguments:
+            combination_of_columns: [league_code, season_api_year, home_team_sk, away_team_sk, from_date]
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -1809,16 +1929,18 @@ models:
         description: "{{ doc('season_api_year') }}"
       - name: home_team_sk
         description: "{{ doc('home_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: away_team_sk
         description: "{{ doc('away_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: goals_home
         description: "The home team's goals in the result the table held."
       - name: goals_away
@@ -1837,39 +1959,43 @@ models:
       NO relationship tests to dim_player or dim_team, deliberately: transfers legitimately name
       clubs and players outside the competitions we cover, so a foreign key here would fail on
       correct data.
-    meta:
-      owner: "data-platform"
-      domain: "football"
-      criticality: "medium"
     config:
       tags: ["core", "fact", "transfers"]
-    tests:
+      meta:
+        owner: "data-platform"
+        domain: "football"
+        criticality: "medium"
+    data_tests:
       - not_null_columns:
           name: not_null_columns_fct_transfer
-          columns:
-            - transfer_sk
-            - player_sk
-            - transfer_date
-            - league_code
+          arguments:
+            columns:
+              - transfer_sk
+              - player_sk
+              - transfer_date
+              - league_code
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - player_sk
-            - team_in_sk
-            - team_out_sk
-            - transfer_date
+          arguments:
+            combination_of_columns:
+              - player_sk
+              - team_in_sk
+              - team_out_sk
+              - transfer_date
       # every move has at least one known side (both-null is filtered in base); a single
       # missing side (team_in_sk OR team_out_sk null) is legitimate provider behaviour
       - dbt_utils.expression_is_true:
-          expression: "team_in_sk is not null or team_out_sk is not null"
+          arguments:
+            expression: "team_in_sk is not null or team_out_sk is not null"
           name: fct_transfer_has_a_side
     columns:
       - name: transfer_sk
         description: "Identity key for one move: a surrogate built from the player, both clubs and the transfer date. A player moving between the same two clubs twice gets two rows, one per date."
-        tests: [unique]
+        data_tests: [unique]
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        meta:
-          soft_link: "dim_player - transfers are global player events, so a player here need not play in a tracked competition and need not have a dim_player row"
+        config:
+          meta:
+            soft_link: "dim_player - transfers are global player events, so a player here need not play in a tracked competition and need not have a dim_player row"
       - name: transfer_date
         description: "The date the provider records the move on. It is the date the transfer was reported, not necessarily the date the player was first registered or first played."
       - name: transfer_type
@@ -1878,12 +2004,14 @@ models:
         description: "{{ doc('league_code_ingest_provenance') }}"
       - name: team_in_sk
         description: "The club the player moved TO, as a team_sk. It joins to dim_team like any other, but not every club in a career appears there - youth, reserve and untracked clubs show up in transfers without a dimension row, so treat this as a soft link."
-        meta:
-          soft_link: "dim_team - youth, reserve and untracked clubs appear in transfers without a dim_team row"
+        config:
+          meta:
+            soft_link: "dim_team - youth, reserve and untracked clubs appear in transfers without a dim_team row"
       - name: team_out_sk
         description: "The club the player moved FROM, as a team_sk. The same soft link as team_in_sk: a club may appear here without a dim_team row."
-        meta:
-          soft_link: "dim_team - the same soft link as team_in_sk"
+        config:
+          meta:
+            soft_link: "dim_team - the same soft link as team_in_sk"
       - name: raw_ingested_at
         description: "{{ doc('raw_ingested_at') }}"
 
@@ -1891,19 +2019,21 @@ models:
     description: >
       Pure coach entity: one row per coach_api_id (identity / bio only; no league_code — mirrors
       dim_player / dim_team). Managerial career lives in dim_coach_team_mapping. Grain: coach_sk.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_dim_coach
-          columns:
-            - coach_sk
-            - coach_api_id
-            - coach_name
+          arguments:
+            columns:
+              - coach_sk
+              - coach_api_id
+              - coach_name
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [coach_sk]
+          arguments:
+            combination_of_columns: [coach_sk]
     columns:
       - name: coach_sk
         description: "{{ doc('coach_sk') }}"
-        tests: [unique]
+        data_tests: [unique]
       - name: coach_api_id
         description: "{{ doc('coach_api_id') }}"
       - name: coach_name
@@ -1912,10 +2042,11 @@ models:
         description: >
           Birth country, already canonicalised and reconciled against dim_country in base. Can be
           NULL — not every provider row carries one.
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_country')
-              field: country_name
+              arguments:
+                to: ref('dim_country')
+                field: country_name
       - name: coach_first_name
         description: "The coach's given name as the provider spells it. Held separately from the family name because the feed supplies the two parts, not because a display name is built from them here."
       - name: coach_last_name
@@ -1939,34 +2070,38 @@ models:
       base_apif__coach_career. team_sk is a SOFT link to dim_team — the career team set (youth /
       reserve / untracked clubs) exceeds our tracked set, so NO strict relationships test on team_sk;
       the provider team_api_id + team_name are kept for display. Grain: (coach_sk, team_api_id, start_date).
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_dim_coach_team_mapping
-          columns:
-            - coach_team_stint_sk
-            - coach_sk
-            - team_api_id
-            - start_date
+          arguments:
+            columns:
+              - coach_team_stint_sk
+              - coach_sk
+              - team_api_id
+              - start_date
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [coach_sk, team_api_id, start_date]
+          arguments:
+            combination_of_columns: [coach_sk, team_api_id, start_date]
     columns:
       - name: coach_team_stint_sk
         description: "Identity key for one spell in charge: a surrogate built from the coach, the team and the start date, so a coach returning to a club later in their career gets a second row rather than overwriting the first."
-        tests: [unique]
+        data_tests: [unique]
       - name: coach_sk
         description: "{{ doc('coach_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_coach')
-              field: coach_sk
+              arguments:
+                to: ref('dim_coach')
+                field: coach_sk
       - name: team_api_id
         description: "{{ doc('team_api_id') }}"
       - name: start_date
         description: "The date the coach's spell at this club began, as the provider's career record gives it. NULL where the feed omits it."
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        meta:
-          soft_link: "dim_team - a coaching career names youth, reserve and untracked clubs that have no dim_team row; team_api_id and team_name are kept for display"
+        config:
+          meta:
+            soft_link: "dim_team - a coaching career names youth, reserve and untracked clubs that have no dim_team row; team_api_id and team_name are kept for display"
       - name: coach_api_id
         description: "{{ doc('coach_api_id') }}"
       - name: team_name

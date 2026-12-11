@@ -15,56 +15,64 @@ models:
 
       The selection lives here on its own so that everything computing form uses the same set of
       matches, rather than each re-deriving it.
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_team_momentum_window
-          columns:
-            - name: upcoming_fixture_sk
-              where: "window_type != 'last_5'"
-            - team_sk
-            - leg_fixture_sk
-            - window_type
-            - recency_rank
-            - entity_type
-            - is_awarded_result
-            - is_table_shootout_win
-            - result
+          arguments:
+            columns:
+              - name: upcoming_fixture_sk
+                where: "window_type != 'last_5'"
+              - team_sk
+              - leg_fixture_sk
+              - window_type
+              - recency_rank
+              - entity_type
+              - is_awarded_result
+              - is_table_shootout_win
+              - result
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [upcoming_fixture_sk, team_sk, leg_fixture_sk]
+          arguments:
+            combination_of_columns: [upcoming_fixture_sk, team_sk, leg_fixture_sk]
       - dbt_utils.expression_is_true:
-          expression: "recency_rank >= 1 and (recency_rank <= 5 or window_type in ('tournament_to_date', 'qualifiers'))"
+          arguments:
+            expression: "recency_rank >= 1 and (recency_rank <= 5 or window_type in ('tournament_to_date', 'qualifiers'))"
           name: momentum_window_team_recency_rank_capped_for_last_5
     columns:
       - name: upcoming_fixture_sk
         description: "{{ doc('upcoming_fixture_sk') }} On a match window (window_type match) it holds the played fixture itself; empty on the team window."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: leg_fixture_sk
         description: "The past match this row describes; joins to the per-fixture stat marts."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: window_type
         description: "{{ doc('window_type__form') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["last_5", "tournament_to_date", "qualifiers", "match"]
+              arguments:
+                values: ["last_5", "tournament_to_date", "qualifiers", "match"]
       - name: recency_rank
         description: "1 = most recent of the window legs (uncapped for tournament windows)."
       - name: entity_type
         description: "{{ doc('entity_type') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national"]
+              arguments:
+                values: ["club", "national"]
       - name: is_awarded_result
         description: "TRUE where the selected match was decided off the pitch — a technical loss or walkover. Carried through from the leg so the form-window aggregate can subtract it from the games expected to have a stat line."
         # not_null for the same reason as games_expecting_team_stats, which is derived FROM it:
@@ -75,9 +83,10 @@ models:
         description: "{{ doc('is_table_shootout_win') }}"
       - name: result
         description: "{{ doc('result') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["W", "D", "L"]
+              arguments:
+                values: ["W", "D", "L"]
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: leg_league_code
@@ -90,10 +99,11 @@ models:
         description: "{{ doc('home_away') }}"
       - name: opponent_team_sk
         description: "{{ doc('opponent_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: goals
         description: "Goals the team scored in the window match: the scoreline."
       - name: goals_against

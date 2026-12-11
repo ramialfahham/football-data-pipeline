@@ -9,19 +9,22 @@ models:
       Grain: (league_code, season_api_year, team_sk).
     config:
       tags: ["intermediate", "football", "team_season"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_team_season__longest_runs
-          columns:
-            - league_code
-            - season_api_year
-            - team_sk
-            - longest_unbeaten
-            - longest_winless
+          arguments:
+            columns:
+              - league_code
+              - season_api_year
+              - team_sk
+              - longest_unbeaten
+              - longest_winless
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [league_code, season_api_year, team_sk]
+          arguments:
+            combination_of_columns: [league_code, season_api_year, team_sk]
       - dbt_utils.expression_is_true:
-          expression: "(longest_unbeaten_run is null) = (longest_unbeaten < 2) and (longest_winless_run is null) = (longest_winless < 2)"
+          arguments:
+            expression: "(longest_unbeaten_run is null) = (longest_unbeaten < 2) and (longest_winless_run is null) = (longest_winless < 2)"
           name: int_team_season_longest_runs_null_below_two
     columns:
       - name: league_code
@@ -30,10 +33,11 @@ models:
         description: "{{ doc('season_api_year') }}"
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: longest_unbeaten
         description: "The longest run of finished matches without a defeat, raw (zero when every match was lost)."
       - name: longest_winless
@@ -52,43 +56,50 @@ models:
       (team_sk, season_api_year).
     config:
       tags: ["intermediate", "football", "team_season"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_team_season__biggest_results
-          columns:
-            - team_sk
-            - season_api_year
+          arguments:
+            columns:
+              - team_sk
+              - season_api_year
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [team_sk, season_api_year]
+          arguments:
+            combination_of_columns: [team_sk, season_api_year]
       - dbt_utils.expression_is_true:
-          expression: "biggest_win_fixture_sk is null or biggest_win_goals_for > biggest_win_goals_against"
+          arguments:
+            expression: "biggest_win_fixture_sk is null or biggest_win_goals_for > biggest_win_goals_against"
           name: int_team_season_biggest_win_is_a_win
       - dbt_utils.expression_is_true:
-          expression: "heaviest_defeat_fixture_sk is null or heaviest_defeat_goals_for < heaviest_defeat_goals_against"
+          arguments:
+            expression: "heaviest_defeat_fixture_sk is null or heaviest_defeat_goals_for < heaviest_defeat_goals_against"
           name: int_team_season_heaviest_defeat_is_a_defeat
     columns:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: biggest_win_fixture_sk
         description: "The biggest win's fixture; NULL without a win this season."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: biggest_win_league_code
         description: "The competition of the biggest win."
       - name: biggest_win_opponent_team_sk
         description: "The opponent in the biggest win."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: biggest_win_home_away
         description: "Whether the team played the biggest win at home or away."
       - name: biggest_win_goals_for
@@ -99,18 +110,20 @@ models:
         description: "The biggest win's kickoff, UTC."
       - name: heaviest_defeat_fixture_sk
         description: "The heaviest defeat's fixture; NULL without a defeat this season."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: heaviest_defeat_league_code
         description: "The competition of the heaviest defeat."
       - name: heaviest_defeat_opponent_team_sk
         description: "The opponent in the heaviest defeat."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: heaviest_defeat_home_away
         description: "Whether the team played the heaviest defeat at home or away."
       - name: heaviest_defeat_goals_for

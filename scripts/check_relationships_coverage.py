@@ -29,7 +29,8 @@ class Column:
         self.name = str(entry.get("name"))
         raw = entry.get("tests") or entry.get("data_tests") or []
         self.tests = [t if isinstance(t, str) else next(iter(t)) for t in raw if t]
-        self.meta = entry.get("meta") if isinstance(entry.get("meta"), dict) else {}
+        meta = (entry.get("config") or {}).get("meta") or entry.get("meta")
+        self.meta = meta if isinstance(meta, dict) else {}
         self.rel = any(t in RELATIONSHIP_TESTS for t in self.tests)
 
     @property

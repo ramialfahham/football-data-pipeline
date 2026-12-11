@@ -9,33 +9,38 @@ models:
       them. Grain: (anchor_season_sk, window_type, season_sk).
     config:
       tags: ["intermediate", "football", "player"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_competition_season__club_windows
-          columns:
-            - anchor_season_sk
-            - window_type
-            - season_sk
+          arguments:
+            columns:
+              - anchor_season_sk
+              - window_type
+              - season_sk
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [anchor_season_sk, window_type, season_sk]
+          arguments:
+            combination_of_columns: [anchor_season_sk, window_type, season_sk]
     columns:
       - name: anchor_season_sk
         description: "The competition-season the windows are drawn around. {{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: window_type
         description: "this_season or last_season."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["this_season", "last_season"]
+              arguments:
+                values: ["this_season", "last_season"]
       - name: season_sk
         description: "A competition-season in the window. {{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
 
   - name: int_player__national_team_minutes
     description: >
@@ -43,43 +48,50 @@ models:
       the same matches: the regular length of each of its matches with player data. A regular played at least a third of the team's minutes. Grain: (player_sk, team_sk).
     config:
       tags: ["intermediate", "football", "player"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_player__national_team_minutes
-          columns:
-            - player_sk
-            - team_sk
-            - national_team_minutes
-            - national_team_match_minutes
-            - is_regular
+          arguments:
+            columns:
+              - player_sk
+              - team_sk
+              - national_team_minutes
+              - national_team_match_minutes
+              - is_regular
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [player_sk, team_sk]
+          arguments:
+            combination_of_columns: [player_sk, team_sk]
       - dbt_utils.expression_is_true:
-          expression: "is_regular = (national_team_minutes * 3 >= national_team_match_minutes)"
+          arguments:
+            expression: "is_regular = (national_team_minutes * 3 >= national_team_match_minutes)"
           name: national_team_regular_is_a_third_of_the_minutes
     columns:
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: team_sk
         description: "The national team. {{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: national_team_minutes
         description: "The player's minutes for the team since 1 July 2025; 0 when his matches carry no minutes."
-        tests:
+        data_tests:
           - dbt_utils.accepted_range:
-              min_value: 0
+              arguments:
+                min_value: 0
       - name: national_team_match_minutes
         description: "The team's minutes since 1 July 2025 over its matches with player data, each at its regular length (fct_fixture.match_length_minutes)."
-        tests:
+        data_tests:
           - dbt_utils.accepted_range:
-              min_value: 90
+              arguments:
+                min_value: 90
       - name: is_regular
         description: "True when the player played at least a third of the team's minutes."
 
@@ -90,22 +102,24 @@ models:
       it counts. Grain: (season_sk).
     config:
       tags: ["intermediate", "football", "player"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_competition_season__national_editions
-          columns:
-            - season_sk
-            - league_code
-            - season_api_year
-            - last_match_on
+          arguments:
+            columns:
+              - season_sk
+              - league_code
+              - season_api_year
+              - last_match_on
     columns:
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - unique
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
@@ -120,33 +134,37 @@ models:
       (team_sk, season_sk).
     config:
       tags: ["intermediate", "football", "team"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_team__current_national_competitions
-          columns:
-            - team_sk
-            - season_sk
-            - league_code
-            - season_api_year
-            - first_match_at
-            - last_match_at
-            - is_running
-            - window_is_complete
+          arguments:
+            columns:
+              - team_sk
+              - season_sk
+              - league_code
+              - season_api_year
+              - first_match_at
+              - last_match_at
+              - is_running
+              - window_is_complete
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [team_sk, season_sk]
+          arguments:
+            combination_of_columns: [team_sk, season_sk]
     columns:
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
@@ -168,70 +186,80 @@ models:
       Grain: (player_sk).
     config:
       tags: ["intermediate", "football", "player"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_player__page_profile
-          columns:
-            - player_sk
-            - featured_season_sk
-            - featured_entity_type
-            - has_national_team_tab
-            - has_club_tab
-            - has_player_page
+          arguments:
+            columns:
+              - player_sk
+              - featured_season_sk
+              - featured_entity_type
+              - has_national_team_tab
+              - has_club_tab
+              - has_player_page
       - dbt_utils.expression_is_true:
-          expression: "(national_tab_basis is not null) = has_national_team_tab"
+          arguments:
+            expression: "(national_tab_basis is not null) = has_national_team_tab"
           name: national_tab_basis_follows_the_tab
     columns:
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - unique
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: featured_season_sk
         description: "The season the player's page opens on: the most recent club season, a domestic league before a cup."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: featured_entity_type
         description: "club, or national for a player with no club football."
       - name: position_group
         description: "GK, DEF, MID or ATT: the player's most frequent position in the featured season, then the one of his latest match, then the code; with no position in the featured season, the same from the latest season that has one."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["GK", "DEF", "MID", "ATT"]
+              arguments:
+                values: ["GK", "DEF", "MID", "ATT"]
       - name: position_role
         description: "{{ doc('position_role') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["DM", "CM", "AM"]
+              arguments:
+                values: ["DM", "CM", "AM"]
       - name: current_club_team_sk
         description: "The club of the player's latest club match. NULL for a player with no club football."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: featured_team_sk
         description: "The club of the latest match in the featured season's club competitions."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: national_team_sk
         description: "The nation of the National team tab: the one whose squad the player is in for a current competition, else the one of the player's latest match in a counted national edition. NULL when there is none."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: has_national_team_tab
         description: "True when the player is in a nation's squad for a current competition, or has a page and has played in a national edition that counts as this season or last."
       - name: national_tab_basis
         description: "squad when the player is in a nation's squad for a current competition; earned when the tab rests on matches in counted national editions only; NULL without a tab."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["squad", "earned"]
+              arguments:
+                values: ["squad", "earned"]
       - name: has_club_tab
         description: "True when the player has played club football."
       - name: has_player_page
@@ -245,42 +273,48 @@ models:
       (player_sk, window_type, season_sk).
     config:
       tags: ["intermediate", "football", "player"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_player_page__window_seasons
-          columns:
-            - player_sk
-            - window_type
-            - season_sk
-            - league_code
-            - competition_type
-            - last_match_at
+          arguments:
+            columns:
+              - player_sk
+              - window_type
+              - season_sk
+              - league_code
+              - competition_type
+              - last_match_at
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [player_sk, window_type, season_sk]
+          arguments:
+            combination_of_columns: [player_sk, window_type, season_sk]
     columns:
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: window_type
         description: "this_season, last_season or current_competitions."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["this_season", "last_season", "current_competitions"]
+              arguments:
+                values: ["this_season", "last_season", "current_competitions"]
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: team_sk
         description: "{{ doc('team_sk') }} The nation on a current_competitions row. NULL on a club window, which follows the player across clubs."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: competition_type
@@ -296,26 +330,30 @@ models:
       (player_sk, window_type).
     config:
       tags: ["intermediate", "football", "player"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_player_window__metrics
-          columns:
-            - player_sk
-            - window_type
+          arguments:
+            columns:
+              - player_sk
+              - window_type
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [player_sk, window_type]
+          arguments:
+            combination_of_columns: [player_sk, window_type]
     columns:
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: window_type
         description: "this_season, last_season or current_competitions."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["this_season", "last_season", "current_competitions"]
+              arguments:
+                values: ["this_season", "last_season", "current_competitions"]
       - name: minutes
         description: "Minutes the player played in the window."
       - name: appearances
@@ -420,46 +458,52 @@ models:
       (squad_sk, player_sk).
     config:
       tags: ["intermediate", "football", "player"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_player_squad_window__metrics
-          columns:
-            - page_tab
-            - team_sk
-            - stats_need_research
-            - squad_sk
-            - player_sk
-            - team_matches
+          arguments:
+            columns:
+              - page_tab
+              - team_sk
+              - stats_need_research
+              - squad_sk
+              - player_sk
+              - team_matches
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [squad_sk, player_sk]
+          arguments:
+            combination_of_columns: [squad_sk, player_sk]
     columns:
       - name: page_tab
         description: "club or national_team."
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national_team"]
+              arguments:
+                values: ["club", "national_team"]
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: stats_need_research
         description: "{{ doc('stats_need_research') }} Here, true for a squad whose window holds such a competition-season; mart_player_squad_benchmarks withholds it."
       - name: anchor_season_sk
         description: "The featured season a club squad's window is drawn around. NULL for a nation."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: squad_sk
         description: "The squad's key, from its tab, team and anchor season."
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: team_matches
         description: "Matches the team played in the window."
       - name: minutes

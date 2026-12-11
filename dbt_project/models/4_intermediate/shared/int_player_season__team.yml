@@ -14,33 +14,37 @@ models:
       anywhere — their current club. Exactly one per player, by construction.
     config:
       tags: ["intermediate", "football", "player"]
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_player_season__team
-          columns:
-            - player_sk
-            - league_code
-            - season_api_year
-            - team_sk
-            - is_current_team
+          arguments:
+            columns:
+              - player_sk
+              - league_code
+              - season_api_year
+              - team_sk
+              - is_current_team
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [player_sk, league_code, season_api_year]
+          arguments:
+            combination_of_columns: [player_sk, league_code, season_api_year]
     columns:
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: team_sk
         description: "{{ doc('team_sk') }} Here it is the club of the player's most recent finished match that counts in that competition-season (counts_in_player_season)."
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: is_current_team
         description: "True on the one season-row holding the player's globally most-recent finished match (their current club)."

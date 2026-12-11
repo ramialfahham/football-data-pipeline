@@ -7,23 +7,25 @@ models:
       team's and opponent's raw stats, competition type/entity classification, and windowing
       dimensions, selected from fct_fixture_team_stats. Cross-competition, cross-type. The shared
       foundation every team performance metric aggregates over. Grain: (fixture_sk, team_sk).
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_legs__team_match
-          columns:
-            - fixture_sk
-            - team_sk
-            - league_code
-            - competition_type
-            - entity_type
-            - result
-            - is_awarded_result
-            - is_table_shootout_win
-            - is_table_shootout
-            - counts_in_season
-            - counts_in_team_season
+          arguments:
+            columns:
+              - fixture_sk
+              - team_sk
+              - league_code
+              - competition_type
+              - entity_type
+              - result
+              - is_awarded_result
+              - is_table_shootout_win
+              - is_table_shootout
+              - counts_in_season
+              - counts_in_team_season
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [fixture_sk, team_sk]
+          arguments:
+            combination_of_columns: [fixture_sk, team_sk]
     columns:
       - name: counts_in_season
         description: "{{ doc('counts_in_season') }}"
@@ -33,30 +35,34 @@ models:
         description: "{{ doc('is_table_shootout') }}"
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: competition_type
         description: "{{ doc('competition_type') }}"
       - name: entity_type
         description: "{{ doc('entity_type') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national"]
+              arguments:
+                values: ["club", "national"]
       - name: result
         description: "{{ doc('result') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["W", "D", "L"]
+              arguments:
+                values: ["W", "D", "L"]
       - name: is_awarded_result
         description: "TRUE where the match was decided off the pitch — a technical loss or walkover. It counts for points, goals and games played, and can never carry a stat line, which is why the coverage counters downstream subtract it rather than reading it as missing data."
         # not_null for the same reason as games_expecting_team_stats, which is derived FROM it:
@@ -65,27 +71,31 @@ models:
         # already restricts the legs to finished matches, a non-null flag — so this guards a future change.
       - name: is_table_shootout_win
         description: "{{ doc('is_table_shootout_win') }}"
-        tests:
+        data_tests:
           - dbt_utils.expression_is_true:
-              expression: "= false or result = 'D'"
+              arguments:
+                expression: "= false or result = 'D'"
               name: legs_table_shootout_win_is_a_draw
       - name: home_away
         description: "{{ doc('home_away') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["home", "away"]
+              arguments:
+                values: ["home", "away"]
       - name: league_sk
         description: "{{ doc('league_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: kickoff_datetime
@@ -96,10 +106,11 @@ models:
         description: "{{ doc('round_order') }}"
       - name: opponent_team_sk
         description: "{{ doc('opponent_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: goals
         description: "{{ doc('goals') }}"
       - name: goals_against
@@ -155,22 +166,24 @@ models:
       cleaned counts, competition classification, and windowing dimensions; the base_relation of
       every player formula in metric_catalogue.csv. Naturally sparse where a competition lacks
       statistics_players. Grain: (fixture_sk, player_sk).
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_legs__player_match
-          columns:
-            - fixture_sk
-            - player_sk
-            - team_sk
-            - league_code
-            - entity_type
-            - counts_in_season
-            - counts_in_team_season
-            - counts_in_player_season
-            - league_sk
-            - season_sk
+          arguments:
+            columns:
+              - fixture_sk
+              - player_sk
+              - team_sk
+              - league_code
+              - entity_type
+              - counts_in_season
+              - counts_in_team_season
+              - counts_in_player_season
+              - league_sk
+              - season_sk
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [fixture_sk, player_sk]
+          arguments:
+            combination_of_columns: [fixture_sk, player_sk]
     columns:
       - name: counts_in_season
         description: "{{ doc('counts_in_season') }}"
@@ -188,46 +201,53 @@ models:
           on the bench in league matches.
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: player_sk
         description: "{{ doc('player_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_player')
-              field: player_sk
+              arguments:
+                to: ref('dim_player')
+                field: player_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: entity_type
         description: "{{ doc('entity_type') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["club", "national"]
+              arguments:
+                values: ["club", "national"]
       - name: home_away
         description: "{{ doc('home_away') }}"
-        tests:
+        data_tests:
           - accepted_values:
-              values: ["home", "away"]
+              arguments:
+                values: ["home", "away"]
       - name: league_sk
         description: "{{ doc('league_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_league')
-              field: league_sk
+              arguments:
+                to: ref('dim_league')
+                field: league_sk
       - name: season_sk
         description: "{{ doc('season_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_competition_season')
-              field: season_sk
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
       - name: season_api_year
         description: "{{ doc('season_api_year') }}"
       - name: kickoff_datetime
@@ -302,38 +322,43 @@ models:
         description: "{{ doc('round_order') }}"
       - name: opponent_team_sk
         description: "{{ doc('opponent_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
 
   - name: int_legs__team_from_players
     description: >
       Player-match legs summed to (team, finished match) — unlocks team metrics not in
       fct_fixture_team_stats (tackles, interceptions, blocks, duels, dribbles, key passes).
       players_with_stats carries the sample size. Grain: (fixture_sk, team_sk).
-    tests:
+    data_tests:
       - not_null_columns:
           name: not_null_columns_int_legs__team_from_players
-          columns:
-            - fixture_sk
-            - team_sk
-            - players_with_stats
+          arguments:
+            columns:
+              - fixture_sk
+              - team_sk
+              - players_with_stats
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [fixture_sk, team_sk]
+          arguments:
+            combination_of_columns: [fixture_sk, team_sk]
     columns:
       - name: fixture_sk
         description: "{{ doc('fixture_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('fct_fixture')
-              field: fixture_sk
+              arguments:
+                to: ref('fct_fixture')
+                field: fixture_sk
       - name: team_sk
         description: "{{ doc('team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: players_with_stats
         description: "Count of players with a stat row for this team-match (completeness signal)."
       - name: league_code
@@ -350,10 +375,11 @@ models:
         description: "{{ doc('round_order') }}"
       - name: opponent_team_sk
         description: "{{ doc('opponent_team_sk') }}"
-        tests:
+        data_tests:
           - relationships:
-              to: ref('dim_team')
-              field: team_sk
+              arguments:
+                to: ref('dim_team')
+                field: team_sk
       - name: passes_key
         description: "Key passes by this team's players in the match, summed from the player legs found for it (players_with_stats is the sample)."
       - name: tackles
