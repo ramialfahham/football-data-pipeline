@@ -247,7 +247,7 @@ seeds:
       - name: extra_time_before_shootout_source
         description: "Where the competition's regulations state the value: the organiser's own regulations text where one is published, else the most specific secondary source. Empty where extra_time_before_shootout is."
       - name: played_at_home_grounds
-        description: "For a national-team competition: true where the round's matches are played at a home ground of one of the two teams (home and away, or at the home of a designated team), false where they are played at venues the organiser chose (a host country's, or a centralised venue). Empty for a club competition."
+        description: "True where the round's matches are played at a home ground of one of the two teams (home and away, or at the home of a designated team or of the lower-division club), false where they are played at venues the organiser chose (a host country's, or a centralised venue). Empty where no source has been read for the round."
       - name: played_at_home_grounds_source
         description: "The page that states where the round's matches are played in the seasons the row holds for. Empty where played_at_home_grounds is."
 

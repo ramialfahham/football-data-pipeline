@@ -18,15 +18,38 @@ import_dim_timezone as (
     select * from {{ ref('dim_timezone') }}
 ),
 
--- The venue's zone, else the competition country's, else UTC: every fixture has a zone.
+import_dim_round as (
+    select * from {{ ref('dim_round') }}
+),
+
+import_dim_team as (
+    select * from {{ ref('dim_team') }}
+),
+
+-- The venue's zone; in a round played at the teams' home grounds, else the home team's ground's;
+-- else the competition country's, else UTC: every fixture has a zone.
 fixture_zone as (
     select
         fixtures.fixture_id,
         fixtures.kickoff_datetime,
-        coalesce(import_dim_venue.time_zone, import_dim_country.time_zone, 'UTC') as kickoff_time_zone
+        coalesce(
+            import_dim_venue.time_zone,
+            if(import_dim_round.played_at_home_grounds, home_ground.time_zone, null),
+            import_dim_country.time_zone,
+            'UTC'
+        ) as kickoff_time_zone
     from import_base_apif__fixtures_next as fixtures
     left join import_dim_venue
         on fixtures.venue_id = import_dim_venue.venue_api_id
+    left join import_dim_round
+        on
+            fixtures.league_code = import_dim_round.league_code
+            and fixtures.season = import_dim_round.season_api_year
+            and fixtures.round_name = import_dim_round.round_name
+    left join import_dim_team as home_team
+        on fixtures.home_team_id = home_team.team_api_id
+    left join import_dim_venue as home_ground
+        on home_team.venue_api_id = home_ground.venue_api_id
     left join import_dim_league
         on fixtures.league_code = import_dim_league.league_code
     left join import_dim_country
@@ -71,10 +94,6 @@ fixture_clock as (
     from fixture_offsets
     left join import_dim_timezone
         on fixture_offsets.kickoff_time_zone = import_dim_timezone.time_zone
-),
-
-import_dim_round as (
-    select * from {{ ref('dim_round') }}
 ),
 
 -- A venue_country_corrections row for the fixture wins, then one for its venue name and city

@@ -1,5 +1,6 @@
 {#
-  A fixture's zone is its venue's, else its competition country's, else UTC; its local kick-off is
+  A fixture's zone is its venue's; in a round played at the teams' home grounds, else its home
+  team's ground's; else its competition country's, else UTC; its local kick-off is
   its UTC kick-off on that zone's clock; a fixture with no zone is labelled UTC. Returns the
   fixtures that break any of the three.
 #}
@@ -9,6 +10,9 @@ with fixtures as (
         fixture_sk,
         venue_api_id,
         league_code,
+        season_api_year,
+        round_name,
+        home_team_sk,
         kickoff_datetime,
         kickoff_time_zone,
         kickoff_local,
@@ -19,10 +23,23 @@ with fixtures as (
 expected as (
     select
         fixtures.*,
-        coalesce(venues.time_zone, countries.time_zone) as served_zone
+        coalesce(
+            venues.time_zone,
+            if(rounds.played_at_home_grounds, home_grounds.time_zone, null),
+            countries.time_zone
+        ) as served_zone
     from fixtures
     left join {{ ref('dim_venue') }} as venues
         on fixtures.venue_api_id = venues.venue_api_id
+    left join {{ ref('dim_round') }} as rounds
+        on
+            fixtures.league_code = rounds.league_code
+            and fixtures.season_api_year = rounds.season_api_year
+            and fixtures.round_name = rounds.round_name
+    left join {{ ref('dim_team') }} as home_teams
+        on fixtures.home_team_sk = home_teams.team_sk
+    left join {{ ref('dim_venue') }} as home_grounds
+        on home_teams.venue_api_id = home_grounds.venue_api_id
     left join {{ ref('dim_league') }} as leagues
         on fixtures.league_code = leagues.league_code
     left join {{ ref('dim_country') }} as countries

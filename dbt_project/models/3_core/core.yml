@@ -342,7 +342,7 @@ models:
       - name: extra_time_before_shootout
         description: "True where the round's regulations play 30 minutes of extra time before a penalty shoot-out, false where a level match goes straight to penalties; NULL for a round that is never settled by a shoot-out."
       - name: played_at_home_grounds
-        description: "For a national-team competition, true where the round is played at a home ground of one of the two teams, false where it is played at venues the organiser chose; NULL for a club competition's round."
+        description: "True where the round is played at a home ground of one of the two teams, false where it is played at venues the organiser chose; NULL where the round_names seed holds no sourced value for it."
       - name: counts_in_team_totals
         description: True when the competition counts the phase's matches in its official table, so they count in a team's season totals; every phase of a competition that is not a domestic league counts.
       - name: counts_in_player_totals
@@ -1066,8 +1066,9 @@ models:
         description: "{{ doc('kickoff_datetime') }}"
       - name: kickoff_time_zone
         description: >
-          The IANA zone of the kick-off's clock: the venue's zone, else the zone of the
-          competition's country, else UTC.
+          The IANA zone of the kick-off's clock: the venue's zone; in a round played at the teams'
+          home grounds (dim_round.played_at_home_grounds), else the zone of the home team's ground;
+          else the zone of the competition's country, else UTC.
         data_tests:
           - relationships:
               arguments:
