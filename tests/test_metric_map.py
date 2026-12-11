@@ -216,7 +216,8 @@ def _accepted(table, column):
                 if col["name"] == column:
                     for test in col.get("tests") or col.get("data_tests") or []:
                         if isinstance(test, dict) and "accepted_values" in test:
-                            return test["accepted_values"]["values"]
+                            body = test["accepted_values"]
+                            return (body.get("arguments") or body)["values"]
     return []
 
 
