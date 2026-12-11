@@ -300,7 +300,7 @@ READS = {
     "assert_lineup_fetch_keeps_grid_only_for_same_eleven.sql": 1,
     "assert_lineup_two_people_one_id_not_held.sql": 1,
     "assert_team_id_aliases_merged.sql": 3,
-    "assert_country_name_overrides_still_needed.sql": 4,
+    "assert_country_name_overrides_still_needed.sql": 6,
     "assert_fixture_events_only_from_latest_fetch.sql": 1,
     "assert_goal_added_minute_from_newest_fetch.sql": 1,
     "assert_sheet_and_stats_player_join_on_shirt.sql": 1,

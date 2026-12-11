@@ -1090,7 +1090,7 @@ models:
                   ['TBD', 'NS', '1H', 'HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT',
                    'FT', 'AET', 'PEN', 'PST', 'CANC', 'ABD', 'AWD', 'WO', 'LIVE']
               config:
-                severity: warn
+                severity: error
       - name: status_long
         description: "API-Football long status description."
       - name: status_elapsed
