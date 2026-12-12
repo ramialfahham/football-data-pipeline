@@ -32,6 +32,7 @@ depth on demand.
    shows an invented stat. Design empty states instead of hiding them. For example, "Player stats
    not available for this match" is a COMMON state, so style it well.
 5. **Simple surface, depth on demand**: progressive disclosure, not walls of numbers.
+6. **Calm and scannable**: every element earns its place for the fan. No line, border, box, label, icon, colour or weight change that does not help the fan read the page; when in doubt, leave it out.
 
 ## 3. Reference sites
 
