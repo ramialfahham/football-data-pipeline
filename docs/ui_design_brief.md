@@ -58,7 +58,7 @@ thing.
 | Color semantics | Win, draw and loss (W/D/L) use one consistent encoding: color plus letter, never color alone. Each metric has a good direction, which the data carries in `direction`. The design expresses better and worse consistently. |
 | Accessibility | WCAG AA (Web Content Accessibility Guidelines, level AA): contrast in both themes, touch targets, reduced motion. |
 | Performance | The site is static and fast: no heavy JavaScript, and charts are lightweight islands. Design for instant first paint, within a Core Web Vitals budget. |
-| Images | Team crests come from the provider's content delivery network (CDN) as small PNGs of variable quality. The design needs a graceful fallback: a monogram or initials. |
+| Images | Team crests come from the provider's content delivery network (CDN) as small PNGs of variable quality. When a crest is missing, its place stays empty. |
 | Labels | Labels and wording are i18n (internationalisation) keys. Design with realistic strings from the longest language. |
 | Row links | A row that leads somewhere is ONE link: the whole row. Hover tints its background, a press sinks it, and the focus ring sits inside the row. An underline marks a word inside running text, such as a breadcrumb or a sentence. A name inside a row never has an underline. One shared rule in `system.css` carries this for every row link on the site. |
 | Nothing renders empty | A block that does not apply to a page is absent. A block that applies but that the data cannot fill keeps its heading. It says in one line what is not recorded, in the same words on every page. A single missing value inside a rendered row shows "–". |
@@ -135,7 +135,7 @@ no heat maps, no pass networks and no win probability.
 - **Streaks**: the current unbeaten, win, winless, clean-sheet and scoring runs.
 - **Fixtures**: a list of the next and recent matches.
 - **Squad**: per player, for the competition-season: appearances (matches played), minutes per
-  appearance, goals, assists. Players group by position (GK, DEF, MID, FWD), with monogram avatars
+  appearance, goals, assists. Players group by position (GK, DEF, MID, FWD), with the shirt number
   and no photos. The data is `mart_player_career` joined onto the roster. The list holds the members
   with at least one appearance, under an "N of M shown" caption.
 - **Signature-moment candidates**: the deserved-vs-actual visual, and the YoY trend comparison.
