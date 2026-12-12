@@ -1,0 +1,1 @@
+select season_api_year, count(*) teams, min(played) minp, max(played) maxp, count(distinct standing_rank) ranks from `football-data-pipeline-gcp.marts.mart_standings` where league_code='BL1' group by 1 order by 1

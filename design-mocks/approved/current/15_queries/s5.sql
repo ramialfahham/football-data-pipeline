@@ -1,0 +1,1 @@
+select season_api_year, count(*) n, countif(is_played) played, count(distinct round_order) rounds, min(round_order) r0, max(round_order) r1, countif(round_order is null) null_round from `football-data-pipeline-gcp.marts.mart_competition_fixtures` where league_code='BL1' group by 1 order by 1
