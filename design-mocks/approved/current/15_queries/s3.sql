@@ -1,0 +1,1 @@
+select season_api_year, count(*) teams, min(played) minp, max(played) maxp, count(distinct latest_rank) ranks, countif(latest_rank is null) null_rank, sum(points) pts from `football-data-pipeline-gcp.marts.mart_team_season` where league_code='BL1' group by 1 order by 1

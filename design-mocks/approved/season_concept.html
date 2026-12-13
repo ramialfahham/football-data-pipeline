@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Saisonkonzept: ein Element für alle Seiten (Entwurf)</title>
+<style>
+:root{--ink:#14181f;--muted:#5b6472;--line:#dde1e7;--bg:#f6f7f9;--surface:#fff;--accent:#0b6e4f;--warn:#a23b00;--chip:#eef1f4}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:24px;line-height:1.25;margin:0 0 4px}
+h2{font-size:19px;margin:36px 0 10px;padding-top:12px;border-top:2px solid var(--ink)}
+h3{font-size:16px;margin:22px 0 8px}
+p{margin:0 0 10px}
+.sub{color:var(--muted);margin-bottom:16px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:12px 0}
+.box.key{border-left:4px solid var(--accent)}
+.box.warn{border-left:4px solid var(--warn)}
+ul,ol{margin:0 0 10px;padding-left:20px}
+li{margin:3px 0}
+code{font:13px/1.4 ui-monospace,Consolas,monospace;background:var(--chip);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+a{color:var(--accent)}
+.tbl{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:8px 0 14px;font-size:14px}
+.tbl th,.tbl td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+.tbl th{background:var(--chip);font-weight:600}
+.tbl tr:last-child td{border-bottom:0}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--chip);white-space:nowrap}
+.tag.now{background:#e6f0ff;color:#1f4fa3}
+.tag.season{background:#e4f4ec;color:#0b6e4f}
+.tag.fixed{background:#f4ede4;color:#7a4a12}
+.tag.bad{background:#fde8e1;color:var(--warn)}
+.demo{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0}
+.demo .crumb{font-size:12px;color:var(--muted);margin-bottom:6px}
+.demo .head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.demo .name{font-size:22px;font-weight:700}
+.demo .meta{font-size:13px;color:var(--muted);width:100%}
+.sw{position:relative}
+.sw summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font-weight:600;font-size:14px}
+.sw summary::-webkit-details-marker{display:none}
+.sw summary::after{content:"▾";font-size:12px}
+.sw ul{margin:4px 0 0;padding:6px 0;list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.12);min-width:130px;max-height:220px;overflow-y:auto}
+.sw li{margin:0}
+.sw li a{display:flex;align-items:center;min-height:40px;padding:0 12px;text-decoration:none;color:var(--ink)}
+.sw li a[aria-current]{font-weight:700;color:var(--accent)}
+.label{display:inline-flex;align-items:center;min-height:36px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--chip);font-weight:600;font-size:14px}
+.demo .tabs{display:flex;gap:16px;margin-top:8px;font-size:14px;border-bottom:1px solid var(--line)}
+.demo .tabs span{padding:6px 0}
+.demo .tabs .on{border-bottom:2px solid var(--ink);font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.q{counter-increment:q;position:relative;padding-left:40px}
+.q::before{content:counter(q);position:absolute;left:12px;top:13px;width:20px;height:20px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.qs{counter-reset:q}
+.small{font-size:13px;color:var(--muted)}
+@media (max-width:640px){
+  h1{font-size:21px}
+  .grid2{grid-template-columns:1fr}
+  .tbl,.tbl tbody,.tbl tr,.tbl td{display:block;width:100%}
+  .tbl thead{display:none}
+  .tbl tr{border-bottom:1px solid var(--line);padding:6px 0}
+  .tbl tr:last-child{border-bottom:0}
+  .tbl td{border:0;padding:3px 12px}
+  .tbl td::before{content:attr(data-label);display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
+  .tbl td:first-child{font-weight:600}
+}
+</style>
+</head>
+<body>
+<main>
+
+<h1>Saisons: ein Konzept für alle Seiten</h1>
+<p class="sub">Entwurf zur Entscheidung. Nichts davon ist angewendet: keine Änderung an Issues, Doku, Mocks oder <code>site_v2/</code>. Gemessen am 12.12.2026.</p>
+
+<div class="box key">
+<strong>Kurzfassung</strong>
+<ul>
+<li><strong>Ein Element:</strong> die <em>Saisonwahl</em> („2026/27 ▾“), wie in #287 freigegeben, immer direkt hinter dem Namen im Seitenkopf. Sie steht auf jeder Seite, deren Inhalt zu <em>einer</em> Saison gehört, und nirgends sonst. Ihre Einträge sind gewöhnliche Links.</li>
+<li><strong>Eine Adressregel:</strong> Die Adresse ohne Saison zeigt immer die laufende Saison. Jede andere Saison hängt ihr Kürzel direkt hinter den Namen: <code>/en/bundesliga/2024-25/</code>, <code>/en/teams/bayern-munchen/2025-26/</code>.</li>
+<li><strong>Ältere Saison = derselbe Seitentyp:</strong> gleiche Anordnung, gleiche Blöcke. Blöcke, die nur „jetzt“ Sinn haben (nächstes Spiel, Vorschau, Form), fallen weg oder werden durch ihr abgeschlossenes Gegenstück ersetzt.</li>
+<li><strong>Jetzt-Seiten</strong> (Start, Spiele, Spielseite, Hubs) haben keine Saisonwahl. Die Spielseite nennt ihre Saison in der Brotkrume.</li>
+<li><strong>Go-live:</strong> Das Element steht überall an seinem Platz. Bei nur einer Saison ist es ein Etikett ohne Pfeil. Geschichte nachzurüsten heißt dann nur, dass die Saisonliste in den Daten wächst. Keine Seite wird umgebaut.</li>
+</ul>
+</div>
+
+<!-- ============ 1 ============ -->
+<h2>1 · Inventar: Seitentypen und Saison heute</h2>
+<p><span class="tag now">jetzt</span> zeigt immer den aktuellen Stand · <span class="tag season">Saison</span> gehört zu einer Saison und rollt mit der laufenden Saison mit · <span class="tag fixed">fest</span> gehört für immer zu einer Saison</p>
+<table class="tbl">
+<thead><tr><th>Seitentyp (Mock)</th><th>Gehört zu</th><th>Heute in Mocks und Freigaben</th><th>Befund</th></tr></thead>
+<tbody>
+<tr><td>Startseite</td><td><span class="tag now">jetzt</span></td><td>Keine Saisonwahl. „Top teams: Season to date“, ligaübergreifend</td><td>passt</td></tr>
+<tr><td>Wettbewerbe</td><td><span class="tag now">jetzt</span></td><td>Keine Saison</td><td>passt</td></tr>
+<tr><td>Wettbewerbsseite, 3 Tabs</td><td><span class="tag season">Wettbewerbs-Saison</span></td><td>Kopf: Text „Season 2026/27“. Am Ende der Übersicht die Zeile „Past seasons“ mit 9 Jahres-Links (Klickversion der Wettbewerbsseite, Inhalt freigegeben 11.12., #360). #287: Saisonwahl im Kopf (freigegeben 10.11.)</td><td><span class="tag bad">zwei Formen</span> Fußzeile und Kopf-Dropdown</td></tr>
+<tr><td>Spieltage-Tab / Rundenseite</td><td><span class="tag fixed">fest</span> eine Runde einer Saison</td><td>Kopf „Season 2026/27“. Adresse <code>/en/bundesliga/matches/matchday-13/</code>, ohne Saison (vorläufig, #360)</td><td><span class="tag bad">Adresse</span> „matchday-13“ meint jede Saison eine andere Runde</td></tr>
+<tr><td>Saisonarchiv</td><td><span class="tag fixed">Wettbewerbs-Saison</span></td><td>Eigener Seitentyp unter <code>/en/bundesliga/2024-25/</code>: Abschlusstabelle, dann alle Runden als Links. Kopf „Season 2024/25“, keine Saisonwahl</td><td><span class="tag bad">Sonderweg</span> eigener Typ statt Wettbewerbsseite einer älteren Saison</td></tr>
+<tr><td>Statistik, Bestenliste</td><td><span class="tag season">Wettbewerbs-Saison</span></td><td>Saison-Dropdown neben dem Wettbewerbs-Dropdown (#139, #287). Adresse <code>/en/stats/premier-league/2025-26/goals/</code></td><td>passt. #355 verlangt: Auswahl als gewöhnliche Links</td></tr>
+<tr><td>Spiele, Tagesseiten</td><td><span class="tag now">jetzt</span> nach Datum</td><td>Keine Saison</td><td>passt</td></tr>
+<tr><td>Spielseite (05–07)</td><td><span class="tag fixed">fest</span> durch das Datum</td><td>Keine Saisonwahl. Adresse enthält das Datum. Vergleich „This season“ mit früheren Duellen</td><td>passt. Saison fehlt in der Brotkrume</td></tr>
+<tr><td>Mannschaften, Spieler, Nationen (08, 11)</td><td><span class="tag now">jetzt</span></td><td>Keine Saison</td><td>passt</td></tr>
+<tr><td>Teamseite, Verein</td><td><span class="tag season">Team-Saison</span> alle Wettbewerbe</td><td>Kopf „Season 2026/27“. Block „Compared with last season“. #287: Etikett, bis ältere Saisons da sind, dann dieselbe Saisonwahl</td><td>passt zu #287</td></tr>
+<tr><td>Teamseite, Nationalteam</td><td><span class="tag season">Team-Saison</span> = Wettbewerbsfenster</td><td>„current competitions: UEFA Nations League 2026/27“. Fenster nach #342</td><td>Saison = Fenster (#342)</td></tr>
+<tr><td>Spielerseite</td><td><span class="tag season">Spieler-Saison</span> Verein und Nationalteam</td><td>Kopf „Season 2026/27“. Block „Compared with last season“. #287 wie Teamseite</td><td>passt zu #287</td></tr>
+</tbody>
+</table>
+<p class="small">Der Kern des Problems: Drei Seitentypen mit derselben Frage („welche Saison?“) haben drei Antworten. Die Wettbewerbsseite hat eine Fußzeile, die Statistik ein Dropdown, das Archiv einen eigenen Seitentyp. Dazu kommt eine Rundenadresse, die jede Saison etwas anderes meint.</p>
+
+<!-- ============ 2 ============ -->
+<h2>2 · Das Konzept</h2>
+
+<h3>2.1 Ein Element: die Saisonwahl</h3>
+<div class="grid2">
+<div class="demo">
+<div class="crumb">Wettbewerbe › Bundesliga</div>
+<div class="head"><span class="name">Bundesliga</span>
+<details class="sw" open><summary>2026/27</summary>
+<ul>
+<li><a href="#" aria-current="page">2026/27</a></li>
+<li><a href="#">2025/26</a></li>
+<li><a href="#">2024/25</a></li>
+<li><a href="#">2023/24</a></li>
+<li><a href="#">2022/23</a></li>
+<li><a href="#">2021/22</a></li>
+<li><a href="#">2020/21</a></li>
+<li><a href="#">2019/20</a></li>
+<li><a href="#">2018/19</a></li>
+<li><a href="#">2017/18</a></li>
+</ul></details>
+<span class="meta">Deutschland · Spieltag 13</span></div>
+<div class="tabs"><span class="on">Übersicht</span><span>Spieltage</span><span>Ranglisten</span></div>
+</div>
+<div class="demo">
+<div class="crumb">Mannschaften › Bayern München</div>
+<div class="head"><span class="name">Bayern München</span><span class="label">2026/27</span>
+<span class="meta">Go-live: nur eine Saison, also ein Etikett. Gleicher Platz, gleiche Form, ohne Pfeil.</span></div>
+</div>
+</div>
+<ul>
+<li><strong>Form:</strong> der kompakte Schalter aus #287, so breit wie sein Text („2026/27“, ein Turnier „2026“). Die endgültige Optik legt die Designsprache fest (#290, Schritt 8c).</li>
+<li><strong>Inhalt:</strong> eine Liste gewöhnlicher Links, neueste zuerst, die gezeigte Saison markiert. Damit gilt die #355-Regel „jede Seite über gewöhnliche Links erreichbar“ ohne zweite Linkzeile.</li>
+<li><strong>Verhalten:</strong> Eine andere Saison öffnet denselben Seitentyp und denselben Tab in dieser Saison, also Ranglisten 2026/27 → Ranglisten 2024/25. Gibt es den Tab dort nicht, öffnet die Übersicht dieser Saison.</li>
+<li><strong>Eine Saison in den Daten:</strong> dasselbe Element als Etikett, ohne Pfeil und ohne Liste.</li>
+</ul>
+
+<h3>2.2 Ein Platz je Seitentyp: direkt hinter dem Namen</h3>
+<table class="tbl">
+<thead><tr><th>Seitentyp</th><th>Platz der Saisonwahl</th><th>Saisonliste</th></tr></thead>
+<tbody>
+<tr><td>Wettbewerbsseite, alle Tabs</td><td>Kopf, hinter „Bundesliga“, über den Tabs</td><td>Saisons des Wettbewerbs</td></tr>
+<tr><td>Rundenseite</td><td>Kopf wie die Wettbewerbsseite (sie gehört zum Spieltage-Tab)</td><td>wie oben; die Runde wechselt mit „vorige / nächste“</td></tr>
+<tr><td>Statistik, Bestenliste</td><td>Filterleiste, hinter dem Wettbewerbs-Dropdown (dort benennt der Wettbewerb die Seite)</td><td>Saisons des gewählten Wettbewerbs</td></tr>
+<tr><td>Teamseite</td><td>Kopf, hinter dem Teamnamen</td><td>Saisons des Teams. Nationalteam: seine Fenster (#342)</td></tr>
+<tr><td>Spielerseite</td><td>Kopf, hinter dem Spielernamen</td><td>Saisons des Spielers (Verein; das Nationalteam-Fenster derselben Saison im Tab)</td></tr>
+<tr><td>Start, Wettbewerbe, Spiele, Tage, Hubs, Nationen</td><td>keiner</td><td>–</td></tr>
+<tr><td>Spielseite</td><td>keiner. Die Brotkrume nennt sie: Bundesliga › 2026/27 › Spieltag 13</td><td>–</td></tr>
+</tbody>
+</table>
+<p>Das ersetzt die Fußzeile „Past seasons“ auf der Wettbewerbsseite. Ihre Links stehen in der Liste der Saisonwahl.</p>
+
+<h3>2.3 Eine Adressregel</h3>
+<div class="box key">
+<p><strong>Die Adresse ohne Saison zeigt immer die laufende Saison</strong> (zwischen zwei Saisons die gerade beendete, wie in #355). <strong>Jede andere Saison steht als Kürzel direkt hinter dem Namen</strong>, danach folgen die Wörter wie gehabt. Eine Seite, die <em>für immer</em> zu einer Saison gehört, trägt das Kürzel immer, auch in der laufenden Saison.</p>
+</div>
+<table class="tbl">
+<thead><tr><th>Seite</th><th>Laufende Saison</th><th>Ältere Saison</th></tr></thead>
+<tbody>
+<tr><td>Wettbewerb, Übersicht</td><td><code>/en/bundesliga/</code></td><td><code>/en/bundesliga/2024-25/</code> (die reservierte Archivadresse)</td></tr>
+<tr><td>Wettbewerb, Spieltage / Ranglisten</td><td><code>/en/bundesliga/matches/</code> · <code>/stats/</code></td><td><code>/en/bundesliga/2024-25/matches/</code> · <code>/2024-25/stats/</code></td></tr>
+<tr><td>Rundenseite <span class="tag fixed">fest</span></td><td><code>/en/bundesliga/2026-27/matches/matchday-13/</code></td><td><code>/en/bundesliga/2024-25/matches/matchday-13/</code></td></tr>
+<tr><td>Statistik, Bestenliste</td><td><code>/en/stats/premier-league/goals/</code></td><td><code>/en/stats/premier-league/2025-26/goals/</code> (wie #139)</td></tr>
+<tr><td>Teamseite</td><td><code>/en/teams/bayern-munchen/</code></td><td><code>/en/teams/bayern-munchen/2025-26/</code></td></tr>
+<tr><td>Spielerseite</td><td><code>/en/players/harry-kane/</code></td><td><code>/en/players/harry-kane/2025-26/</code></td></tr>
+<tr><td>Spielseite <span class="tag fixed">fest</span></td><td colspan="2"><code>/en/bundesliga/matches/2026-12-13-…-vs-…/</code>. Das Datum macht sie eindeutig, die Adresse bleibt unverändert.</td></tr>
+</tbody>
+</table>
+<ul class="small">
+<li>Saisonkürzel wie in <code>site_architecture.md</code>: <code>2025-26</code> (Saison über zwei Jahre) oder <code>2026</code> (Kalenderjahr, Turnier). Kein Adresswort darf so aussehen.</li>
+<li>Die Kürzel-Adresse der laufenden Saison (<code>/en/bundesliga/2026-27/</code>) wird weder gebaut noch umgeleitet. Sie entsteht, sobald die ohne-Kürzel-Adresse eine neuere Saison zeigt. Bis dahin verlinkt die Brotkrume die laufende Saison auf <code>/en/bundesliga/</code>. So ändert sich keine veröffentlichte Adresse, und es gibt keine Weiterleitung (#355).</li>
+<li>Die Rundenseite trägt das Kürzel immer. Sonst würde <code>/matches/matchday-13/</code> jede Saison eine andere Runde meinen, und eine veröffentlichte Adresse würde ihre Bedeutung wechseln (#355). Die vorläufige Adresse in #360 ändert sich dadurch.</li>
+</ul>
+
+<h3>2.4 Was eine ältere Saison zeigt</h3>
+<p>Gleicher Seitentyp, gleiche Reihenfolge. Jeder Block ist entweder <strong>Saison-Block</strong> (erscheint in jeder Saison) oder <strong>Jetzt-Block</strong> (nur in der laufenden Saison). Ein Jetzt-Block mit abgeschlossenem Gegenstück wird ersetzt, sonst fällt er weg.</p>
+<table class="tbl">
+<thead><tr><th>Seitentyp</th><th>Ältere Saison zeigt</th><th>Fällt weg / wird ersetzt</th></tr></thead>
+<tbody>
+<tr><td>Wettbewerb, Übersicht</td><td>Abschlusstabelle, Saison in Zahlen, alle Runden als Links (der Inhalt des Saisonarchiv-Mocks)</td><td>nächste Runde → alle Runden; „Spiel, das zählt“ fällt weg</td></tr>
+<tr><td>Wettbewerb, Spieltage</td><td>Rundenwahl, führt zu den Rundenseiten dieser Saison</td><td>–</td></tr>
+<tr><td>Wettbewerb, Ranglisten / Statistik</td><td>Endstand jeder Bestenliste</td><td>–</td></tr>
+<tr><td>Rundenseite</td><td>Ergebnisse der Runde, vorige / nächste Runde</td><td>Vorschau (vor der Runde) gibt es nur in der laufenden Saison</td></tr>
+<tr><td>Teamseite</td><td>Saisonbilanz über alle Wettbewerbe, Platzierung je Wettbewerb, Spiele mit Ergebnis, Kader und Spielerwerte dieser Saison, Vergleich mit der Vorsaison</td><td>nächstes Spiel, Form „letzte 5“ fallen weg</td></tr>
+<tr><td>Spielerseite</td><td>Verein(e) der Saison, Einsätze und Kennzahlen, Vergleich mit Mitspielern und Positionskollegen dieser Saison, Spiele</td><td>nächste Spiele fallen weg</td></tr>
+<tr><td>Spielseite</td><td>unverändert: sie ist schon fest</td><td>–</td></tr>
+</tbody>
+</table>
+<p>Damit ist das Saisonarchiv <strong>kein eigener Seitentyp mehr</strong>. Es ist die Übersicht der Wettbewerbsseite in einer älteren Saison, mit genau dem freigegebenen Inhalt und unter der reservierten Adresse.</p>
+
+<h3>2.5 Jetzt-Seiten</h3>
+<p>Start, Wettbewerbe, Spiele und Tagesseiten, Mannschaften, Spieler und Nationen haben keine Saisonwahl und keine Saison in der Adresse. Sie führen immer in die laufende Saison. Der Weg in die Geschichte führt über die Seite, der die Saison gehört (Wettbewerb, Team, Spieler), und von dort über die Saisonwahl. So bleibt das nächste Spiel der Einstieg, und die Geschichte ist einen Klick entfernt, ohne Platz zu kosten.</p>
+
+<!-- ============ 3 ============ -->
+<h2>3 · Go-live und später</h2>
+<table class="tbl">
+<thead><tr><th>Seitentyp</th><th>Go-live</th><th>Später: nur Daten</th></tr></thead>
+<tbody>
+<tr><td>Wettbewerbsseite, Runden, Statistik</td><td>Saisonwahl im Kopf bzw. in der Filterleiste. Als Etikett, solange nur die laufende Saison gebaut wird. Ob ältere Wettbewerbs-Saisons zum Go-live gebaut werden, entscheidet die offene Box in #355. Das Lager hält 254 Wettbewerbs-Saisons</td><td>Saisonliste wächst → das Etikett wird zum Schalter, die Kürzel-Seiten entstehen</td></tr>
+<tr><td>Team- und Spielerseite</td><td>Etikett „2026/27“ hinter dem Namen (wie #287)</td><td>wie oben</td></tr>
+<tr><td>Jetzt-Seiten, Spielseite</td><td>wie heute, Spielseite mit Saison in der Brotkrume</td><td>nichts</td></tr>
+</tbody>
+</table>
+
+<div class="box key">
+<strong>Bauregel: Geschichte ist eine Datenänderung</strong>
+<ol>
+<li>Jede saisongebundene Seite wird aus <em>(Objekt, Saison)</em> gebaut. „Laufend“ ist nur ein Merkmal in den Daten und steht nie im Seitencode.</li>
+<li>Jede saisongebundene Seite bekommt ihre Saisonliste mit den Daten: Etikett, Adresse, laufend ja/nein. Die Saisonwahl zeigt diese Liste. Bei einem Eintrag ist sie ein Etikett.</li>
+<li>Jeder Block eines Seitentyps ist im Design als Saison- oder Jetzt-Block festgelegt, Jetzt-Blöcke mit ihrem Gegenstück (2.4). Eine ältere Saison braucht dadurch kein neues Layout.</li>
+<li>Die Adressen mit Saisonkürzel sind ab Go-live reserviert (2.3). Rundenseiten tragen das Kürzel von Anfang an.</li>
+<li>Welche Saisons gebaut und indexiert werden, entscheiden der Export und die Regeln aus #355. Eine Saison nachzurüsten heißt: ingestieren, falls sie fehlt, und in die Liste aufnehmen. Keine Vorlage ändert sich.</li>
+</ol>
+</div>
+
+<!-- ============ 4 ============ -->
+<h2>4 · Varianten, Belege, Empfehlung</h2>
+
+<h3>Vergleichsseiten: was gemessen wurde</h3>
+<table class="tbl">
+<thead><tr><th>Seite</th><th>Wettbewerb</th><th>Team / Spieler</th><th>Start, Spiel</th><th>Adresse ältere Saison</th></tr></thead>
+<tbody>
+<tr><td>kicker</td><td>Saison-Dropdown im Seitenkopf auf Tabelle und Torjäger. Seine Einträge sind Adressen. Die Liga-Startseite hat keins</td><td>dasselbe Dropdown auf Kader und Spielerprofil. Beim Spieler mischt es Vereinssaisons und WM 2026</td><td>–</td><td>Pfad: <code>/bundesliga/tabelle/2023-24</code>. Die laufende Saison ohne Kürzel (kanonisch <code>/bundesliga/tabelle</code>)</td></tr>
+<tr><td>FotMob</td><td>„Select season“ im Liga-Kopf über den Tabs (2026/27 bis 2010/11), auch auf Statistik</td><td>keine Wahl. Saisonkarte verlinkt die Liga mit <code>?season=</code></td><td>keine</td><td>Parameter <code>?season=2023-2024</code>, über alle Liga-Tabs mitgeführt</td></tr>
+<tr><td>Sofascore</td><td>Saisonwahl im Turnier-Kopf („26/27“)</td><td>Team: keine Wahl, Titel als Text. Spieler: nicht gemessen</td><td>keine</td><td>nicht geprüft</td></tr>
+<tr><td>ESPN</td><td>Saisonliste auf Tabelle und Statistik (2026-27 bis 2002-03)</td><td>keine Wahl. Überschriften nennen „2026-27“, Wettbewerb als Tab</td><td>keine (Datum, Spiel-ID)</td><td>Pfad: <code>/season/2023</code>, beim Sortieren mitgeführt; volle Tabelle 2023-24</td></tr>
+</tbody>
+</table>
+<p class="small">Alle vier: keine Saisonwahl auf Start-, Ergebnis- und Spielseiten, die Saisonwahl im Kopf des Wettbewerbs. Bei kicker, FotMob und ESPN hat die laufende Saison eine Adresse ohne Saison. Nicht gemessen: Transfermarkt und BBC Sport (automatischer Abruf verweigert).</p>
+
+<div class="grid2">
+<div class="box">
+<h3 style="margin-top:0">A · Saisonwahl überall, wo der Inhalt einer Saison gehört</h3>
+<p>Wettbewerb, Runde, Statistik, Team und Spieler: dasselbe Element am selben Platz, ältere Saisons als eigene Seiten (Abschnitt 2).</p>
+<p class="small">Beleg: kicker, mit einem Kopf-Dropdown auf Liga-Tabelle, Torjägern, Kader und Spielerprofil und der Saison im Pfad.</p>
+<p class="small">Kosten: mehr Seiten (Team × Saison, Spieler × Saison). Ihre Indexierung regelt #355; die Seitenzahl ist kein Argument (north_star).</p>
+</div>
+<div class="box">
+<h3 style="margin-top:0">B · Saisonwahl nur am Wettbewerb</h3>
+<p>Wettbewerb, Runde und Statistik bekommen die Saisonwahl. Team- und Spielerseite bleiben Jetzt-Seiten. Ihre Geschichte steht als Saisonzeilen da, die in die Wettbewerbs-Saison verlinken.</p>
+<p class="small">Beleg: FotMob, Sofascore, ESPN, mit Liga-Kopf-Wahl, ohne Wahl bei Team und Spieler.</p>
+<p class="small">Kosten: weicht von #287 ab (Team und Spieler sollten die Saisonwahl bekommen). Keine Spieler- oder Team-Saison als Seite, also auch kein Saisonvergleich als Seite.</p>
+</div>
+</div>
+
+<div class="box key">
+<strong>Empfehlung: A.</strong> A ist die einzige Variante ohne Ausnahmeklasse: Jede Seite, die einer Saison gehört, behandelt sie gleich. Sie setzt #287 fort, wie es freigegeben ist, und trägt das Ziel aus north_star „Deeper stats than anyone: more history“ samt der geplanten Saisonvergleiche und Karriereverläufe. Der Fokus auf das nächste Spiel bleibt: Jede Adresse ohne Kürzel öffnet die laufende Saison, und die Saisonwahl ist ein kleiner Schalter, kein Block.
+</div>
+
+<h3>Offene Entscheidungen (ja/nein)</h3>
+<div class="qs">
+<div class="box q"><strong>Die Fußzeile „Past seasons“ entfällt.</strong> Ihre Links stehen in der Saisonwahl im Kopf, und das Saisonarchiv ist die Übersicht der Wettbewerbsseite in einer älteren Saison, unter <code>/en/bundesliga/2024-25/</code>. Ja?</div>
+<div class="box q"><strong>Variante A:</strong> Team- und Spielerseite bekommen ältere Saisons als eigene Seiten (<code>/en/teams/bayern-munchen/2025-26/</code>), mit derselben Saisonwahl hinter dem Namen. Ja?</div>
+<div class="box q"><strong>Rundenseiten tragen ihre Saison immer in der Adresse</strong>, auch in der laufenden Saison: <code>/en/bundesliga/2026-27/matches/matchday-13/</code> statt <code>/en/bundesliga/matches/matchday-13/</code>. Ja?</div>
+</div>
+
+<h3>Quellen</h3>
+<ul class="small">
+<li>kicker: <a href="https://www.kicker.de/bundesliga/tabelle">bundesliga/tabelle</a> · <a href="https://www.kicker.de/bundesliga/tabelle/2023-24">bundesliga/tabelle/2023-24</a> · <a href="https://www.kicker.de/bundesliga/torjaeger/2023-24">bundesliga/torjaeger/2023-24</a> · <a href="https://www.kicker.de/fc-bayern-muenchen/kader/bundesliga/2023-24">fc-bayern-muenchen/kader/bundesliga/2023-24</a> · <a href="https://www.kicker.de/harry-kane/spieler/bundesliga/2023-24/fc-bayern-muenchen">harry-kane/spieler/bundesliga/2023-24</a> · <a href="https://www.kicker.de/bundesliga/startseite">bundesliga/startseite</a></li>
+<li>FotMob: <a href="https://www.fotmob.com/leagues/54/overview/bundesliga">leagues/54/overview</a> · <a href="https://www.fotmob.com/leagues/54/table/bundesliga?season=2023-2024">leagues/54/table?season=2023-2024</a> · <a href="https://www.fotmob.com/leagues/54/stats/bundesliga">leagues/54/stats</a> · <a href="https://www.fotmob.com/teams/9823/overview/bayern-munchen">teams/9823</a> · <a href="https://www.fotmob.com/players/194165/harry-kane">players/194165</a> · <a href="https://www.fotmob.com/">Start</a></li>
+<li>Sofascore: <a href="https://www.sofascore.com/tournament/football/germany/bundesliga/35">tournament/bundesliga/35</a> · <a href="https://www.sofascore.com/football/team/fc-bayern-munchen/2672">team/fc-bayern-munchen/2672</a></li>
+<li>ESPN: <a href="https://www.espn.com/soccer/standings/_/league/eng.1">standings/eng.1</a> · <a href="https://www.espn.com/soccer/standings/_/league/eng.1/season/2023">standings/eng.1/season/2023</a> · <a href="https://www.espn.com/soccer/team/_/id/359/arsenal">team/359</a> · <a href="https://www.espn.com/soccer/player/_/id/280555/bukayo-saka">player/280555</a> · <a href="https://www.espn.com/soccer/stats/_/league/ENG.1">stats/ENG.1</a> · <a href="https://www.espn.com/soccer/scoreboard">scoreboard</a></li>
+<li>Intern: #287 Saisonwahl · #355 welche Seiten eine Seite sind · #360 Runden und Saisonarchiv · #139 Statistik · #342 Fenster der Nationalteams · <code>docs/site_architecture.md</code> Adressen · <code>docs/north_star.md</code></li>
+</ul>
+
+</main>
+<script>
+document.querySelectorAll('.tbl').forEach(function(t){
+  var h=[].map.call(t.querySelectorAll('thead th'),function(th){return th.textContent});
+  t.querySelectorAll('tbody tr').forEach(function(tr){
+    [].forEach.call(tr.children,function(td,i){td.setAttribute('data-label',h[i]||'')});
+  });
+});
+</script>
+</body>
+</html>
