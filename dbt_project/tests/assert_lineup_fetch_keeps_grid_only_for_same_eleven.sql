@@ -63,14 +63,32 @@ lender as (
         and row_number() over (partition by f.league_code, f.fixture_id, f.team_id order by f.raw_ingested_at desc) = 1
 ),
 
-lent_places as (
+lender_places as (
     select
         lender.league_code,
         lender.fixture_id,
         lender.team_id,
-        safe_cast(json_value(el, '$.player.number') as int64) as shirt_number,
-        json_value(el, '$.player.grid') as grid_position
+        coalesce(safe_cast(json_value(el, '$.player.id') as int64), 0) as provider_player_id,
+        if(count(*) = 1, max(json_value(el, '$.player.grid')), null) as grid_position
     from lender, unnest(json_query_array(lender.start_xi_json)) as el
+    group by lender.league_code, lender.fixture_id, lender.team_id, provider_player_id
+),
+
+lent_places as (
+    select
+        n.league_code,
+        n.fixture_id,
+        n.team_id,
+        safe_cast(json_value(el, '$.player.number') as int64) as shirt_number,
+        p.grid_position
+    from newest as n
+    cross join unnest(json_query_array(n.start_xi_json)) as el
+    inner join lender_places as p
+        on
+            n.league_code = p.league_code
+            and n.fixture_id = p.fixture_id
+            and n.team_id = p.team_id
+            and coalesce(safe_cast(json_value(el, '$.player.id') as int64), 0) = p.provider_player_id
 ),
 
 base_rows as (
