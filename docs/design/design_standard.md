@@ -78,7 +78,8 @@ The one form of each recurring element.
   hyphenated name never breaks at its hyphen. Below 470 px, match rows and the standings use the
   team's short name.
 - **Match row.** A played match shows the winner bold; a tag sits beside the teams; a status
-  replaces the kick-off time.
+  replaces the kick-off time. From 700 px a match row is one line: the home side, the away side
+  from the row's middle, the kick-off or the score at the right edge. Below 700 px the sides stack.
 - **Player row.** In a list of players from several clubs the club crest sits before the name, the
   club under it. In a squad or line-up the shirt number replaces the crest. A list of one club's
   players shows the name only.
