@@ -1,5 +1,8 @@
 with events as (
-    select * from {{ ref('base_apif__fixture_events') }}
+    select
+        *,
+        is_goal and is_provider_goal and coalesce(player_id, 0) = 0 and player_name is null as names_no_scorer
+    from {{ ref('base_apif__fixture_events') }}
 ),
 
 participants as (
@@ -93,11 +96,15 @@ select
     events.is_goal,
     events.is_missed_penalty,
     events.has_full_events,
-    if(coalesce(checked.scorer_needs_research, false), null, events.player_id) as player_id,
-    if(coalesce(checked.scorer_needs_research, false), null, events.player_name) as player_name,
+    if(
+        coalesce(checked.scorer_needs_research, false) or events.names_no_scorer, null, events.player_id
+    ) as player_id,
+    if(
+        coalesce(checked.scorer_needs_research, false) or events.names_no_scorer, null, events.player_name
+    ) as player_name,
     if(coalesce(checked.assist_needs_research, false), null, events.assist_player_id) as assist_player_id,
     if(coalesce(checked.assist_needs_research, false), null, events.assist_player_name) as assist_player_name,
-    coalesce(checked.scorer_needs_research, false) as scorer_needs_research,
+    coalesce(checked.scorer_needs_research, false) or events.names_no_scorer as scorer_needs_research,
     coalesce(checked.assist_needs_research, false) as assist_needs_research,
     {{ team_not_in_fixture('events.team_id', 'participants.home_team_id', 'participants.away_team_id') }}
         as team_needs_research,

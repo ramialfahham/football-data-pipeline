@@ -395,7 +395,8 @@ mart_competition_research_list until a fixture_lineup_corrections row names his 
 
 {% docs scorer_needs_research %}
 True on a provider goal whose scorer was not on the pitch at its minute on a confirmed or
-researched line-up; the scorer is then blank, and so are his goals in the match. Where is_goal is
+researched line-up; the scorer is then blank, and so are his goals in the match. Also true on a
+provider goal that counts and names no scorer (no player id and no name). Where is_goal is
 also true, the goal awaits research; once the match's goals come from the fixture_goal_corrections
 seed, the provider goal no longer counts. False on every other event.
 {% enddocs %}
