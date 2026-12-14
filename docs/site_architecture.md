@@ -334,6 +334,6 @@ scripts/export_site_data.py   per-entity export; the only export the v2 site rea
 - v2 goes live on `matchdaypilot.com`. No redirect maps a URL of the retired MVP to v2.
 - The GitLab milestones hold the road to go-live:
   https://gitlab.com/rami.al-fahham/football-data-pipeline/-/milestones
-- Ad slots stand only between blocks, never in the page header;
-  their form is in `docs/design/design_standard.md`. No template
-  has one yet.
+- Ad slots never stand in the page header; their kinds, sizes and
+  places are in `docs/design/design_standard.md`. No template has
+  one yet.
