@@ -102,13 +102,18 @@ The one form of each recurring element.
   weekday and date; the year only outside the current year; never in capitals.
 - **Empty state.** A block keeps its heading and shows one line, in the same words wherever the
   case recurs.
-- **Ad slot.** Every page type places slots wherever this rule allows. A slot stands between two
-  blocks or between two groups of a list, never inside a block, group, table or leaderboard, and
-  never in the page header. It is the full content width × 100 px at every width, with the label
-  "Ad", "Anzeige" or "Mainos" in the Label style 4 px above it and 36 px above and below. An empty
-  slot takes no space. At most one slot per screen height: at least 667 px (one screen at
-  375 px) lie between the bottom of a slot and the top of the next. On a match page at least one
-  screen height lies between the bottom of the match header and the top of the first slot.
+- **Ad slot.** Every page type places slots wherever this rule allows, each in one fixed IAB size,
+  with the label "Ad", "Anzeige" or "Mainos" in the Label style 4 px above it. **In content:**
+  between two blocks or two groups of a list, never inside a block, group, table or leaderboard,
+  and never in the page header, with 36 px above and below: 320×100 on a phone, 300×250 from
+  700 px; at least 667 px lie between the bottom of one slot and the top of the next. **Side:**
+  300×600 as the last item of a side column the design approves, staying in view while the page
+  scrolls.
+  **Anchor:** on a phone, the ad network's own anchor at the bottom of the screen. On a phone, ads
+  take at most 30 % of the page height, the anchor counted on every screen. An empty slot takes
+  no space. How a slot behaves when its state is not known at the first paint is decided under
+  #383 box 2. On a match page at least one screen height lies between the bottom of the match
+  header and the top of the first slot.
 - **Focus.** Every control shows a 2 px ink ring 2 px outside it; rows show it inside.
 - **Tap areas.** Every control and link is at least 44 px in both directions.
 
