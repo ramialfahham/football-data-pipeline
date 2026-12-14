@@ -26,19 +26,41 @@ import_dim_team as (
     select * from {{ ref('dim_team') }}
 ),
 
--- The venue's zone; in a round played at the teams' home grounds, else a club home team's ground's;
--- else the competition country's, else UTC: every fixture has a zone.
+-- A venue_country_corrections row for the fixture wins, then one for its venue name and city
+-- (the provider sends no venue id, the placeholder 0, or one id for several stadiums), then
+-- dim_venue's country and zone for its venue id.
+import_fixture_venue_corrections as (
+    select * from {{ ref('venue_country_corrections') }}
+    where fixture_id is not null
+),
+
+import_named_venue_corrections as (
+    select * from {{ ref('venue_country_corrections') }}
+    where fixture_id is null and venue_api_id is null
+),
+
+-- The venue's zone (the corrections row's, else the venue id's); in a round played at the teams'
+-- home grounds, else a club home team's ground's; else the competition country's, else UTC: every
+-- fixture has a zone.
 fixture_zone as (
     select
         fixtures.fixture_id,
         fixtures.kickoff_datetime,
         coalesce(
+            import_fixture_venue_corrections.time_zone,
+            import_named_venue_corrections.time_zone,
             import_dim_venue.time_zone,
             if(import_dim_round.played_at_home_grounds and not home_team.is_national_team, home_ground.time_zone, null),
             import_dim_country.time_zone,
             'UTC'
         ) as kickoff_time_zone
     from import_base_apif__fixtures_next as fixtures
+    left join import_fixture_venue_corrections
+        on fixtures.fixture_id = import_fixture_venue_corrections.fixture_id
+    left join import_named_venue_corrections
+        on
+            coalesce(fixtures.venue_name, '') = coalesce(import_named_venue_corrections.venue_name, '')
+            and coalesce(fixtures.venue_city, '') = coalesce(import_named_venue_corrections.venue_city, '')
     left join import_dim_venue
         on fixtures.venue_id = import_dim_venue.venue_api_id
     left join import_dim_round
@@ -94,19 +116,6 @@ fixture_clock as (
     from fixture_offsets
     left join import_dim_timezone
         on fixture_offsets.kickoff_time_zone = import_dim_timezone.time_zone
-),
-
--- A venue_country_corrections row for the fixture wins, then one for its venue name and city
--- (the provider sends no venue id, the placeholder 0, or one id for several stadiums), then
--- dim_venue's country for its venue id.
-import_fixture_venue_corrections as (
-    select * from {{ ref('venue_country_corrections') }}
-    where fixture_id is not null
-),
-
-import_named_venue_corrections as (
-    select * from {{ ref('venue_country_corrections') }}
-    where fixture_id is null and venue_api_id is null
 ),
 
 fixtures as (
