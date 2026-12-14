@@ -8,7 +8,7 @@
     letter read from the text with the row's own expressions, its stage kind (a round played for a
     table, a final, a placement match, a best-of-three series, or another round of ties), the
     phase of the competition the round belongs to, whether its regulations play extra time
-    before a penalty shoot-out, and whether a national-team round is played at the teams' home
+    before a penalty shoot-out, and whether the round is played at the teams' home
     grounds. A text no row of its competition matches has no phase.
 
     Grain: (league_code, season_api_year, round_name).

@@ -186,8 +186,8 @@ seeds:
     description: >
       Declares each provider round text of a competition: the copy key it is named by in EN, DE
       and FI, its stage kind, the phase of the competition it belongs to, whether the
-      competition's regulations play extra time before a penalty shoot-out in it, and, for a
-      national-team competition, whether it is played at the teams' home grounds. Every row names its
+      competition's regulations play extra time before a penalty shoot-out in it, and whether it is
+      played at the teams' home grounds. Every row names its
       competition and serves no other. A row matches the lower-cased round text with its pattern,
       which varies at most the matchday number and the group letter; the competition-season's own
       row wins over the competition's row for every season, each by lowest priority. Season rows
