@@ -43,7 +43,9 @@ expected as (
             and coalesce(fixtures.venue_name_snapshot, '') = coalesce(named_corrections.venue_name, '')
             and coalesce(fixtures.venue_city_snapshot, '') = coalesce(named_corrections.venue_city, '')
     left join {{ ref('dim_venue') }} as venues
-        on fixtures.venue_api_id = venues.venue_api_id
+        on
+            fixtures.venue_api_id = venues.venue_api_id
+            and fixtures.venue_api_id != '0'
     left join {{ ref('dim_round') }} as rounds
         on
             fixtures.league_code = rounds.league_code

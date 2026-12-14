@@ -62,7 +62,9 @@ fixture_zone as (
             coalesce(fixtures.venue_name, '') = coalesce(import_named_venue_corrections.venue_name, '')
             and coalesce(fixtures.venue_city, '') = coalesce(import_named_venue_corrections.venue_city, '')
     left join import_dim_venue
-        on fixtures.venue_id = import_dim_venue.venue_api_id
+        on
+            fixtures.venue_id = import_dim_venue.venue_api_id
+            and fixtures.venue_id != '0'
     left join import_dim_round
         on
             fixtures.league_code = import_dim_round.league_code
