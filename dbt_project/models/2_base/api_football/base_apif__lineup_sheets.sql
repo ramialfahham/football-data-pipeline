@@ -1,6 +1,7 @@
 -- One row per player a team's chosen fetch names on its sheet: the starting eleven and the bench of
--- each team's latest fetch, with an earlier fetch's grid places and formation when the latest has none
--- and both name the same starting eleven, and each player's id after the shirt pairing.
+-- each team's latest fetch, with an earlier fetch's grid places when the latest has none and both name
+-- the same starting eleven, the formation of the team's newest fetch that carries one, and each
+-- player's id after the shirt pairing.
 -- base_apif__lineups reads it.
 -- Grain: (league_code, fixture_id, team_id, is_starter, sheet_index).
 with src as (
@@ -47,22 +48,26 @@ fetch_history as (
                 formation as fetch_formation,
                 start_xi_json as fetch_start_xi_json
             )
-        ) over (partition by league_code, fixture_id, team_id) as history
+        ) over (partition by league_code, fixture_id, team_id) as history,
+        last_value(formation ignore nulls) over (
+            partition by league_code, fixture_id, team_id
+            order by raw_ingested_at
+            rows between unbounded preceding and unbounded following
+        ) as newest_formation
     from fetches
 ),
 
 -- When a team's latest fetch has no grid places, the latest earlier fetch that has them lends its
--- grid places and formation, but only if both name the same starting eleven.
+-- grid places, but only if both name the same starting eleven.
 latest as (
     select
-        * except (has_grid, starting_eleven, history),
+        * except (formation, newest_formation, has_grid, starting_eleven, history),
+        newest_formation as formation,
         if(
             has_grid,
             null,
             (
-                select as struct
-                    candidate.formation,
-                    candidate.start_xi_json
+                select as struct candidate.start_xi_json
                 from (
                     select
                         h.fetch_formation as formation,
@@ -132,7 +137,7 @@ sheet_players as (
         sheet.league_code,
         sheet.fixture_id,
         sheet.team_id,
-        coalesce(sheet.formation, sheet.lender.formation) as formation,
+        sheet.formation,
         sheet.raw_ingested_at,
         sheet.is_starter,
         sheet.sheet_index,

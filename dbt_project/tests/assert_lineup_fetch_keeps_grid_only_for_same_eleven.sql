@@ -1,8 +1,9 @@
 {#
   base_apif__lineups reads each team's latest fetch. When that fetch has no grid places, its starters
-  take the grid places, and the sheet the formation, of the latest earlier fetch that has them, only
-  if both name the same starting eleven; nothing else comes from the earlier fetch. Recomputed here
-  from every stored fetch; returns the team sheets and starters that break this.
+  take the grid places of the latest earlier fetch that has them, only if both name the same starting
+  eleven. The sheet's formation is the one of the team's newest fetch that carries one. Nothing else
+  comes from an earlier fetch. Recomputed here from every stored fetch; returns the team sheets and
+  starters that break this.
 #}
 
 with fetches as (
@@ -29,6 +30,19 @@ with fetches as (
 newest as (
     select *
     from fetches
+    qualify row_number() over (
+        partition by league_code, fixture_id, team_id order by raw_ingested_at desc
+    ) = 1
+),
+
+newest_formation as (
+    select
+        league_code,
+        fixture_id,
+        team_id,
+        formation
+    from fetches
+    where formation is not null
     qualify row_number() over (
         partition by league_code, fixture_id, team_id order by raw_ingested_at desc
     ) = 1
@@ -116,13 +130,13 @@ wrong_formation as (
         b.fixture_id,
         b.team_id,
         cast(null as int64) as player_id,
-        'formation is neither the latest fetch formation nor, when it has none, the lender formation' as problem
+        'formation is not the one of the newest fetch that carries one' as problem
     from base_rows as b
     inner join newest as n
         on b.league_code = n.league_code and b.fixture_id = n.fixture_id and b.team_id = n.team_id
-    left join lender as l
+    left join newest_formation as l
         on b.league_code = l.league_code and b.fixture_id = l.fixture_id and b.team_id = l.team_id
-    where b.team_formation is distinct from coalesce(n.formation, l.formation)
+    where b.team_formation is distinct from l.formation
 ),
 
 wrong_place as (

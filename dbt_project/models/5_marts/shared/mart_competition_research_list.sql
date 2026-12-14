@@ -6,7 +6,8 @@
   - result_withheld: the match's result fails a result check (result_needs_research);
   - goals_not_reconciled: the match's goal events add up neither alone nor with the players' goals,
     so it serves no goal (goal_data_state not_recorded);
-  - scorer_withheld, assist_withheld: a goal's scorer or assister was not on the pitch at its minute;
+  - scorer_withheld, assist_withheld: a goal's scorer or assister was not on the pitch at its minute,
+    or a goal names no scorer (scorer_withheld);
   - cards_withheld: the match's stat lines and card events disagree, a card's player is not on
     the sheet, or a player's card events name two teams (cards_need_research);
   - lineup_goals_withheld: a line-up team's player goals do not add up to its score

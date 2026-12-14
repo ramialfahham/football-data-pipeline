@@ -2007,8 +2007,9 @@ seeds:
       by venue_name and venue_city (no id, the placeholder 0, or one id for several stadiums), else
       by fixture_id where the fixture names no venue at all. The territory is the association's,
       not the sovereign state's: Wales, Martinique, French Guiana and Macao are their own. Applied
-      in `base_apif__venues` (by id) and `fct_fixture` (by fixture, and by name and city).
-      Every row cites a page that places the venue.
+      in `base_apif__venues` (by id) and `fct_fixture` (by fixture, and by name and city). A row by
+      fixture or by name and city may also give the venue's time zone, which wins over the venue
+      id's in `fct_fixture.kickoff_time_zone`. Every row cites a page that places the venue.
     config:
       column_types:
         fixture_id: int64
@@ -2016,6 +2017,7 @@ seeds:
         venue_name: string
         venue_city: string
         venue_country: string
+        time_zone: string
         provider_country: string
         source: string
         note: string
@@ -2045,6 +2047,8 @@ seeds:
               arguments:
                 to: ref('countries')
                 field: country_name
+      - name: time_zone
+        description: "The venue's IANA time zone, for a row keyed by fixture or by name and city; empty where the venue id's zone holds."
       - name: provider_country
         description: "The country the warehouse resolved when the row was written; empty when it resolved none."
       - name: source
