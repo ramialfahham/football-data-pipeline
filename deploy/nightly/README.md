@@ -438,6 +438,33 @@ the CPO chose the out-of-band sentinel instead. The nightly is untouched by Stag
 "succeeding but stale" is caught by `fdp-freshness` reading table metadata hourly — outside the
 nightly entirely, which is the point.
 
+### What a red night means
+
+A red night publishes nothing. The live site keeps the build of the last site deploy.
+
+- **In the warehouse:** `dbt build` skips only the models below a failed test. The model that failed
+  its test is already written, every other branch is rebuilt, and the skipped models keep the
+  rows of their last build. So the marts can hold data from two nights.
+- **On the site:** `fdp-site` deploys only if the newest `fdp-nightly` execution was created today
+  (UTC) and succeeded (step 1 of "The site deploy").
+- **Alerts:** `fdp-nightly execution failed` fires at once. `fdp raw data is STALE or uncheckable`
+  fires when a skipped mart is older than 26 h or the live site older than 30 h.
+- **Recovery:** find the failed test with `logs read` above and fix its cause. The next night is the
+  retry. A fix that must land the same day takes a run by hand, which is a full ingest and build.
+  Either run rebuilds the marts only if its ingest loads something. A run that reports
+  `new_data=false` exits 0 without a build: the skipped marts stay old, and `fdp-site` counts that
+  run as a success. After a red night, check that the next run built.
+
+Where a model can withhold a wrong provider value, it does, and lists it on
+`mart_competition_research_list`; the night stays green. These provider changes have stopped a
+night and still do:
+
+| What the provider did | Failing test | Fix |
+|---|---|---|
+| Named a round that `round_names` does not declare | `assert_every_round_is_declared`, `assert_every_round_text_resolves` | Add the round's rows to `dbt_project/seeds/round_names.csv` |
+| Sent a team twice in one standings table | `stg_apif__standings_order_keys_unique` | None on our side: the next fetch without the repeated rows clears it |
+| Gave a player with a researched card a new id | `assert_card_corrections_applied` | Put the new id into the card's row in `dbt_project/seeds/fixture_card_corrections.csv` |
+
 ## Rolling back
 
 The GitLab job is untouched, so rollback is: un-pause the GitLab schedule, and pause or delete
