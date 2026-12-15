@@ -203,35 +203,46 @@ Refresh cheap league-wide tables daily and prioritise near-term matches for the 
 
 ## CI/CD guardrails
 
-GitHub Actions workflows are split by change type so UI-only PRs do not run live ingest or full BigQuery builds.
+GitLab CI (`.gitlab-ci.yml`) checks merge requests and builds the images; Google Cloud Scheduler
+runs production. No GitLab pipeline is scheduled, and `.github/workflows/` is a disabled snapshot.
 
-| Workflow | When it runs | What it does |
-|----------|----------------|----------------|
-| `ci-validate.yml` | Every PR and push to `main` | Layer contract, registry/var sync, `dbt parse` (no GCP). |
-| `ci-data-build.yml` | PR/push when `dbt_project/**`, `ingestion/**`, registry, trust scripts, or CI workflows change; also `workflow_dispatch` | WIF → BigQuery: `sqlfluff lint`, conditional bootstrap ingest, `dbt build --selector staging`, `dbt build --selector downstream`, singular tests, fixture stats trust gate. |
-| `ci-ui.yml` | PR/push when `site/**` or Pages build/export scripts change | JSON syntax checks; `scripts/check_ui_i18n_metrics.py` (manifest ↔ i18n). No GCP. |
-| `python-ci.yml` | Every PR and push to `main` | `pytest tests/ -v` (ingestion unit tests). |
-| `security-secrets.yml` | Every PR and push to `main` | Gitleaks secret scan. |
-| `dbt-scheduled.yml` | Once daily (`04:00` UTC) + manual | **Full ingest** for all active competitions, then `dbt build` (incl. freshness). Source of truth for raw tables used by PR builds. |
-| `pages-match-preview.yml` | Push to `main` (path-filtered), daily schedule, manual | Build matchday marts, `export_pages_data.py` → `data/{league}/`, assemble `_site`, deploy GitHub Pages. |
+| Job | When it runs | What it does |
+|-----|--------------|--------------|
+| `validate:governance` | Every merge request and push to `main` | Layer contract, registry, description and relationship checks, `dbt parse`. No GCP. |
+| `validate:secrets` | Every merge request | Gitleaks secret scan. |
+| `lint:python`, `test:python` | Every merge request and push to `main` | `pre-commit` on all files; `pytest`. |
+| `build:site-v2`, `validate:ui` | Merge requests that change the site, the mocks or their checks | Builds the Astro site and checks the result. |
+| `setup:clean-clone` | Merge requests that change the setup files | `scripts/bootstrap.py` on a clean checkout. |
+| `data:wait-prod-build`, `data:build:mr` | Merge requests that change a dbt input, started by hand | `sqlfluff lint` and the billed `dbt build` of what the merge request changes: [Starting the merge request data build](#starting-the-merge-request-data-build). |
+| `data:drop-merged-mr-datasets` | Push to `main` | Deletes the datasets of merged merge requests. |
+| `build:nightly-image`, `deploy:nightly-image`, `build:site-image`, `deploy:site-image` | Push to `main` that changes what the image holds | Build the Cloud Run images and point `fdp-nightly` and `fdp-site` at them. |
+| `data:nightly` | By hand, from a web pipeline | Fallback for `fdp-nightly`. |
+| `deploy:export`, `deploy:site-v2` | By hand, from a web pipeline | Export the marts and deploy the site to Firebase. |
 
-### Conditional ingest on PR data builds
+A pipeline started by hand on the GitLab website also runs the checks and the site build.
 
-`ci-data-build` runs bootstrap ingest (`API_FOOTBALL_LEAGUE_CODES=PL,PD,BL2,SA,L1,VL`) only when `ingestion/**`, `docs/competition_registry.yml`, or `dbt_project/models/1_staging/**` change, or when you run **ci-data-build → Run workflow** with **Force bootstrap ingest** checked. BL1 and WC/WCQ raw are assumed to exist from `dbt-scheduled` (not re-ingested on every PR). If a data PR fails for missing raw, re-run the workflow with ingest forced.
+No merge request job calls the football API: a data build reads the raw tables of the last nightly.
 
-### Branch protection (recommended)
+### Scheduled production jobs (Cloud Run, europe-west1)
 
-- **Required:** `validate` (from `ci-validate`), `python-ci` / `test`, `secret-scan`
-- **Optional / path-gated:** `data-build`, `ui-checks` — do not require globally; they only run when relevant paths change (skipped jobs do not block merge)
+| Job | Schedule (UTC) | What it does |
+|-----|----------------|--------------|
+| `fdp-nightly` | 04:00 daily | Ingest of every active competition, then the full prod `dbt build` when the ingest brought new data. |
+| `fdp-freshness` | Hourly, at minute 7 | Alerts when the raw data is stale. |
+| `fdp-site` | None: started by hand | Export and site deploy. |
 
-Required repository secrets for Workload Identity Federation:
+Operating, alerts, rollback and what a red night means: [`deploy/nightly/README.md`](../deploy/nightly/README.md).
 
-- `GCP_WORKLOAD_IDENTITY_PROVIDER`
-- `GCP_SERVICE_ACCOUNT`
+### Merging
 
-Both workflows generate a temporary `/home/runner/.dbt/profiles.yml` for the
-`football_data_pipeline` profile in CI to avoid relying on machine-local
-profiles files.
+Nobody pushes to `main`, and GitLab merges only on a green pipeline. A path-filtered job that a
+merge request does not need is absent from its pipeline and does not block it.
+
+### Google Cloud credentials in CI
+
+Jobs that reach Google Cloud exchange a GitLab OIDC token for a Google credential (Workload Identity Federation).
+The project's CI/CD variables `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_SERVICE_ACCOUNT` name the
+provider and the service account. A job that runs dbt writes its own `~/.dbt/profiles.yml`.
 
 ### Environment isolation (dbt targets)
 
@@ -328,6 +339,6 @@ configuration.
 
 ### Simple operations playbook (lean baseline)
 
-- **Where to check failed runs:** GitHub Actions tab → `ci-validate`, `ci-data-build`, `ci-ui`, or `dbt-scheduled` workflow runs.
-- **What to do when marts are stale:** rerun `dbt-scheduled` via workflow_dispatch; if it still fails, inspect the failed dbt step first (`dbt deps`, contract check, then build).
-- **Where WIF secrets live:** GitHub repo -> Settings -> Secrets and variables -> Actions (`GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`).
+- **A merge request job failed:** GitLab → Build → Pipelines → the job's log. `python scripts/ci_local.py --mr` runs the same jobs locally, without the data build.
+- **Marts are stale or a night is red:** [What a red night means](../deploy/nightly/README.md#what-a-red-night-means).
+- **Where the CI credentials live:** GitLab → Settings → CI/CD → Variables.
