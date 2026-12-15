@@ -802,8 +802,10 @@ models:
     description: >
       One row per player the team sheets name for a match: the starting eleven and the bench, from
       each team's latest fetch of the stg_apif__lineups model or, for a researched match, from the
-      fixture_lineup_corrections seed. Each row carries the minute a substitution brought the
-      player on or took the player off, whom a substitute replaced, and the match's line-up state.
+      fixture_lineup_corrections seed. A researched side whose seed rows carry no formation takes
+      the one of the team's newest fetch that carries one. Each row carries the minute a substitution
+      brought the player on or took the player off, whom a substitute replaced, and the match's
+      line-up state.
       Grain: (league_code, fixture_id, team_id, player_id).
 
       {{ doc('cleaning_rules') }}

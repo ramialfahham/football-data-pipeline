@@ -190,6 +190,16 @@ went_off as (
     ) = 1
 ),
 
+sheet_formations as (
+    select distinct
+        league_code,
+        fixture_id,
+        team_id,
+        formation
+    from parsed
+),
+
+-- A researched side whose rows carry no formation takes the provider's, and nothing else of its sheet.
 researched as (
     select
         fixture_participants.league_code,
@@ -201,15 +211,20 @@ researched as (
         corrections.shirt_number,
         corrections.position_code,
         corrections.grid_position,
-        corrections.team_formation,
         corrections.minute_on,
         corrections.minute_on_extra,
         corrections.replaced_player_id,
         corrections.minute_off,
-        corrections.minute_off_extra
+        corrections.minute_off_extra,
+        coalesce(corrections.team_formation, sheet_formations.formation) as team_formation
     from {{ ref('fixture_lineup_corrections') }} as corrections
     inner join fixture_participants
         on corrections.fixture_id = fixture_participants.fixture_id
+    left join sheet_formations
+        on
+            fixture_participants.league_code = sheet_formations.league_code
+            and corrections.fixture_id = sheet_formations.fixture_id
+            and corrections.team_id = sheet_formations.team_id
 ),
 
 researched_fixtures as (

@@ -2,8 +2,9 @@
   base_apif__lineups reads each team's latest fetch. When that fetch has no grid places, its starters
   take the grid places of the latest earlier fetch that has them, only if both name the same starting
   eleven. The sheet's formation is the one of the team's newest fetch that carries one. Nothing else
-  comes from an earlier fetch. Recomputed here from every stored fetch; returns the team sheets and
-  starters that break this.
+  comes from an earlier fetch. A researched sheet takes only that formation from the provider, and only
+  where its fixture_lineup_corrections rows carry none. Recomputed here from every stored fetch;
+  returns the team sheets and starters that break this.
 #}
 
 with fetches as (
@@ -124,19 +125,30 @@ wrong_fetch as (
     where b.raw_ingested_at != n.raw_ingested_at
 ),
 
+researched_formation as (
+    select distinct
+        fixture_id,
+        team_id,
+        team_formation
+    from {{ ref('fixture_lineup_corrections') }}
+    where team_formation is not null
+),
+
 wrong_formation as (
     select distinct
         b.league_code,
         b.fixture_id,
         b.team_id,
         cast(null as int64) as player_id,
-        'formation is not the one of the newest fetch that carries one' as problem
-    from base_rows as b
+        'formation is neither the researched one nor the one of the newest fetch that carries one' as problem
+    from {{ ref('base_apif__lineups') }} as b
     inner join newest as n
         on b.league_code = n.league_code and b.fixture_id = n.fixture_id and b.team_id = n.team_id
     left join newest_formation as l
         on b.league_code = l.league_code and b.fixture_id = l.fixture_id and b.team_id = l.team_id
-    where b.team_formation is distinct from l.formation
+    left join researched_formation as r
+        on b.fixture_id = r.fixture_id and b.team_id = r.team_id
+    where b.team_formation is distinct from coalesce(r.team_formation, l.formation)
 ),
 
 wrong_place as (
