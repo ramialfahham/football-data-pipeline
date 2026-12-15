@@ -275,6 +275,8 @@ description names the class by what it says.
 | **Coverage-restricted** — NULL is the honest answer | its own NULL rule in one sentence ("NULL when …"), unless a general rule states it: a metric column and a cleaned input say nothing, the catalogue's and the base table's descriptions hold those rules | never `not_null`; a range test if it is a rate |
 | **Derived** — computed from other columns, always present | the formula in words | a range or consistency test where one exists |
 
+A key is never coverage-restricted: a grain column or foreign key that can be NULL is a model design defect. An optional relationship gets its own model, holding only the rows where it exists; a key that is always one of the row's own keys becomes a non-null side column instead.
+
 A `not_null` is added because the description says the column is never NULL, not because a
 reviewer would like it to be. A column listed without a description is a defect: the listing
 says the column matters, the missing sentence says nobody wrote down what it is or when it is NULL.

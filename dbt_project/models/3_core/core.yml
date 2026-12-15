@@ -604,13 +604,6 @@ models:
           - accepted_values:
               arguments:
                 values: ['elite', 'europe', 'international', 'calendar', 'secondary']
-      - name: previous_season_sk
-        description: "{{ doc('season_sk') }} Here it is the same competition's season before this one. NULL on the first edition held."
-        data_tests:
-          - relationships:
-              arguments:
-                to: ref('dim_competition_season')
-                field: season_sk
       - name: season_start_date
         description: "Season start date from API-Football."
       - name: season_end_date
@@ -781,6 +774,42 @@ models:
       - name: raw_ingested_at
         description: "{{ doc('raw_ingested_at') }}"
 
+  - name: dim_competition_season_succession_mapping
+    description: >
+      The season before each competition-season: the same competition's previous row in
+      dim_competition_season, unless competition_season_map names another. One row per season that
+      has one; a competition's first season has no row. Grain: season_sk.
+    config:
+      tags: ["core", "dimension"]
+    data_tests:
+      - not_null_columns:
+          name: not_null_columns_dim_competition_season_succession_mapping
+          arguments:
+            columns:
+              - season_sk
+              - league_code
+              - previous_season_sk
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [season_sk]
+    columns:
+      - name: season_sk
+        description: "{{ doc('season_sk') }}"
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
+      - name: league_code
+        description: "{{ doc('league_code') }}"
+      - name: previous_season_sk
+        description: "{{ doc('season_sk') }} Here it is the same competition's season before this one."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_competition_season')
+                field: season_sk
+
   - name: dim_player_team_season_mapping
     description: >
       Which team a player was rostered at, in which competition-season. Grain: (player_sk,
@@ -806,6 +835,8 @@ models:
               - player_team_season_sk
               - player_sk
               - team_sk
+              - season_sk
+              - league_sk
               - league_code
               - season_api_year
       - dbt_utils.unique_combination_of_columns:
@@ -834,14 +865,14 @@ models:
                 to: ref('dim_team')
                 field: team_sk
       - name: season_sk
-        description: "{{ doc('season_sk') }} Resolved here by lookup on (league_code, season_api_year), because the roster source carries league_code. Nullable: a roster season uncovered by /leagues yields null rather than dropping the membership."
+        description: "{{ doc('season_sk') }} Resolved here by lookup on (league_code, season_api_year), because the roster source carries league_code."
         data_tests:
           - relationships:
               arguments:
                 to: ref('dim_competition_season')
                 field: season_sk
       - name: league_sk
-        description: "{{ doc('league_sk') }} Resolved here via dim_competition_season, and nullable for the same reason as season_sk."
+        description: "{{ doc('league_sk') }} Resolved here via dim_competition_season."
         data_tests:
           - relationships:
               arguments:
@@ -2098,7 +2129,7 @@ models:
       - name: team_api_id
         description: "{{ doc('team_api_id') }}"
       - name: start_date
-        description: "The date the coach's spell at this club began, as the provider's career record gives it. NULL where the feed omits it."
+        description: "The date the coach's spell at this club began, as the provider's career record gives it."
       - name: team_sk
         description: "{{ doc('team_sk') }}"
         config:

@@ -18,11 +18,6 @@ labelled as (
         map.calendar_year_season,
         map.tier as map_tier,
         map.competition_group as map_competition_group,
-        if(
-            map.previous_season_api_year is null,
-            null,
-            {{ dbt_utils.generate_surrogate_key(['seasons.league_api_id', 'map.previous_season_api_year']) }}
-        ) as previous_season_sk,
         -- An edition the map holds is named by its own kind of season; any other by its competition's.
         case coalesce(map.season_type, leagues.season_type)
             when 'split_year'
@@ -59,7 +54,6 @@ select
         partition by league_code order by season_api_year
         rows between unbounded preceding and current row
     ) as competition_group,
-    previous_season_sk,
     season_start_date,
     season_end_date,
     season_is_current,

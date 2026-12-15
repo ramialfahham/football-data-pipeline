@@ -25,7 +25,7 @@
     league_sk and season_sk are derived from the fixtures base exactly as fct_fixture and
     dim_competition_season derive them (the base carries league_api_id), so the keys conform
     to the fixtures fact and the season dim by construction. This deliberately differs from
-    dim_player_team_season_mapping, which resolves them via a nullable dim_competition_season
+    dim_player_team_season_mapping, which resolves them via a dim_competition_season
     lookup ONLY because the roster source lacked league_api_id.
 #}
 
