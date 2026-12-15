@@ -1,6 +1,6 @@
 """Check a handover draft before it is written to the handover GitLab issue; exit 1 if it fails.
 
-The draft must stay within the 16,000 characters the session-start hook injects and carry no
+The draft must stay within the 9,400 characters the session-start hook injects and carry no
 public network address, since no hook sees a write to the issue. With no argument it reads the
 copy the hook saved at session start.
 """
@@ -13,7 +13,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / ".claude" / "hooks"))
 import host_fingerprint_gate as gate  # noqa: E402
 
-MAX_CHARS = 16000
+MAX_CHARS = 9400
 
 
 def main(argv):

@@ -123,7 +123,7 @@ Several were written after a defect got past the earlier ones:
 - `make_payload.py` — builds a JSON body for `glab api --input`. `--raw-field description=@file`
   silently sends the *path*, not the file.
 - `scan_issue.py` — scans a fetched issue for stale terms, forcing UTF-8 both ways.
-- `check_handover.py` — size against the 16,000-character cap, NEXT numbering, duplicate lines, and
+- `check_handover.py` — size against the 9,400-character cap, NEXT numbering, duplicate lines, and
   presence of key phrases **whitespace-collapsed** (a line-based match misses a phrase that wraps).
 - `section_sizes.py` — per-section character counts, for deciding what to trim.
 

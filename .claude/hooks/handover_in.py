@@ -32,8 +32,11 @@ HANDOVER_ISSUE = "157"
 CACHE_REL = os.path.join(".claude", "handover.cache.md")
 FETCH_TIMEOUT_S = 15
 # Keep the injection bounded. The unit is CHARACTERS: counting bytes instead labels a complete
-# handover truncated whenever it carries enough multibyte symbols.
-MAX_CHARS = 16000
+# handover truncated whenever it carries enough multibyte symbols. Claude Code replaces hook
+# output over 10,000 characters with a short preview, so a handover over the budget is cut to
+# CUT_CHARS: the note about the cut has to fit too.
+MAX_CHARS = 9400
+CUT_CHARS = 9000
 
 
 def fetch() -> str | None:
@@ -102,7 +105,7 @@ def main() -> int:
                 "otherwise. If you are about to write code on the work described below, first "
                 "restate this spec back to the user and get approval.%s"
                 "\n\n----- BEGIN HANDOVER -----\n" % (HANDOVER_ISSUE, note)
-                + content[:MAX_CHARS]
+                + (content[:CUT_CHARS] if truncated else content)
                 + "\n----- END HANDOVER -----"
             )
             if truncated:
@@ -111,7 +114,7 @@ def main() -> int:
                     "\n\n⚠️ TRUNCATED at %d characters — the handover is longer than the "
                     "injection budget, so everything after the cut is MISSING from this context. "
                     "Read the issue directly before acting, and cut it back under the budget at "
-                    "the next handover." % MAX_CHARS
+                    "the next handover." % CUT_CHARS
                 )
         print(json.dumps({
             "hookSpecificOutput": {
