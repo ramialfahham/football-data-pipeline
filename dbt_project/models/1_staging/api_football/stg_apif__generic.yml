@@ -145,8 +145,8 @@ models:
       - name: team_id
         description: "{{ doc('team_api_id') }}"
         # Faithful staging: old API-Football standings can carry team.name with a null team.id
-        # (e.g. UEL 2017). base_apif__standings drops those rows and fct_standings.team_sk enforces
-        # not_null + relationships(dim_team) — the cleanliness guard lives on the cleaned layer.
+        # (e.g. UEL 2017). base_apif__standings takes their team from the standings_team_names seed and
+        # tests not_null — the cleanliness guard lives on the cleaned layer.
       - name: group_name
         description: "Standings section/table name from the API ($.group): the league name for a single-table league (e.g. 'Premier League'), the group for a group stage (e.g. 'Group A'), or the phase for a split-season league (e.g. '… Championship Round'). Part of the grain."
       - name: raw_ingested_at

@@ -1177,6 +1177,50 @@ seeds:
       - name: note
         description: "The match and its line-ups, in words."
 
+  - name: standings_team_names
+    description: >
+      The team of each league-table row the provider sends with the team's name and no team id, one
+      row per competition and name, each naming its source. Applied in base_apif__standings to
+      every season of the competition, only where the provider sends no id. The provider drops and
+      restores the id from one fetch to the next, so a row stays when the id is back. Add a row
+      only with externally verified evidence. A name without a row here stops the build on the
+      not-null test of base_apif__standings.
+    config:
+      column_types:
+        league_code: string
+        provider_team_name: string
+        team_id: int64
+        source: string
+        note: string
+    data_tests:
+      - not_null_columns:
+          name: not_null_columns_standings_team_names
+          arguments:
+            columns:
+              - league_code
+              - provider_team_name
+              - team_id
+              - source
+              - note
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [league_code, provider_team_name]
+    columns:
+      - name: league_code
+        description: "{{ doc('league_code') }}"
+      - name: provider_team_name
+        description: "The team's name in the provider's table row, as in stg_apif__standings."
+      - name: team_id
+        description: "{{ doc('team_api_id') }}"
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_team')
+                field: team_api_id
+      - name: source
+        description: "The https URL of the page that shows the club in the competition."
+      - name: note
+        description: "The club, its country and the table, in words."
   - name: standings_corrections
     description: >
       The league's official figures for each provider league-table row that differs from them,
