@@ -1760,6 +1760,7 @@ models:
               - player_season_sk
               - player_sk
               - season_sk
+              - team_sk
               - league_code
               - is_current_team
               - season_label
@@ -1920,7 +1921,7 @@ models:
         description: "General/listed position from bio (distinct from position_code, the season modal)."
       # team affiliation (GAP-16): most-recent-match club this competition-season + current-club flag
       - name: team_sk
-        description: "{{ doc('team_sk') }} Here it is the club of the player's most recent finished match that competition-season. Null only when the player-season has no finished leg."
+        description: "{{ doc('team_sk') }} Here it is the club of the player's most recent finished match that competition-season."
         data_tests:
           - relationships:
               arguments:
@@ -3520,6 +3521,7 @@ models:
               - player_team_season_sk
               - team_sk
               - player_sk
+              - season_sk
               - league_code
               - season_api_year
               - entity_type
@@ -3552,9 +3554,9 @@ models:
       - name: league_code
         description: "{{ doc('league_code') }}"
       - name: season_api_year
-        description: "{{ doc('season_api_year') }} Here it is the roster season, always present: it anchors the grain even when season_sk is null."
+        description: "{{ doc('season_api_year') }} Here it is the roster season, which anchors the grain."
       - name: season_sk
-        description: "{{ doc('season_sk') }} Nullable here: a roster season with no competition-season row."
+        description: "{{ doc('season_sk') }}"
         data_tests:
           - relationships:
               arguments:

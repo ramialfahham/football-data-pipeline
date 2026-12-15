@@ -11,7 +11,6 @@
 with seasons as (
     select
         d.season_sk,
-        d.previous_season_sk,
         d.season_type,
         d.split_year_season,
         d.calendar_year_season
@@ -37,8 +36,10 @@ last_season as (
         a.season_sk as anchor_season_sk,
         m.season_sk
     from seasons as a
+    inner join {{ ref('dim_competition_season_succession_mapping') }} as s
+        on a.season_sk = s.season_sk
     inner join seasons as p
-        on a.previous_season_sk = p.season_sk
+        on s.previous_season_sk = p.season_sk
     inner join seasons as m
         on
             if(p.season_type = 'split_year', p.split_year_season, p.calendar_year_season)

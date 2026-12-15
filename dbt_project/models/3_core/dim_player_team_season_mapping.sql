@@ -20,8 +20,8 @@
 
     season_sk / league_sk are resolved by lookup against dim_competition_season on
     (league_code, season_api_year) — the roster source carries league_code, not
-    league_api_id. season_sk is nullable: a roster season with no competition-season
-    row (uncovered by /leagues) yields null rather than dropping the membership.
+    league_api_id. The join is a left join: a roster season with no competition-season row
+    fails not_null_columns instead of dropping the membership.
 
     The lookup CTE is reduced to one row per (league_code, season_api_year) first:
     dim_competition_season's TESTED grain is (league_api_id, season_api_year), and a

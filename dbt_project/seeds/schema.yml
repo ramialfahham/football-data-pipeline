@@ -1820,7 +1820,7 @@ seeds:
       - name: calendar_year_season
         description: "The calendar-year season the edition belongs to."
       - name: previous_season_api_year
-        description: "The provider year of the same competition's season before this one. Blank on the first edition held."
+        description: "The provider year of the same competition's season before this one. Blank takes the competition's previous season in dim_competition_season."
       - name: tier
         description: >
           The league's division level within its country in this season: 1 for a top flight, 2 for
