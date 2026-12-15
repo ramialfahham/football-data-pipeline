@@ -1,30 +1,37 @@
+-- The team of a row the provider sends with the team's name and no id, from
+-- seeds/standings_team_names.csv. A name no seed row holds keeps no team, and not_null on team_id
+-- stops the build: a table without one of its teams is wrong.
+with named_teams as (
+    select * from {{ ref('standings_team_names') }}
+),
+
 -- A row the provider sends twice is one row: distinct covers every column read from staging.
-with src as (
+src as (
     select distinct
-        league_code,
-        league_api_id,
-        league_name,
-        season,
-        {{ team_id_override('team_id') }} as team_id,
-        team_name,
-        standing_rank,
-        points,
-        goals_diff,
-        form,
-        group_name,
-        standing_section_order,
-        group_description,
-        played_all,
-        wins_all,
-        draws_all,
-        losses_all,
-        goals_for_all,
-        goals_against_all,
-        raw_ingested_at
-    from {{ ref('stg_apif__standings') }}
-    where
-        team_id is not null
-        and season is not null
+        st.league_code,
+        st.league_api_id,
+        st.league_name,
+        st.season,
+        coalesce({{ team_id_override('st.team_id') }}, nt.team_id) as team_id,
+        st.team_name,
+        st.standing_rank,
+        st.points,
+        st.goals_diff,
+        st.form,
+        st.group_name,
+        st.standing_section_order,
+        st.group_description,
+        st.played_all,
+        st.wins_all,
+        st.draws_all,
+        st.losses_all,
+        st.goals_for_all,
+        st.goals_against_all,
+        st.raw_ingested_at
+    from {{ ref('stg_apif__standings') }} as st
+    left join named_teams as nt
+        on st.league_code = nt.league_code and st.team_name = nt.provider_team_name
+    where st.season is not null
 ),
 
 -- Grain includes group_name: split-season leagues put a team in more than one
