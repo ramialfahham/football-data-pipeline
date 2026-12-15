@@ -456,13 +456,14 @@ A red night publishes nothing. The live site keeps the build of the last site de
   run as a success. After a red night, check that the next run built.
 
 Where a model can withhold a wrong provider value, it does, and lists it on
-`mart_competition_research_list`; the night stays green. Three known provider cases still stop the
-night, so a red night from one of them is expected until the CPO decides on #396:
+`mart_competition_research_list`; the night stays green. These provider changes have stopped a
+night and still do:
 
-- a round that no `round_names` row declares (`assert_every_round_is_declared`,
-  `assert_every_round_text_resolves`);
-- a standings table the provider sends twice (`stg_apif__standings_order_keys_unique`);
-- a researched card whose player is no longer on the match sheet (`assert_card_corrections_applied`).
+| What the provider did | Failing test | Fix |
+|---|---|---|
+| Named a round that `round_names` does not declare | `assert_every_round_is_declared`, `assert_every_round_text_resolves` | Add the round's rows to `dbt_project/seeds/round_names.csv` |
+| Sent a team twice in one standings table | `stg_apif__standings_order_keys_unique` | None on our side: the next fetch without the repeated rows clears it |
+| Gave a player with a researched card a new id | `assert_card_corrections_applied` | Put the new id into the card's row in `dbt_project/seeds/fixture_card_corrections.csv` |
 
 ## Rolling back
 
