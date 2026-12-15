@@ -911,7 +911,7 @@ def test_the_handover_check_refuses_a_host_address_or_an_oversize_draft(tmp_path
     drafts = {
         "clean": "# Active work\nNothing open. The runner is ci-runner-01.\n",
         "address": "# Active work\nThe runner answers on %s.\n" % ".".join(str(o) for o in (8, 8, 4, 4)),
-        "oversize": "y" * 16001,
+        "oversize": "y" * 9401,
     }
     codes = {}
     for name, text in drafts.items():
@@ -940,8 +940,8 @@ def test_handover_announces_truncation(repo, tmp_path):
 
 def test_handover_under_the_cap_is_not_called_truncated_when_multibyte(repo, tmp_path):
     """The cap counts characters; a multibyte text under it but over the byte count must not be truncated."""
-    text = "⭐" * 15900
-    assert len(text) < 16000 < len(text.encode("utf-8"))
+    text = "⭐" * 9300
+    assert len(text) < 9400 < len(text.encode("utf-8"))
     ctx = _handover(repo, _fake_glab(tmp_path, text))
     assert "TRUNCATED" not in ctx
     assert text in ctx
