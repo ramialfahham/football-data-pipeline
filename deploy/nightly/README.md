@@ -521,9 +521,8 @@ gcloud artifacts docker tags add \
 
 ## The site deploy (`fdp-site`)
 
-The nightly site deploy is a second Cloud Run job, `fdp-site`. A third Cloud Scheduler entry starts it
-after `fdp-nightly` (04:00 UTC, usually done by 05:40). It runs `scripts/nightly_site_deploy.py` in the
-image of `deploy/site/Dockerfile`. Its steps:
+The site deploy is a second Cloud Run job, `fdp-site`. Its Cloud Scheduler entry is not created yet.
+It runs `scripts/nightly_site_deploy.py` in the image of `deploy/site/Dockerfile`. Its steps:
 
 1. **Guard.** Today's `fdp-nightly` execution must have succeeded. A running one is waited for, up to 45 minutes.
 2. **Export.** `export_site_data.py --entities deploy` writes every entity the pages read. It reads marts and seeds only.
