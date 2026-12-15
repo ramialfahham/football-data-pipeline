@@ -384,8 +384,9 @@ models:
 
   - name: base_apif__standings
     description: >
-      One row per team per standings section, from the generic stg_apif__standings model,
-      deduplicated on the grain. Grain: (league_code, season, team_id, group_name).
+      One row per team per standings section, from the generic stg_apif__standings model. A row the
+      provider sends twice is kept once. Two rows of one team in one section that differ both stay
+      and fail the uniqueness test on the grain. Grain: (league_code, season, team_id, group_name).
 
       group_name is the provider's section or table name and is the true table identity — a league
       name for a single table, a group name for a group stage. group_description is a zone or

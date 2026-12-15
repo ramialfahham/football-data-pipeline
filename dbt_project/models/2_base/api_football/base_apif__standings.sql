@@ -1,5 +1,6 @@
+-- A row the provider sends twice is one row: distinct covers every column read from staging.
 with src as (
-    select
+    select distinct
         league_code,
         league_api_id,
         league_name,
@@ -29,10 +30,12 @@ with src as (
 -- Grain includes group_name: split-season leagues put a team in more than one
 -- section (e.g. a regular table plus a "Championship Round" table). Deduping on
 -- (league, season, team) alone would drop one section arbitrarily.
+-- rank() keeps two rows of one team in one section that differ, so the grain test stops the build:
+-- nothing says which of them is right.
 deduped_standings as (
     select *
     from src
-    qualify row_number() over (
+    qualify rank() over (
         partition by league_code, season, team_id, group_name
         order by raw_ingested_at desc, standing_section_order asc
     ) = 1

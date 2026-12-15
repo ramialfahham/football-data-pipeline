@@ -114,9 +114,10 @@ models:
 
   - name: stg_apif__standings
     description: >
-      One row per team per stage group per season per league from GET /standings.
-      Latest ingestion snapshot selected per league_code before unnest.
-      Grain: (league_code, season, team_id) — unique within a single league/season snapshot.
+      Every row of the provider's standings lists, from each league's latest GET /standings fetch.
+      A team the provider lists twice in one section has two rows here; base_apif__standings keeps
+      one. Grain: the row's position in the fetch, (league_code, raw_ingested_at,
+      league_block_order, standing_section_order, standing_row_order).
     data_tests:
       - not_null_columns:
           name: not_null_columns_stg_apif__standings
@@ -124,17 +125,18 @@ models:
             columns:
               - league_code
               - raw_ingested_at
+              - league_block_order
               - standing_section_order
+              - standing_row_order
       - dbt_utils.unique_combination_of_columns:
           name: stg_apif__standings_order_keys_unique
           arguments:
             combination_of_columns:
               - league_code
-              - season
-              - team_id
-              - group_name
               - raw_ingested_at
+              - league_block_order
               - standing_section_order
+              - standing_row_order
     columns:
       - name: league_code
         description: "{{ doc('league_code') }}"
@@ -151,6 +153,10 @@ models:
         description: "{{ doc('raw_ingested_at') }}"
       - name: standing_section_order
         description: "The section's position in the provider's standings list for the season, 1 for the first. The provider lists the current or final phase first."
+      - name: league_block_order
+        description: "The position of the row's competition-season in the fetch's response list, 1 for the first."
+      - name: standing_row_order
+        description: "The row's position in its section's list, 1 for the first."
       - name: goals_for_all
         description: Goals scored across all matches of the section, as the provider's standings row reports them ($.all.goals.for).
       - name: goals_against_all
