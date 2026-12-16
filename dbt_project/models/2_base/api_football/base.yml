@@ -957,6 +957,10 @@ models:
       match's latest fetch that has events, and one row per goal from fixture_goal_corrections.
       Grain: (league_code, fixture_id, event_index).
 
+      A substitution only an earlier fetch holds stands at event_index 30000 plus its 0-based place
+      among the match's such substitutions, under the rule of the cleaning rules' "Fetches" line; raw_ingested_at is that
+      fetch's.
+
       A goal from fixture_goal_corrections is no provider event: it stands at event_index 10000
       plus its place in the match, with goal_correction_source set.
 
@@ -1007,7 +1011,7 @@ models:
       - name: assist_player_id
         description: "The assisting player's provider id. NULL where the goal has no assist or the provider names the assist without an id."
       - name: is_shootout_kick
-        description: "TRUE for a penalty shoot-out kick, scored or missed: a Goal event the provider labels as a shoot-out, or files at a negative minute."
+        description: "TRUE for a penalty shoot-out kick, scored or missed: a Goal event the provider labels as a shoot-out, or files at a negative minute, or a penalty from minute 120 on in a shoot-out without any such kick whose penalties scored from then on are its score on both sides."
       - name: is_goal
         description: >
           TRUE for a goal that counts: a Goal event that is a normal goal, a penalty or an own goal,
