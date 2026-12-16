@@ -206,7 +206,7 @@ components:
       played: {class: played}
       shootout-line: {class: resline, selector: ".fxrow .resline", text: 13-400-muted, element: Match row shoot-out line, rule: "a match decided on penalties shows the shoot-out where the score stands, the side that went through by weight. Under the sides, at the names' edge, the score before the shoot-out, its numbers bold, with the score after 90 minutes and at half-time in brackets where the data holds them, as one unit; the penalties marker under the shoot-out, flush with its right edge", measured: "font-size=13px; color=muted", ruled-on: "#178"}
       penalties-marker: {class: pk, selector: ".fxrow .resline .pk", text: 13-400-muted, breaks: never}
-    wide: "one line from 700px: home side | away side from the row's middle | tag 12px before the kick-off | kick-off with its zone under it, or the score home–away, at the right edge; a row marked fit-two puts its tag or status on its own line above the sides"
+    wide: "one line from 700px: home name, its crest | kick-off with its zone under it, the score home–away or the status, in a 96px column on one axis down the list | away crest, its name | tag at the right edge; a row marked fit-two puts its tag or status on its own line above the sides"
     narrow: {below: w700, form: "the sides stacked, each side's goals closing its line, the kick-off or status at the right; a row's tag on its own line above the home team"}
     never-split: ["15:30", TBC]
     short-forms: [timeOpen, playedAfterPenalties]
