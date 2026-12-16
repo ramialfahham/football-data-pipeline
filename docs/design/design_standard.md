@@ -78,11 +78,12 @@ The one form of each recurring element.
   hyphenated name never breaks at its hyphen. Below 470 px, match rows and the standings use the
   team's short name.
 - **Match row.** A played match shows the winner bold; a tag sits beside the teams; a status
-  replaces the kick-off time. From 700 px a match row is one line: the home side, the away side
-  from the row's middle, the kick-off or the score at the right edge. Below 700 px the sides stack.
+  replaces the kick-off time. From 700 px a match row is one line around its middle: the home name
+  and crest, the kick-off with its zone or the score, the away crest and name. The middle is 96 px
+  wide and on one axis down the list; the tag stands at the right edge. Below 700 px the sides stack.
 - **Player row.** In a list of players from several clubs the club crest sits before the name, the
   club under it. In a squad or line-up the shirt number replaces the crest. A list of one club's
-  players shows the name only.
+  players shows the name only. On Home's Top players the league follows the club.
 - **Crest.** The real image, no tile. When it is missing, its place stays empty: no initials, no
   outline.
 - **Standings.** One 1 px line between rows, no stripes; the sorted number bold ink. Below 470 px
@@ -101,13 +102,15 @@ The one form of each recurring element.
 - **Ranked lists.** Rows in the data's order, ties never re-sorted.
 - **Dates.** One form everywhere: "Today", "Tomorrow" or "Yesterday" before the date, otherwise
   weekday and date; the year only outside the current year; never in capitals.
+- **Settings panel.** One 44 px row per setting with a 1 px line between: its name on the left, 13 px
+  muted, its choice on the right in the form of the filters.
 - **Empty state.** A block keeps its heading and shows one line, in the same words wherever the
   case recurs.
 - **Ad slot.** Every page type places slots wherever this rule allows, each in one fixed IAB size,
   with the label "Ad", "Anzeige" or "Mainos" in the Label style 4 px above it. **In content:**
   between two blocks or two groups of a list, never inside a block, group, table or leaderboard,
-  and never in the page header, with 36 px above and below: 320×100 on a phone, 300×250 from
-  700 px; at least 667 px lie between the bottom of one slot and the top of the next. **Side:**
+  and never in the page header, centred, with 36 px above and below: 320×100 (at most
+  the content width), from 776 px 728×90; at least 667 px lie between two slots. **Side:**
   300×600 as the last item of a side column the design approves, staying in view while the page
   scrolls.
   **Anchor:** on a phone, the ad network's own anchor at the bottom of the screen. On a phone, ads
