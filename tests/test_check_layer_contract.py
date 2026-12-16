@@ -1,5 +1,6 @@
 import importlib.util
 import pathlib
+import subprocess
 
 import pytest
 
@@ -228,3 +229,95 @@ def test_a_commented_mention_passes(monkeypatch, tmp_path):
 def test_compiled_target_sql_is_ignored(monkeypatch, tmp_path):
     assert _aggregate_errors(_load_layer_contract(), monkeypatch, tmp_path,
                              "target/compiled.sql", "select any_value(a) from t") == []
+
+
+MARTS = "dbt_project/models/5_marts"
+
+
+def _git(repo, *args):
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                   cwd=repo, check=True, capture_output=True)
+
+
+def _write(repo, path, text):
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    (repo / path).write_text(text, encoding="utf-8")
+
+
+def _entries(*names):
+    return "models:\n" + "".join(f"  - name: {name}\n" for name in names)
+
+
+@pytest.fixture
+def gate(tmp_path, monkeypatch):
+    """`main` holds mart_old and the approved, unbuilt mart_next; the branch starts there."""
+    mod = _load_layer_contract()
+    _write(tmp_path, f"{MARTS}/mart_old.sql", "select 1")
+    _write(tmp_path, f"{MARTS}/marts.yml", _entries("mart_old", "mart_next"))
+    _git(tmp_path, "init", "-q", "-b", "main")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-q", "-m", "main")
+    _git(tmp_path, "checkout", "-q", "-b", "branch")
+    monkeypatch.setattr(mod, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(mod, "DBT_MODELS", tmp_path / "dbt_project" / "models")
+
+    def run():
+        errors: list[str] = []
+        mod.check_new_models(errors, "main")
+        return errors
+
+    return tmp_path, run
+
+
+def test_a_model_whose_entry_is_on_main_passes(gate):
+    repo, run = gate
+    _write(repo, f"{MARTS}/mart_next.sql", "select 1")
+    assert run() == []
+
+
+def test_a_model_whose_entry_comes_with_it_fails(gate):
+    repo, run = gate
+    _write(repo, f"{MARTS}/mart_x.sql", "select 1")
+    _write(repo, f"{MARTS}/marts.yml", _entries("mart_old", "mart_next", "mart_x"))
+    errors = run()
+    assert len(errors) == 1 and "mart_x.sql: new model without an entry on main" in errors[0]
+
+
+def test_an_approved_model_in_another_layer_fails(gate):
+    repo, run = gate
+    _write(repo, "dbt_project/models/3_core/mart_next.sql", "select 1")
+    assert len(run()) == 1
+
+
+def test_a_rename_is_a_new_model_and_leaves_no_entry_behind(gate):
+    repo, run = gate
+    (repo / MARTS / "mart_old.sql").rename(repo / MARTS / "mart_renamed.sql")
+    errors = run()
+    assert len(errors) == 2
+    assert "mart_renamed.sql: new model" in errors[0] and "mart_old is deleted" in errors[1]
+
+
+def test_a_deleted_model_passes_once_its_entry_is_gone(gate):
+    repo, run = gate
+    (repo / MARTS / "mart_old.sql").unlink()
+    _write(repo, f"{MARTS}/marts.yml", _entries("mart_next"))
+    assert run() == []
+
+
+def test_a_new_read_below_core_fails_and_a_listed_one_passes(monkeypatch):
+    mod = _load_layer_contract()
+    reads = {"mart_a": {"base_x", "base_y"}}
+    monkeypatch.setattr(mod, "below_core_reads", lambda: reads)
+    monkeypatch.setattr(mod, "BELOW_CORE_READS", {"mart_a": {"base_x"}})
+    errors: list[str] = []
+    mod.check_no_new_below_core_reads(errors)
+    assert len(errors) == 1 and "mart_a: reads base_y" in errors[0]
+
+
+def test_a_listed_read_that_is_gone_must_leave_the_list(monkeypatch):
+    mod = _load_layer_contract()
+    monkeypatch.setattr(mod, "below_core_reads", lambda: {})
+    monkeypatch.setattr(mod, "BELOW_CORE_READS", {"mart_a": {"base_x"}})
+    errors: list[str] = []
+    mod.check_below_core_reads_still_needed(errors)
+    assert len(errors) == 1 and "mart_a: no longer reads base_x" in errors[0]

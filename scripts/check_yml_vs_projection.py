@@ -27,8 +27,8 @@ A `parent.field` entry (a struct field, `recent_meetings.goals_for`) is matched 
 path: dbt-bigquery's catalogue reads `INFORMATION_SCHEMA.COLUMN_FIELD_PATHS`, so it holds the
 parent column AND every leaf path beneath it, and a mistyped or removed field is caught like any
 other column. Models match by name, columns case-insensitively, as BigQuery resolves them. A yml
-block for a model with no `.sql` on disk is a finding too: `dbt parse` only warns on it, and the
-descriptions it carries reach nothing.
+block for a model with no `.sql` on disk is not judged: it is the entry of an approved model that is
+not built yet (`dbt_project/docs/layering.md` "New models").
 
 Floors against an empty walk, as `check_relationships_coverage.py` does: fewer models or fewer
 listed columns than the repo plainly has fails the gate rather than passing on nothing. Exit 1
@@ -190,9 +190,6 @@ def check(
     for name in sorted(declared):
         path, cols = declared[name]
         if name not in models:
-            findings.append(
-                f"{_rel(path)}: {name} is declared but has no model file on disk"
-            )
             continue
         listed += len(cols)
         if name not in judged:

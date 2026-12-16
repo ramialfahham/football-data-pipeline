@@ -22,6 +22,9 @@ Check against `.claude/rules/dbt.md` and `dbt_project/docs/layering.md`:
 4. A changed seed or `dbt_project.yml` setting whose effect on the marts the diff does not handle.
 5. A changed rule whose recomputing test was not changed with it.
 6. A description over BigQuery's 1,024-character column limit.
+7. A new model: list the existing models at its grain and say for each whether it could hold the new
+   rows or columns. If one could, the new model is a gap, even when the issue asks for it. Check that
+   its grain is the approved one.
 
 Output, one line per gap: `file:line — what goes wrong — how to see it (a query, a test or a
 command)`. With no gap, write `No correctness gaps` and list what you checked in one line each.

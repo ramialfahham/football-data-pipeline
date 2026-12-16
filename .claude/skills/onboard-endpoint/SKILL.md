@@ -142,6 +142,8 @@ per-competition files):
   part of the fixture fanout, they need their OWN skip — mirror `captured_player_team_seasons`
   / `players_needing`, do not ship a bare loop over every key (that re-pays the full quota
   every run). Log `to_fetch=/skipped_cached=` so a disabled skip shows up in the run log.
+- **New models, staging included, are approved before they are built:**
+  `dbt_project/docs/layering.md` "New models". Extend an existing model of that grain first.
 - **Staging:** a generic `stg_apif__{entity}` (raw cleanup only).
 - **Base/Core/Marts:** as the feature needs — base dedup/clean (handle the noise
   found in Step 1), core facts/dims, marts for consumption. Ship the mart first if

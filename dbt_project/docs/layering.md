@@ -56,7 +56,7 @@ The dbt variable **`raw_schema`** (default **`raw`** in `dbt_project.yml`) must 
 
 ## Cross-layer consumption rule
 
-From `2_base` upward, a model may `ref()` any model in the **same layer or any upstream layer**. The preferred path is always the nearest appropriate upstream layer — same-layer or skip-layer consumption should be deliberate, with the reason clear from the model's purpose.
+From `2_base` upward, a model may `ref()` any model in the **same layer or any upstream layer**. The preferred path is always the nearest appropriate upstream layer — same-layer or skip-layer consumption should be deliberate, with the reason clear from the model's purpose. Above core, no model reads staging or base. The exceptions stand in `scripts/check_layer_contract.py` with their reason; that list only gets shorter.
 
 `1_staging` is the only layer that is strictly isolated: staging models may only read from raw `source()` calls, never `ref()` another dbt model.
 
@@ -66,6 +66,14 @@ From `2_base` upward, a model may `ref()` any model in the **same layer or any u
 - `core` — cannot `ref()` `stg_*` (must go through base) or `mart_*`
 - `intermediate` — cannot `ref()` `mart_*`
 - every layer — no model sets its own materialisation, except `incremental` on a `3_core` fact (§Materialisation)
+
+## New models
+
+Every model has one entry in its folder's yml: name, grain, purpose. Those entries are the list of models.
+
+A new model is approved before it is built. Its entry goes to `main` in a merge request of its own, one per design. The description holds the design: the existing models at that grain, why none can be extended (measured), who will read the model, and the findings of an independent analytics engineer who did not write the design. The merge is the approval.
+
+CI fails a model whose entry is not on `main`. A rename counts as a new model.
 
 ## Materialisation
 
