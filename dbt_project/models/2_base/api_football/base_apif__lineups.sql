@@ -127,24 +127,11 @@ substitutions as (
     where events.event_type = 'subst'
 ),
 
--- The event's player goes off and its assist comes on, unless the line-ups say the reverse.
-paired as (
+with_starters as (
     select
-        substitutions.league_code,
-        substitutions.fixture_id,
-        substitutions.event_index,
-        substitutions.minute_elapsed,
-        substitutions.minute_extra,
-        if(
-            assist_starter.player_id is not null and player_starter.player_id is null,
-            substitutions.assist_player_id,
-            substitutions.player_id
-        ) as off_player_id,
-        if(
-            assist_starter.player_id is not null and player_starter.player_id is null,
-            substitutions.player_id,
-            substitutions.assist_player_id
-        ) as on_player_id
+        substitutions.*,
+        player_starter.player_id is not null as player_starts,
+        assist_starter.player_id is not null as assist_starts
     from substitutions
     left join starters as player_starter
         on
@@ -156,6 +143,52 @@ paired as (
             substitutions.league_code = assist_starter.league_code
             and substitutions.fixture_id = assist_starter.fixture_id
             and substitutions.assist_player_id = assist_starter.player_id
+),
+
+-- Each change with the substitutes who came on for a starter in an earlier change of the match.
+with_earlier_entries as (
+    select
+        *,
+        array_agg(
+            case
+                when player_starts and not assist_starts then assist_player_id
+                when assist_starts and not player_starts then player_id
+            end
+        ) over (
+            partition by league_code, fixture_id
+            order by minute_elapsed, coalesce(minute_extra, 0), event_index
+            rows between unbounded preceding and 1 preceding
+        ) as on_before
+    from with_starters
+),
+
+-- The event's player goes off and its assist comes on, unless the line-ups say the reverse: the
+-- assist is a starter and the player is not, or neither is one and only the assist is on the pitch.
+directed as (
+    select
+        * except (on_before, player_starts, assist_starts),
+        not player_starts
+        and (
+            assist_starts
+            or (
+                player_id is not null
+                and coalesce(assist_player_id in unnest(on_before), false)
+                and not coalesce(player_id in unnest(on_before), false)
+            )
+        ) as is_reversed
+    from with_earlier_entries
+),
+
+paired as (
+    select
+        league_code,
+        fixture_id,
+        event_index,
+        minute_elapsed,
+        minute_extra,
+        if(is_reversed, assist_player_id, player_id) as off_player_id,
+        if(is_reversed, player_id, assist_player_id) as on_player_id
+    from directed
 ),
 
 came_on as (

@@ -12,6 +12,12 @@ match stats are good enough.
   match's events where the picked fetch does not. Then the events' count is his. Where the picked
   fetch leaves his minutes blank, another fetch's minutes can stand. A substitution must bring him
   on that many minutes before the end of the match's length, the minute of entry counted or not.
+  The match's events are its newest fetch's. A substitution that fetch lacks comes back in two
+  cases. Where it holds no substitution at all, those of the newest earlier fetch with any stand.
+  Where it holds some, the minutes of both players must confirm the change, each to within one
+  minute: one went off at that minute, the other played from then to the end. A change the newest
+  fetch holds with one of the two players in the same role, or under other names within a minute,
+  is not lacking.
 
 - Minutes. A player's minutes count the regular time, 90, or 120 where the match went to extra
   time; stoppage time is not counted. They come from a confirmed or researched team sheet: from
@@ -45,7 +51,8 @@ match stats are good enough.
   stays blank.
 - Results. A team's goals are the score. Its penalty and own goals come from its goal events where
   those add up to its score. A shoot-out kick is no goal event: the provider labels most and files
-  the rest at a negative minute. A goal event with no scorer id or name is left out where the goal
+  some at a negative minute. In a shoot-out with neither, the penalties from minute 120 on are the
+  kicks when those scored are the shoot-out's score on both sides. A goal event with no scorer id or name is left out where the goal
   events add up to the score only without such events. Where a match's goal events stay wrong, its
   goals come from sourced research in the fixture_goal_corrections seed. A player's goals come from
   the per-player count or the goal events, whichever adds up to the score.
@@ -79,7 +86,8 @@ match stats are good enough.
   grid (first row G, second D, last F, the rows between M). Any other code is no position.
 - Substitutions. A substitution event names the player who went off and, as its assist, the player
   who came on. Where the line-ups name the assist as a starter and the player as not one, the two
-  are swapped.
+  are swapped. Where neither is a starter, they are swapped when only the assist came on for a
+  starter earlier in the match.
 - Line-ups. A match's team sheets are shown when they pass every check below. Otherwise they are
   shown only when researched from an official source, in fixture_lineup_corrections. A researched
   line-up passes every check but the squad lists, which its official source outranks.

@@ -634,7 +634,8 @@ models:
 
   - name: mart_player_fixture_stats
     description: >
-      One player in one finished match: every player the stat lines or the team sheets name, with
+      One player in one finished match, a match that kicked off and was awarded afterwards included:
+      every player the stat lines or the team sheets name, with
       the line-up role, the substitutions, the stat line, the match context (opponent, the team's
       score, the result from that player's team's side), and player and team identity alongside.
       Grain: (fixture_sk, team_sk, player_sk); a player is in a match once, so (player_sk,
@@ -802,7 +803,7 @@ models:
               arguments:
                 values: ["club", "national_team"]
       - name: is_in_page_window
-        description: "True for a match of the season the Player page shows: the club competitions of the featured season, or the nation's current competitions."
+        description: "True for a match of the season the Player page shows: the club competitions of the featured season, or the nation's current competitions. False for an awarded match."
       - name: match_involvement
         description: "played when the player has minutes; on_bench for a substitute who never came on; NULL when the row says neither."
         data_tests:

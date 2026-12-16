@@ -94,6 +94,118 @@ added_minutes_kept as (
             and occurrences.occurrence = added.occurrence
 ),
 
+-- Each match's substitutions in every fetch, for the matches with more than one.
+match_substitutions as (
+    select
+        league_code,
+        fixture_id,
+        max(raw_ingested_at) as newest_fetch,
+        array_agg(if(event_type = 'subst', src, null) ignore nulls) as substitutions
+    from src
+    group by league_code, fixture_id
+    having min(raw_ingested_at) < max(raw_ingested_at)
+),
+
+-- Each player's minutes in the newest fetch that has them.
+line_minutes as (
+    select
+        league_code,
+        fixture_id,
+        array_agg(struct(player_id, minutes)) as lines,
+        max(minutes) as longest_minutes
+    from (
+        select
+            league_code,
+            fixture_id,
+            {{ fixture_player_id(
+                'player_row.player_id', 'player_row.fixture_id', 'player_row.team_id', 'player_row.shirt_number'
+            ) }} as player_id,
+            minutes_played as minutes
+        from {{ ref('stg_apif__fixture_players') }} as player_row
+        where minutes_played is not null and player_row.player_id != 0
+        qualify row_number() over (
+            partition by league_code, fixture_id, player_row.player_id
+            order by raw_ingested_at desc, minutes_played desc
+        ) = 1
+    )
+    group by league_code, fixture_id
+),
+
+-- A later fetch can drop a substitution an earlier one held. It comes back, at a position past the
+-- cards, in the two cases the cleaning_rules doc block's "Fetches" line names.
+restored_substitutions as (
+    select earlier.*
+    from (
+        select
+            *,
+            array(
+                select s from unnest(substitutions) as s
+                where s.raw_ingested_at = newest_fetch
+            ) as newest_list
+        from match_substitutions
+    ) as matches
+    cross join unnest(matches.substitutions) as earlier
+    left join line_minutes as m
+        on matches.league_code = m.league_code and matches.fixture_id = m.fixture_id
+    where
+        earlier.raw_ingested_at < matches.newest_fetch
+        and if(
+            array_length(matches.newest_list) = 0,
+            earlier.raw_ingested_at = (select max(s.raw_ingested_at) from unnest(matches.substitutions) as s),
+            exists (
+                select 1 from unnest(m.lines) as l
+                where l.player_id = earlier.player_id and abs(l.minutes - earlier.minute_elapsed) <= 1
+            )
+            and exists (
+                select 1 from unnest(m.lines) as l
+                where
+                    l.player_id = earlier.assist_player_id
+                    and abs(m.longest_minutes - earlier.minute_elapsed - l.minutes) <= 1
+            )
+            and not exists (
+                select 1 from unnest(matches.newest_list) as n
+                where
+                    n.player_id = earlier.player_id
+                    or n.assist_player_id = earlier.assist_player_id
+                    or (n.player_id = earlier.assist_player_id and n.assist_player_id = earlier.player_id)
+            )
+            -- The newest list can hold the same change under other ids: a change within one minute of
+            -- it whose players the earlier fetch does not name.
+            and not exists (
+                select 1 from unnest(matches.newest_list) as n
+                where
+                    abs(n.minute_elapsed - earlier.minute_elapsed) <= 1
+                    and not exists (
+                        select 1 from unnest(matches.substitutions) as s
+                        where
+                            s.raw_ingested_at = earlier.raw_ingested_at
+                            and (s.player_id = n.player_id or s.assist_player_id = n.assist_player_id)
+                    )
+            )
+        )
+    qualify row_number() over (
+        partition by
+            matches.league_code, matches.fixture_id,
+            if(array_length(matches.newest_list) = 0, earlier.event_index, earlier.player_id)
+        order by earlier.raw_ingested_at desc, earlier.event_index asc
+    ) = 1
+),
+
+listed as (
+    select * from added_minutes_kept
+    union all
+    select * except (place) replace (29999 + place as event_index)
+    from (
+        select
+            *,
+            row_number() over (
+                partition by league_code, fixture_id
+                order by minute_elapsed, coalesce(minute_extra, 0), event_index, raw_ingested_at
+            ) as place
+        from restored_substitutions
+    )
+),
+
 recovered as (
     select
         league_code,
@@ -123,7 +235,7 @@ recovered as (
                 )
             else team_id
         end as team_id
-    from added_minutes_kept
+    from listed
 ),
 
 -- Fixture participants (home/away team ids), used to evaluate the reattribute_if_cohabiting
@@ -498,16 +610,44 @@ all_events as (
     select * from card_corrections
 ),
 
--- A shoot-out kick is no goal: the provider labels most, and files the rest at a negative minute.
+-- A shoot-out the provider sends without a label: no kick carries one, and the penalties scored from
+-- minute 120 on are the shoot-out's score on both sides.
+late_penalties as (
+    select
+        e.*,
+        f.shootout_home,
+        f.shootout_away,
+        e.team_id = cast(f.home_team_id as int64) as is_home_event,
+        coalesce(
+            e.event_type = 'Goal'
+            and (e.event_comments is not distinct from 'Penalty Shootout' or coalesce(e.minute_elapsed < 0, false)),
+            false
+        ) as is_labelled_kick,
+        coalesce(
+            f.is_shootout and e.event_type = 'Goal' and e.event_detail in ('Penalty', 'Missed Penalty')
+            and e.minute_elapsed >= 120 and e.goal_correction_source is null,
+            false
+        ) as is_late_penalty
+    from all_events as e
+    left join {{ ref('base_apif__fixtures_next') }} as f
+        on e.fixture_id = f.fixture_id
+),
+
+-- A shoot-out kick is no goal: the provider labels most, files some at a negative minute, and sends
+-- some shoot-outs without a label.
 shootout_kicks as (
     select
-        *,
-        coalesce(
-            event_type = 'Goal'
-            and (event_comments is not distinct from 'Penalty Shootout' or coalesce(minute_elapsed < 0, false)),
+        * except (shootout_home, shootout_away, is_home_event, is_labelled_kick, is_late_penalty),
+        is_labelled_kick or coalesce(
+            is_late_penalty
+            and not logical_or(is_labelled_kick) over per_match
+            and countif(is_late_penalty and event_detail = 'Penalty' and is_home_event) over per_match = shootout_home
+            and countif(is_late_penalty and event_detail = 'Penalty' and not is_home_event) over per_match
+            = shootout_away,
             false
         ) as is_shootout_kick
-    from all_events
+    from late_penalties
+    window per_match as (partition by league_code, fixture_id)
 ),
 
 goal_events as (

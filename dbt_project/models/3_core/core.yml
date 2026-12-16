@@ -1752,7 +1752,7 @@ models:
                 values: ["confirmed", "researched", "not_available"]
 
   - name: fct_fixture_event
-    description: "In-match events (goals, cards, substitutions, VAR decisions). Grain: (fixture_id, event_index) — event_index is the zero-based array position from the API-Football /fixtures/events response, which does not emit event IDs. Rebuilt in full every night from base_apif__fixture_events_checked, so each match carries the events of its latest fetch, and any goals from fixture_goal_corrections at event_index 10000 and up."
+    description: "In-match events (goals, cards, substitutions, VAR decisions). Grain: (fixture_id, event_index) — event_index is the zero-based array position from the API-Football /fixtures/events response, which does not emit event IDs. Rebuilt in full every night from base_apif__fixture_events_checked, so each match carries the events of its latest fetch, any goals from fixture_goal_corrections at event_index 10000 and up, and any substitutions only an earlier fetch holds at 30000 and up."
     config:
       tags: ["core", "fact"]
       meta:
@@ -1791,7 +1791,7 @@ models:
         description: "Surrogate key hashing (fixture_id, event_index)."
         data_tests: [unique]
       - name: event_index
-        description: "Zero-based array position of the event within the fixture's event list; 10000 plus the goal's place in the match for a goal from fixture_goal_corrections. Combined with fixture_id, this is the unique grain of the fact."
+        description: "Zero-based array position of the event within the fixture's event list; 10000 plus the goal's place in the match for a goal from fixture_goal_corrections; 30000 plus its 0-based place among them for a substitution only an earlier fetch holds. Combined with fixture_id, this is the unique grain of the fact."
       - name: fixture_sk
         description: >
           {{ doc('fixture_sk') }} Every fixture with rows here must have a fixture header. Both

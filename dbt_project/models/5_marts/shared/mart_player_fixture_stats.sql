@@ -1,6 +1,8 @@
 {#
   A player in a finished match: every player of one finished fixture, both sides,
-  that the stat lines or the confirmed or researched team sheets name. A
+  that the stat lines or the confirmed or researched team sheets name. A match
+  that kicked off and was awarded afterwards is one of them; an award not played
+  is none. A
   projection of fct_fixture_player_stats and fct_fixture_lineup plus player / team
   identity and the match context (opponent, the team's score, the result) for
   display. Read from the match's side and from the player's side alike. The app
@@ -11,7 +13,7 @@
   player's own match (written by scripts/generate_metric_sql.py), as a whole
   percentage. ball_actions_player is the catalogue's ball actions over the same match. page_tab is
   the Player page tab the match belongs to; is_in_page_window marks a match of the season that tab
-  shows. match_involvement says whether the player played or stayed on the bench, blank when a row
+  shows, never an awarded one. match_involvement says whether the player played or stayed on the bench, blank when a row
   says neither.
 
   Many competitions do not provide statistics_players from the API, so a row
@@ -70,9 +72,10 @@ fixtures as (
         home_team_sk,
         away_team_sk,
         goals_home,
-        goals_away
+        goals_away,
+        is_played
     from {{ ref('fct_fixture') }}
-    where is_played
+    where is_played or award_kind in ('played', 'abandoned')
 ),
 
 team_sides as (
@@ -217,7 +220,7 @@ select
     s.penalties_scored as penalty_scored,
     s.penalties_missed as penalty_missed,
     s.penalties_saved as penalty_saved,
-    pw.player_sk is not null as is_in_page_window,
+    f.is_played and pw.player_sk is not null as is_in_page_window,
     a.team_sk = f.home_team_sk as is_home,
     if(a.team_sk = f.home_team_sk, f.away_team_sk, f.home_team_sk) as opponent_team_sk,
     if(a.team_sk = f.home_team_sk, f.goals_home, f.goals_away) as team_goals_for,

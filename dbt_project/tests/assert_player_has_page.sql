@@ -35,6 +35,7 @@ matches_played as (
         on s.league_code = m.league_code and s.season_api_year = m.season_api_year
     where
         s.minutes_played > 0
+        and f.is_played
         and case
             when s.page_tab = 'national_team' then e.last_match_on >= date(c.split_year_season - 1, 7, 1)
             when m.season_type = 'split_year' then m.split_year_season >= c.split_year_season - 1
