@@ -1,6 +1,10 @@
+import argparse
 import re
+import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+
+import yaml
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -74,6 +78,41 @@ EXPORT_NON_MART_READ = (
     re.compile(r"\{GCP_PROJECT\}\.(?!\{MARTS_DATASET\})"),
     re.compile(r"football-data-pipeline-gcp\.(?!marts\.)"),
 )
+
+MODEL_REF = re.compile(
+    r"""ref\s*\(\s*(?:['"][^'"]+['"]\s*,\s*)?['"]([^'"]+)['"]""",
+    re.IGNORECASE,
+)
+# Above core, no model reads staging or base. These do; the list only gets shorter.
+BELOW_CORE_READS = {
+    # The share of a season's player lines that a correction or a blank touched; core does not carry
+    # the corrections.
+    "int_competition_season__player_stat_corrections": {
+        "base_apif__fixture_fetches",
+        "base_apif__fixture_players",
+        "base_apif__fixtures_next",
+    },
+    # Compares the correction seeds with the provider's own values, which core has already corrected.
+    "int_pipeline__corrections_no_longer_needed": {
+        "base_apif__fixture_events",
+        "base_apif__fixture_events_checked",
+        "base_apif__fixture_players",
+        "base_apif__fixtures_next",
+        "base_apif__standings",
+    },
+    # The national squad a player stands in today; no core model holds the squads.
+    "int_player__page_profile": {"base_apif__squads"},
+    # Lists the provider rows that base withholds, which never reach core.
+    "mart_competition_research_list": {
+        "base_apif__fixture_events_checked",
+        "base_apif__fixture_lines_without_key",
+        "base_apif__fixture_players",
+        "base_apif__fixture_players_checked",
+        "base_apif__fixture_players_from_lineups",
+        "base_apif__fixture_statistics",
+        "base_apif__lineup_fetch_ties",
+    },
+}
 
 def check_core_forbidden_patterns(errors: list[str]) -> None:
     for sql_path in sorted(CORE_DIR.glob("*.sql")):
@@ -324,8 +363,103 @@ def check_staging_purity(errors: list[str]) -> None:
                 break
 
 
-def main() -> int:
+def below_core_reads() -> dict[str, set[str]]:
+    """The staging and base models each intermediate model and mart reads."""
+    below = {path.stem for layer in (STAGING_DIR, BASE_DIR) for path in layer.rglob("*.sql")}
+    reads = {}
+    for layer in (INTERMEDIATE_DIR, MARTS_DIR):
+        for path in layer.rglob("*.sql"):
+            sql = _strip_sql_comments(_JINJA_COMMENT.sub(" ", path.read_text(encoding="utf-8")))
+            found = set(MODEL_REF.findall(sql)) & below
+            if found:
+                reads[path.stem] = found
+    return reads
+
+
+def check_no_new_below_core_reads(errors: list[str]) -> None:
+    for model, found in sorted(below_core_reads().items()):
+        for ref in sorted(found - BELOW_CORE_READS.get(model, set())):
+            errors.append(
+                f"{model}: reads {ref}; above core, no model reads staging or base. "
+                "See dbt_project/docs/layering.md §cross-layer-consumption-rule."
+            )
+
+
+def check_below_core_reads_still_needed(errors: list[str]) -> None:
+    reads = below_core_reads()
+    for model, listed in sorted(BELOW_CORE_READS.items()):
+        for ref in sorted(listed - reads.get(model, set())):
+            errors.append(
+                f"{model}: no longer reads {ref}; take it off BELOW_CORE_READS in "
+                "scripts/check_layer_contract.py."
+            )
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(
+        ["git", "-c", f"safe.directory={REPO_ROOT.as_posix()}", *args],
+        cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8", check=True,
+    ).stdout
+
+
+def model_files_at(ref: str) -> list[PurePosixPath]:
+    tree = _git("ls-tree", "-r", "--name-only", ref, "--", "dbt_project/models")
+    return [PurePosixPath(line) for line in tree.splitlines()]
+
+
+def declared_models(yml: str) -> set[str]:
+    return {model["name"] for model in (yaml.safe_load(yml) or {}).get("models") or []}
+
+
+def check_new_models(errors: list[str], base: str) -> None:
+    """A model the branch adds needs its yml entry on `base`; one it deletes takes its entry along."""
+    before = {
+        path.stem for path in model_files_at(_git("merge-base", base, "HEAD").strip())
+        if path.suffix == ".sql"
+    }
+    approved = {
+        (path.parent.as_posix(), name)
+        for path in model_files_at(base) if path.suffix == ".yml"
+        for name in declared_models(_git("show", f"{base}:{path}"))
+    }
+    now = {path.stem: path.relative_to(REPO_ROOT) for path in DBT_MODELS.rglob("*.sql")}
+    for name in sorted(now.keys() - before):
+        if (now[name].parent.as_posix(), name) not in approved:
+            errors.append(
+                f"{now[name].as_posix()}: new model without an entry on {base}. Its entry is "
+                "approved in a merge request of its own first. "
+                "See dbt_project/docs/layering.md §New models."
+            )
+    deleted = before - now.keys()
+    for path in sorted(DBT_MODELS.rglob("*.yml")):
+        for name in sorted(declared_models(path.read_text(encoding="utf-8")) & deleted):
+            errors.append(
+                f"{path.relative_to(REPO_ROOT).as_posix()}: {name} is deleted but its entry is "
+                "still here. Remove the entry too."
+            )
+
+
+def report(errors: list[str]) -> int:
+    if errors:
+        print("Layer contract checks failed:")
+        for err in errors:
+            print(f" - {err}")
+        return 1
+    print("Layer contract checks passed.")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base", help="judge only what the branch adds to this ref")
+    base = parser.parse_args(argv or []).base
+
     errors: list[str] = []
+    if base:
+        check_new_models(errors, base)
+        check_no_new_below_core_reads(errors)
+        return report(errors)
+
     check_base_layer(errors)
     check_core_forbidden_patterns(errors)
     check_intermediate_no_mart_refs(errors)
@@ -337,16 +471,10 @@ def main() -> int:
     check_staging_no_refs(errors)
     check_staging_materialisation(errors)
     check_upper_layer_materialisation(errors)
-
-    if errors:
-        print("Layer contract checks failed:")
-        for err in errors:
-            print(f" - {err}")
-        return 1
-
-    print("Layer contract checks passed.")
-    return 0
+    check_no_new_below_core_reads(errors)
+    check_below_core_reads_still_needed(errors)
+    return report(errors)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

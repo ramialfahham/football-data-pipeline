@@ -386,6 +386,10 @@ validate:governance:
     GIT_DEPTH: 0
   script:
     - python scripts/check_layer_contract.py
+    # A new dbt model needs its yml entry on the target branch (dbt_project/docs/layering.md "New
+    # models"). The target branch's copy judges, so the MR cannot change the check that judges it. It
+    # is written into scripts/ because it finds the repository from its own path.
+    - if [ -n "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}" ]; then git show "origin/${CI_MERGE_REQUEST_TARGET_BRANCH_NAME}:scripts/check_layer_contract.py" > scripts/check_layer_contract_target.py || exit 1; python scripts/check_layer_contract_target.py --base "origin/${CI_MERGE_REQUEST_TARGET_BRANCH_NAME}"; fi
     - python scripts/check_registry_var_sync.py
     - python scripts/check_competition_type_seed.py
     # Editorial/localisation gate. Existed and was invoked by NOTHING — not by a GitHub

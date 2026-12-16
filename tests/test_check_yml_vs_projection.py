@@ -190,14 +190,12 @@ def test_a_struct_field_absent_from_the_catalogue_is_red_even_with_its_parent_pr
     assert "goals_for is listed" not in out
 
 
-def test_a_yml_block_for_a_model_with_no_sql_on_disk_is_red(tmp_path, capsys):
-    """`dbt parse` only warns on an orphan block; its descriptions reach nothing."""
-    orphan = YML.replace("mart_thing", "mart_gone")
-    _project(tmp_path, {"marts.yml": YML, "gone.yml": orphan}, models={"mart_thing": "5_marts"})
+def test_the_entry_of_an_approved_model_without_sql_is_green(tmp_path):
+    """The entry lands before the model; the nightly and the data build must stay green on it."""
+    approved = YML.replace("mart_thing", "mart_approved")
+    _project(tmp_path, {"marts.yml": YML, "next.yml": approved}, models={"mart_thing": "5_marts"})
     cat = _catalog(tmp_path, {"mart_thing": ["thing_sk", "league_code"]})
-    assert gate.main(cat) == 1
-    out = capsys.readouterr().out
-    assert "gone.yml: mart_gone is declared but has no model file on disk" in out
+    assert gate.main(cat) == 0
 
 
 def test_column_names_match_case_insensitively(tmp_path):
